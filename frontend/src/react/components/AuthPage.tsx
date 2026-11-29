@@ -264,8 +264,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                     {role === "sd"
                       ? "NISN / ID Siswa SD"
                       : role === "smp"
-                      ? "Email Siswa / NISN SMP"
-                      : "Email Resmi Guru / NIP / NUPTK"}
+                        ? "Email Siswa / NISN SMP"
+                        : "Email Resmi Guru / NIP / NUPTK"}
                   </label>
                   <div className="relative">
                     {role === "guru" ? (
@@ -282,8 +282,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                         role === "sd"
                           ? "Contoh: 0012345678"
                           : role === "smp"
-                          ? "nama@sekolah.sch.id atau 10 digit NISN"
-                          : "nama.guru@sekolah.sch.id atau NIP"
+                            ? "nama@sekolah.sch.id atau 10 digit NISN"
+                            : "nama.guru@sekolah.sch.id atau NIP"
                       }
                       className={`w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
                     />
@@ -574,8 +574,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                 {isSubmitting
                   ? "Memproses..."
                   : mode === "login"
-                  ? `Masuk Sebagai ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : "Guru"}`
-                  : `Daftar Akun ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : `Guru ${form.guruJenjang}`}`}
+                    ? `Masuk Sebagai ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : "Guru"}`
+                    : `Daftar Akun ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : `Guru ${form.guruJenjang}`}`}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>

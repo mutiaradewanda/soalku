@@ -130,6 +130,8 @@ const extractTextFromPdfBuffer = async (file: File): Promise<string> => {
 };
 
 interface GeminiExtractedResponse {
+  isValidKurikulum?: boolean;
+  alasanPenolakan?: string;
   judul?: string;
   mataPelajaran?: string;
   bab?: string;
@@ -206,6 +208,7 @@ Tugas Anda adalah membaca dan menganalisis teks isi dokumen berikut secara saksa
 ${bahasaInstruction}
 
 Ketentuan Mutlak:
+0. VALIDASI KELAYAKAN KURIKULUM: Nilai terlebih dahulu apakah isi dokumen ini benar-benar materi pelajaran untuk siswa SD/SMP. Jika dokumen berisi laporan proyek IT, skripsi, jurnal perguruan tinggi, atau topik dewasa/teknis di luar pemahaman anak SD/SMP, kembalikan JSON dengan "isValidKurikulum": false dan "alasanPenolakan" yang jelas, lalu kosongkan "bagianMateri".
 1. Jenjang SD: sediakan tepat 10 butir soal pilihan ganda dengan 3 opsi (A, B, C).
 2. Jenjang SMP: sediakan tepat 20 butir soal pilihan ganda dengan 4 opsi (A, B, C, D).
 3. Butir soal WAJIB 100% berakar dari topik isi dokumen ini, jangan mencampurkan topik lain seperti IPA atau Biologi jika dokumen adalah Bahasa/Matematika.
@@ -286,6 +289,13 @@ Ketentuan Mutlak:
               .trim();
 
             const parsed: GeminiExtractedResponse = JSON.parse(jsonText);
+
+            if (parsed && parsed.isValidKurikulum === false) {
+              throw new Error(
+                parsed.alasanPenolakan ||
+                  `Modul yang Anda unggah berada di luar cakupan materi pelajaran ${tingkat}. Silakan unggah modul yang sesuai dengan kurikulum SD/SMP.`
+              );
+            }
 
             if (parsed && parsed.bagianMateri && parsed.bagianMateri.length > 0) {
               let sectionCounter = 1;
