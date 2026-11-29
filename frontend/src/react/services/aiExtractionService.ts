@@ -1,5 +1,9 @@
 import { Materi, BagianMateri, SoalMateri, TingkatMateri } from "../types/materi";
-import { getStrictMatchingQuestions } from "./referenceQuestionBank";
+import {
+  getStrictMatchingQuestions,
+  getStrictMatchingQuestionsAsync,
+  loadRemoteDatasetQuestions,
+} from "./referenceQuestionBank";
 
 export const getGeminiApiKey = (): string => {
   try {
@@ -9,11 +13,15 @@ export const getGeminiApiKey = (): string => {
   return (import.meta as any).env?.VITE_GEMINI_API_KEY || "";
 };
 
-const GEMINI_MODELS = [
-  (import.meta as any).env?.VITE_GEMINI_MODEL || "gemini-1.5-flash",
-  "gemini-1.5-flash",
-  "gemini-2.0-flash",
-];
+const envModel = (import.meta as any).env?.VITE_GEMINI_MODEL;
+const GEMINI_MODELS = Array.from(
+  new Set([
+    ...(envModel ? [envModel] : []),
+    "gemini-3.1-flash-lite",
+    "gemini-3.5-flash-lite",
+    "gemini-4-hydrogen",
+  ])
+);
 
 const fileToBase64 = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -256,12 +264,10 @@ Ketentuan Mutlak:
 
         const headers: Record<string, string> = {
           "Content-Type": "application/json",
+          "X-goog-api-key": apiKey,
         };
-        if (apiKey.startsWith("AQ.")) {
-          headers["Authorization"] = `Bearer ${apiKey}`;
-        }
 
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
         const response = await fetch(url, {
           method: "POST",
           headers,
@@ -320,16 +326,72 @@ Ketentuan Mutlak:
                 };
               });
 
+              const resolvedMapel =
+                parsed.mataPelajaran ||
+                (cleanTitle.toLowerCase().includes("inggris") || cleanTitle.toLowerCase().includes("english")
+                  ? "Bahasa Inggris"
+                  : "Tematik Terpadu");
+
+              // Cek apakah jumlah soal dari Gemini masih di bawah target minimal (SD: 10, SMP: 20).
+              // Jika kurang, lengkapi otomatis dari dataset Google Drive (Supabase) + bank soal acuan.
+              const currentTotalSoal = mappedBagian.reduce((sum, b) => sum + (b.generatedSoal?.length || 0), 0);
+              if (currentTotalSoal < targetSoalCount && mappedBagian.length > 0) {
+                const deficit = targetSoalCount - currentTotalSoal;
+                const extraRefs = await getStrictMatchingQuestionsAsync(
+                  resolvedMapel,
+                  tingkat,
+                  detectedText || cleanTitle,
+                  deficit + 5
+                );
+
+                const existingQuestionTexts = new Set(
+                  mappedBagian.flatMap((b) =>
+                    (b.generatedSoal || []).map((s) => s.pertanyaan.toLowerCase().trim())
+                  )
+                );
+
+                const targetSection = mappedBagian[0];
+                if (!targetSection.generatedSoal) {
+                  targetSection.generatedSoal = [];
+                }
+                let addedExtra = 0;
+
+                for (const ref of extraRefs) {
+                  if (currentTotalSoal + addedExtra >= targetSoalCount) {
+                    break;
+                  }
+                  const normQ = ref.pertanyaan.toLowerCase().trim();
+                  if (existingQuestionTexts.has(normQ)) continue;
+                  existingQuestionTexts.add(normQ);
+
+                  const formattedOpsi =
+                    tingkat === "SD" && ref.opsi.length > 3
+                      ? ref.opsi.slice(0, 3)
+                      : ref.opsi;
+                  if (!formattedOpsi.some((o) => o.isBenar) && formattedOpsi.length > 0) {
+                    formattedOpsi[0] = { ...formattedOpsi[0], isBenar: true };
+                  }
+                  const correctLbl = formattedOpsi.find((o) => o.isBenar)?.label || "A";
+
+                  targetSection.generatedSoal.push({
+                    id: targetSection.id * 100 + targetSection.generatedSoal.length + 1,
+                    bagianMateriId: targetSection.id,
+                    pertanyaan: ref.pertanyaan,
+                    opsi: formattedOpsi,
+                    kunciJawaban: correctLbl,
+                    pembahasan: ref.pembahasan,
+                    tingkatKesulitan: ref.tingkatKesulitan,
+                  });
+                  addedExtra++;
+                }
+              }
+
               return {
                 id: materiId,
                 judul: parsed.judul || cleanTitle,
                 tingkat,
                 bab: parsed.bab || "Bab 1",
-                mataPelajaran:
-                  parsed.mataPelajaran ||
-                  (cleanTitle.toLowerCase().includes("inggris") || cleanTitle.toLowerCase().includes("english")
-                    ? "Bahasa Inggris"
-                    : "Tematik Terpadu"),
+                mataPelajaran: resolvedMapel,
                 deskripsi: parsed.deskripsi || `Hasil ekstraksi cerdas Gemini AI untuk materi ${cleanTitle}.`,
                 akurasi: 0,
                 status: "DIGENERATE",
@@ -360,6 +422,7 @@ Ketentuan Mutlak:
 
   // 2. Engine Generator Cerdas Berbasis Topik (Lokal & Offline)
   // Menjamin tepat 20 butir soal untuk SMP dan 10 butir soal untuk SD, 100% sesuai mata pelajaran
+  await loadRemoteDatasetQuestions();
   await new Promise((resolve) => setTimeout(resolve, 600));
 
   // Prioritaskan analisis teks isi dokumen (detectedText). Hanya gunakan cleanTitle/fileName jika isi teks kosong.

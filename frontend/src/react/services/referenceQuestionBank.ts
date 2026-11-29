@@ -1,6 +1,6 @@
 export interface ReferenceQuestion {
   id: string;
-  mataPelajaran: "Matematika" | "Bahasa Inggris" | "Bahasa Indonesia" | "IPA" | "IPAS" | "PPKn" | "Informatika" | "IPS";
+  mataPelajaran: "Matematika" | "Bahasa Inggris" | "Bahasa Indonesia" | "IPA" | "IPAS" | "PPKn" | "Informatika" | "IPS" | "PAI";
   jenjang: "SD" | "SMP" | "SEMUA";
   kelas?: number[];
   topikUtama: string;
@@ -304,6 +304,141 @@ export const REFERENCE_QUESTION_BANK: ReferenceQuestion[] = [
   },
 ];
 
+const SUPABASE_DATASET_URL =
+  (import.meta as any).env?.VITE_DATASET_JSON_URL ||
+  "https://txfrreunsslmkhahtdun.supabase.co/storage/v1/object/public/Soalku-project/bank_soal_master.json";
+
+let remoteQuestionsCache: ReferenceQuestion[] | null = null;
+let remoteFetchPromise: Promise<ReferenceQuestion[]> | null = null;
+
+function normalizeSubjectName(subject: string): ReferenceQuestion["mataPelajaran"] {
+  const s = (subject || "").toLowerCase().trim();
+  if (s.includes("matematika") || s === "mtk") return "Matematika";
+  if (s.includes("inggris") || s.includes("english")) return "Bahasa Inggris";
+  if (s.includes("indonesia")) return "Bahasa Indonesia";
+  if (s === "ipas") return "IPAS";
+  if (s.includes("ipa")) return "IPA";
+  if (s.includes("ips")) return "IPS";
+  if (s.includes("pai") || s.includes("islam") || s.includes("agama")) return "PAI";
+  if (s.includes("ppkn") || s.includes("pancasila")) return "PPKn";
+  if (s.includes("informatika")) return "Informatika";
+  return "IPA";
+}
+
+function mapRemoteItemToReference(raw: any, index: number): ReferenceQuestion | null {
+  if (!raw || !raw.question || !raw.options) return null;
+
+  const gradeNum = typeof raw.grade === "number" ? raw.grade : parseInt(raw.grade, 10);
+  const jenjang: "SD" | "SMP" | "SEMUA" =
+    !isNaN(gradeNum) && gradeNum >= 1 && gradeNum <= 6
+      ? "SD"
+      : !isNaN(gradeNum) && gradeNum >= 7 && gradeNum <= 9
+      ? "SMP"
+      : "SEMUA";
+
+  const correctKey = String(raw.correct_answer || "A").trim().toUpperCase();
+  const rawOptions = raw.options || {};
+  const labels: ("A" | "B" | "C" | "D")[] = ["A", "B", "C", "D"];
+  let opsi = labels
+    .filter((lbl) => typeof rawOptions[lbl] === "string" && rawOptions[lbl].trim().length > 0)
+    .map((lbl) => ({
+      label: lbl,
+      teks: String(rawOptions[lbl]).trim(),
+      isBenar: lbl === correctKey,
+    }));
+
+  if (opsi.length < 3) return null;
+  if (!opsi.some((o) => o.isBenar)) {
+    opsi[0].isBenar = true;
+  }
+
+  // Untuk SD, pastikan maksimal 3 opsi (A, B, C) dengan mempertahankan opsi yang benar
+  if (jenjang === "SD" && opsi.length > 3) {
+    const correctOpt = opsi.find((o) => o.isBenar) || opsi[0];
+    const wrongOpts = opsi.filter((o) => o !== correctOpt).slice(0, 2);
+    const merged = [correctOpt, ...wrongOpts].sort((a, b) => a.label.localeCompare(b.label));
+    opsi = merged.map((o, idx) => ({
+      label: (["A", "B", "C"][idx] || "A") as "A" | "B" | "C",
+      teks: o.teks,
+      isBenar: o.isBenar,
+    }));
+  }
+
+  const finalCorrect = opsi.find((o) => o.isBenar)?.label || "A";
+  const diffRaw = String(raw.difficulty || "Sedang").toUpperCase();
+  const tingkatKesulitan: "MUDAH" | "SEDANG" | "SULIT" =
+    diffRaw.includes("MUDAH") ? "MUDAH" : diffRaw.includes("SULIT") ? "SULIT" : "SEDANG";
+
+  const chapterText = String(raw.chapter || raw.subject || "Materi Umum").trim();
+  const keywords = Array.from(
+    new Set(
+      `${chapterText} ${raw.subject || ""} ${raw.category || ""}`
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .split(/\s+/)
+        .filter((w) => w.length >= 3)
+    )
+  );
+
+  return {
+    id: String(raw.id || `SUPA-${index + 1}`),
+    mataPelajaran: normalizeSubjectName(raw.subject),
+    jenjang,
+    kelas: !isNaN(gradeNum) ? [gradeNum] : undefined,
+    topikUtama: chapterText,
+    subTopik: [chapterText],
+    kataKunci: keywords,
+    pertanyaan: String(raw.question).trim(),
+    opsi,
+    kunciJawaban: finalCorrect,
+    pembahasan: String(raw.explanation || "Pembahasan sesuai materi kurikulum.").trim(),
+    tingkatKesulitan,
+  };
+}
+
+/**
+ * Mengambil dataset bank soal dari Supabase Storage (hasil ekstraksi Google Drive)
+ * dengan caching di memori agar hanya di-fetch satu kali per sesi browser.
+ */
+export async function loadRemoteDatasetQuestions(): Promise<ReferenceQuestion[]> {
+  if (remoteQuestionsCache !== null) {
+    return remoteQuestionsCache;
+  }
+  if (remoteFetchPromise) {
+    return remoteFetchPromise;
+  }
+
+  remoteFetchPromise = (async () => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const res = await fetch(SUPABASE_DATASET_URL, { signal: controller.signal });
+      clearTimeout(timer);
+
+      if (!res.ok) {
+        remoteQuestionsCache = [];
+        return [];
+      }
+
+      const data = await res.json();
+      const rawList = Array.isArray(data?.questions) ? data.questions : Array.isArray(data) ? data : [];
+      const mapped = rawList
+        .map((item: any, idx: number) => mapRemoteItemToReference(item, idx))
+        .filter((q: ReferenceQuestion | null): q is ReferenceQuestion => q !== null);
+
+      remoteQuestionsCache = mapped;
+      return mapped;
+    } catch {
+      remoteQuestionsCache = [];
+      return [];
+    } finally {
+      remoteFetchPromise = null;
+    }
+  })();
+
+  return remoteFetchPromise;
+}
+
 /**
  * Filter soal acuan terstandar secara KETAT berdasarkan:
  * 1. Mata Pelajaran (harus sama)
@@ -319,8 +454,13 @@ export function getStrictMatchingQuestions(
   const normMapel = mataPelajaran.toLowerCase().trim();
   const normText = extractedContentText.toLowerCase();
 
+  const combinedBank: ReferenceQuestion[] = [
+    ...(remoteQuestionsCache || []),
+    ...REFERENCE_QUESTION_BANK,
+  ];
+
   // 1. Saring berdasarkan mata pelajaran & jenjang
-  const candidates = REFERENCE_QUESTION_BANK.filter((item) => {
+  const candidates = combinedBank.filter((item) => {
     const itemMapel = item.mataPelajaran.toLowerCase();
     const mapelMatches =
       itemMapel === normMapel ||
@@ -341,17 +481,14 @@ export function getStrictMatchingQuestions(
   // 2. Beri skor relevansi berdasarkan kemunculan subtopik & kata kunci di teks dokumen
   const scored = candidates.map((item) => {
     let score = 0;
-    // Cek topik utama
     if (normText.includes(item.topikUtama.toLowerCase())) {
       score += 10;
     }
-    // Cek subtopik
     item.subTopik.forEach((sub) => {
       if (normText.includes(sub.toLowerCase())) {
         score += 8;
       }
     });
-    // Cek kata kunci
     item.kataKunci.forEach((kw) => {
       if (normText.includes(kw.toLowerCase())) {
         score += 3;
@@ -361,12 +498,25 @@ export function getStrictMatchingQuestions(
     return { item, score };
   });
 
-  // 3. Hanya ambil soal yang memiliki skor kecocokan topik (score > 0)
-  // Ini mencegah soal di luar topik (misal Aljabar vs Geometri) terambil!
-  const strictlyRelevant = scored
-    .filter((s) => s.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .map((s) => s.item);
+  // 3. Prioritaskan soal yang memiliki skor kecocokan topik > 0,
+  // lalu jika masih kurang dari maxCount, lengkapi dari mapel & jenjang yang sama
+  const sorted = scored.sort((a, b) => b.score - a.score);
+  const strictlyRelevant = sorted.filter((s) => s.score > 0).map((s) => s.item);
 
-  return strictlyRelevant.slice(0, maxCount);
+  if (strictlyRelevant.length >= maxCount) {
+    return strictlyRelevant.slice(0, maxCount);
+  }
+
+  const sameSubjectFallback = sorted.filter((s) => s.score === 0).map((s) => s.item);
+  return [...strictlyRelevant, ...sameSubjectFallback].slice(0, maxCount);
+}
+
+export async function getStrictMatchingQuestionsAsync(
+  mataPelajaran: string,
+  jenjang: "SD" | "SMP",
+  extractedContentText: string,
+  maxCount: number = 10
+): Promise<ReferenceQuestion[]> {
+  await loadRemoteDatasetQuestions();
+  return getStrictMatchingQuestions(mataPelajaran, jenjang, extractedContentText, maxCount);
 }
