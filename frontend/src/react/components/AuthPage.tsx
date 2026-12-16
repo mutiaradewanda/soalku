@@ -23,9 +23,17 @@ import { AuthMode, UserRole } from "../types/auth";
 
 interface AuthPageProps {
   initialMode?: AuthMode;
+  initialRole?: UserRole;
+  isModal?: boolean;
+  onClose?: () => void;
 }
 
-export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
+export const AuthPage: React.FC<AuthPageProps> = ({
+  initialMode,
+  initialRole,
+  isModal = false,
+  onClose,
+}) => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { login, register, getDashboardRoute } = useAuth();
@@ -33,7 +41,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   const roleParam = searchParams.get("role") as UserRole | null;
   const modeParam = searchParams.get("mode") as AuthMode | null;
 
-  const validRole = roleParam && ["sd", "smp", "guru"].includes(roleParam) ? roleParam : "sd";
+  const validRole =
+    initialRole && ["sd", "smp", "guru"].includes(initialRole)
+      ? initialRole
+      : roleParam && ["sd", "smp", "guru"].includes(roleParam)
+        ? roleParam
+        : "sd";
   const [role, setRole] = useState<UserRole>(validRole);
   const [mode, setMode] = useState<AuthMode>(initialMode || (modeParam === "register" ? "register" : "login"));
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -47,10 +60,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   }, [initialMode]);
 
   useEffect(() => {
-    if (roleParam && ["sd", "smp", "guru"].includes(roleParam)) {
+    if (initialRole && ["sd", "smp", "guru"].includes(initialRole)) {
+      setRole(initialRole);
+    } else if (roleParam && ["sd", "smp", "guru"].includes(roleParam)) {
       setRole(roleParam);
     }
-  }, [roleParam]);
+  }, [initialRole, roleParam]);
 
   // Form Fields State
   const [form, setForm] = useState({
@@ -197,9 +212,26 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
     }
   };
 
+  const handleClose = () => {
+    if (onClose) {
+      onClose();
+    } else {
+      navigate("/");
+    }
+  };
+
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#E8E6DF] bg-[radial-gradient(#B8CFB3_1px,transparent_1px)] [background-size:20px_20px] relative py-8">
-      <div className="w-full max-w-[940px] bg-white rounded-[28px] shadow-2xl overflow-hidden border border-[#B8CFB3]/50 flex flex-col md:flex-row transition-all">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
+      className={
+        isModal
+          ? "fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/55 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200"
+          : "min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#E8E6DF] bg-[radial-gradient(#B8CFB3_1px,transparent_1px)] [background-size:20px_20px] relative py-8"
+      }
+    >
+      <div className="w-full max-w-[940px] bg-white rounded-[28px] shadow-2xl overflow-hidden border border-[#B8CFB3]/50 flex flex-col md:flex-row transition-all my-auto">
         {/* PANEL KIRI: Ilustrasi Bertema SoalKu (Deep Forest Sage) */}
         <div className="md:w-[44%] bg-[#243E29] text-white relative overflow-hidden flex flex-col justify-between p-7 sm:p-8 min-h-[260px] md:min-h-[600px]">
           <img
@@ -265,13 +297,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
         {/* PANEL KANAN: Form Login & Register */}
         <div className="md:w-[56%] p-6 sm:p-9 relative flex flex-col justify-center bg-white">
           {/* Tombol Kembali ke Beranda (X) */}
-          <Link
-            to="/"
-            title="Kembali ke Beranda"
+          <button
+            type="button"
+            onClick={handleClose}
+            title="Tutup / Kembali ke Beranda"
             className="absolute top-5 right-5 w-8 h-8 rounded-full bg-[#FEFAF3] hover:bg-slate-100 border border-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center transition"
           >
             <X className="w-4 h-4" />
-          </Link>
+          </button>
 
           <div className="space-y-4">
             {/* Switcher Portal (SD / SMP / Guru) */}

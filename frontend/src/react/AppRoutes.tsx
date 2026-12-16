@@ -5,7 +5,6 @@ import { MateriProvider } from "./context/MateriContext";
 import { QuizProvider } from "./context/QuizContext";
 import { MentorProvider } from "./context/MentorContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
-import { AuthPage } from "./components/AuthPage";
 import { LandingPage } from "./pages/LandingPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { SdDashboard, SmpDashboard, GuruDashboard } from "./pages/Dashboards";
@@ -18,12 +17,12 @@ import { PwaInstallPrompt } from "./components/PwaInstallPrompt";
 import { PageTransition } from "./components/PageTransition";
 
 // Auth redirect wrapper: jika sudah login dan akses /login atau /register, bisa langsung diarahkan ke dashboard
-const AuthRouteGuard: React.FC<{ mode?: "login" | "register" }> = ({ mode }) => {
+const AuthRouteGuard: React.FC<{ mode?: "login" | "register" }> = ({ mode = "login" }) => {
   const { user, isAuthenticated, getDashboardRoute } = useAuth();
   if (isAuthenticated && user) {
     return <Navigate to={getDashboardRoute(user.role)} replace />;
   }
-  return <AuthPage initialMode={mode} />;
+  return <LandingPage initialAuthMode={mode} />;
 };
 
 export const AppRoutes: React.FC = () => {

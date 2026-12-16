@@ -1,11 +1,43 @@
-import React from "react";
-import { Link } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowRight, Sparkles, Check } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { DragonMascot } from "../components/DragonMascot";
+import { AuthPage } from "../components/AuthPage";
+import { AuthMode, UserRole } from "../types/auth";
 
-export const LandingPage: React.FC = () => {
+interface LandingPageProps {
+  initialAuthMode?: AuthMode;
+}
+
+export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => {
   const { user, isAuthenticated, getDashboardRoute } = useAuth();
+  const [searchParams] = useSearchParams();
+  const roleParam = searchParams.get("role") as UserRole | null;
+  const modeParam = searchParams.get("mode") as AuthMode | null;
+
+  const [authModalOpen, setAuthModalOpen] = useState<boolean>(
+    Boolean(initialAuthMode || modeParam || roleParam)
+  );
+  const [authModalMode, setAuthModalMode] = useState<AuthMode>(
+    initialAuthMode || (modeParam === "register" ? "register" : "login")
+  );
+  const [authModalRole, setAuthModalRole] = useState<UserRole>(
+    roleParam && ["sd", "smp", "guru"].includes(roleParam) ? roleParam : "sd"
+  );
+
+  useEffect(() => {
+    if (initialAuthMode) {
+      setAuthModalMode(initialAuthMode);
+      setAuthModalOpen(true);
+    }
+  }, [initialAuthMode]);
+
+  const openAuthModal = (mode: AuthMode, role: UserRole = "sd") => {
+    setAuthModalMode(mode);
+    setAuthModalRole(role);
+    setAuthModalOpen(true);
+  };
 
   return (
     <div className="min-h-screen bg-transparent text-slate-800 selection:bg-[#B8CFB3] selection:text-slate-900">
@@ -45,18 +77,20 @@ export const LandingPage: React.FC = () => {
               </Link>
             ) : (
               <>
-                <Link
-                  to="/login"
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("login")}
                   className="px-4 py-2 text-sm text-slate-700 hover:text-[#84A282] font-semibold transition-colors rounded-xl bg-white/70 hover:bg-[#F6E2E9]/40 shadow-sm border border-[#B8CFB3]/40 border-b-2 border-b-[#B8CFB3] active:translate-y-0.5"
                 >
                   Masuk
-                </Link>
-                <Link
-                  to="/register"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("register")}
                   className="px-5 py-2 text-sm font-bold rounded-xl bg-[#84A282] hover:bg-[#739071] text-white transition-colors border-b-2 border-b-[#60795e] shadow-md shadow-[#84A282]/30 active:translate-y-0.5"
                 >
                   Daftar Akun
-                </Link>
+                </button>
               </>
             )}
           </div>
@@ -83,20 +117,22 @@ export const LandingPage: React.FC = () => {
               </p>
 
               <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
-                <Link
-                  to="/register"
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("register")}
                   className="px-7 py-3.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-sm flex items-center justify-center gap-2.5 transition-colors shadow-sm"
                 >
                   <span>Mulai Latihan Sekarang</span>
                   <ArrowRight className="w-4 h-4" />
-                </Link>
+                </button>
 
-                <Link
-                  to="/login"
+                <button
+                  type="button"
+                  onClick={() => openAuthModal("login")}
                   className="px-6 py-3.5 rounded-xl border border-[#B8CFB3] bg-white hover:bg-[#FEFAF3] text-slate-700 hover:text-slate-900 text-sm font-bold text-center transition-colors shadow-sm"
                 >
                   Masuk ke Akun
-                </Link>
+                </button>
               </div>
 
               {/* 3 Metric Stats */}
@@ -252,12 +288,13 @@ export const LandingPage: React.FC = () => {
                   </li>
                 </ul>
               </div>
-              <Link
-                to="/login?role=sd"
+              <button
+                type="button"
+                onClick={() => openAuthModal("login", "sd")}
                 className="w-full py-3 rounded-xl border border-[#B8CFB3] bg-white hover:bg-[#F6E2E9] text-slate-800 text-sm text-center font-bold transition-colors shadow-sm"
               >
                 Masuk Portal SD
-              </Link>
+              </button>
             </div>
 
             {/* Card SMP */}
@@ -288,12 +325,13 @@ export const LandingPage: React.FC = () => {
                   </li>
                 </ul>
               </div>
-              <Link
-                to="/login?role=smp"
+              <button
+                type="button"
+                onClick={() => openAuthModal("login", "smp")}
                 className="w-full py-3 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-sm text-center font-bold transition-colors shadow-sm"
               >
                 Masuk Portal SMP
-              </Link>
+              </button>
             </div>
 
             {/* Card Guru */}
@@ -321,12 +359,13 @@ export const LandingPage: React.FC = () => {
                   </li>
                 </ul>
               </div>
-              <Link
-                to="/login?role=guru"
+              <button
+                type="button"
+                onClick={() => openAuthModal("login", "guru")}
                 className="w-full py-3 rounded-xl border border-[#B8CFB3] bg-white hover:bg-[#F6E2E9] text-slate-800 text-sm text-center font-bold transition-colors shadow-sm"
               >
                 Masuk Portal Guru
-              </Link>
+              </button>
             </div>
           </div>
         </div>
@@ -410,18 +449,20 @@ export const LandingPage: React.FC = () => {
                   daftar akun baru atau masuk ke akun Anda dalam hitungan detik!
                 </p>
                 <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
-                  <Link
-                    to="/register"
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal("register")}
                     className="w-full sm:w-auto px-6 py-3 bg-[#84A282] hover:bg-[#739071] text-white font-bold rounded-xl text-xs transition-colors shadow-sm text-center"
                   >
                     Daftar Sekarang — Gratis
-                  </Link>
-                  <Link
-                    to="/login"
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal("login")}
                     className="w-full sm:w-auto px-6 py-3 border border-[#B8CFB3] bg-white hover:bg-[#FEFAF3] text-slate-700 rounded-xl text-xs font-bold transition-colors shadow-sm text-center"
                   >
                     Masuk Portal
-                  </Link>
+                  </button>
                 </div>
               </div>
             </div>
@@ -433,21 +474,31 @@ export const LandingPage: React.FC = () => {
       <footer className="border-t border-[#B8CFB3]/40 py-10 text-sm text-slate-600 relative z-10 bg-[#FEFAF3]">
         <div className="max-w-6xl mx-auto px-6 sm:px-8 lg:px-10 flex flex-col sm:flex-row items-center justify-center gap-4">
           <div className="flex items-center gap-6">
-            <Link to="/login?role=sd" className="hover:text-[#84A282] transition-colors">
+            <button type="button" onClick={() => openAuthModal("login", "sd")} className="hover:text-[#84A282] transition-colors">
               Portal SD
-            </Link>
-            <Link to="/login?role=smp" className="hover:text-[#84A282] transition-colors">
+            </button>
+            <button type="button" onClick={() => openAuthModal("login", "smp")} className="hover:text-[#84A282] transition-colors">
               Portal SMP
-            </Link>
-            <Link to="/login?role=guru" className="hover:text-[#84A282] transition-colors">
+            </button>
+            <button type="button" onClick={() => openAuthModal("login", "guru")} className="hover:text-[#84A282] transition-colors">
               Portal Guru
-            </Link>
-            <Link to="/auth" className="hover:text-[#84A282] transition-colors">
+            </button>
+            <button type="button" onClick={() => openAuthModal("login")} className="hover:text-[#84A282] transition-colors">
               Login / Register
-            </Link>
+            </button>
           </div>
         </div>
       </footer>
+
+      {/* Modal Overlay Login & Register langsung di atas Landing Page */}
+      {authModalOpen && (
+        <AuthPage
+          isModal
+          initialMode={authModalMode}
+          initialRole={authModalRole}
+          onClose={() => setAuthModalOpen(false)}
+        />
+      )}
     </div>
   );
 };
