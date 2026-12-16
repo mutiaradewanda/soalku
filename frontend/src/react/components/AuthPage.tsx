@@ -15,6 +15,8 @@ import {
   ArrowLeft,
   Phone,
   AlertCircle,
+  X,
+  CheckCircle2,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { AuthMode, UserRole } from "../types/auth";
@@ -199,18 +201,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-[#FEFAF3] relative py-10">
-      {/* Back to Home Link */}
-      <div className="w-full max-w-lg mb-4 flex items-center justify-start text-xs">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-slate-700 hover:text-[#84A282] transition font-medium px-3 py-1.5 rounded-lg bg-white border border-[#B8CFB3]/60 shadow-sm"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Kembali ke Beranda</span>
-        </Link>
-      </div>
-
+    <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#E8E6DF] bg-[radial-gradient(#B8CFB3_1px,transparent_1px)] [background-size:20px_20px] relative py-8">
       {/* Modal Awal Pemilihan Role */}
       <RoleSelectionModal
         isOpen={showRoleModal}
@@ -222,40 +213,132 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
         onClose={() => setShowRoleModal(false)}
       />
 
-      <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100 flex flex-col transition-all">
-        {/* Header Kartu */}
-        <div className={`${themeConfig.headerBg} p-7 text-white text-center relative overflow-hidden transition-all duration-300`}>
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-xl bg-white/20 backdrop-blur-md border border-white/20 shadow-inner">
-                {themeConfig.icon}
+      <div className="w-full max-w-[940px] bg-white rounded-[28px] shadow-2xl overflow-hidden border border-[#B8CFB3]/50 flex flex-col md:flex-row transition-all">
+        {/* PANEL KIRI: Ilustrasi Bertema SoalKu (Deep Forest Sage) */}
+        <div className="md:w-[44%] bg-[#243E29] text-white relative overflow-hidden flex flex-col justify-between p-7 sm:p-8 min-h-[260px] md:min-h-[600px]">
+          <img
+            src="/auth-illustration.jpg"
+            alt="Ilustrasi Belajar Adaptif SoalKu"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-95"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#243E29]/95 via-[#243E29]/35 to-[#1A2E1E]/85" />
+
+          {/* Brand & Headline */}
+          <div className="relative z-10 space-y-5">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center overflow-hidden p-1">
+                <img
+                  src="/mascot/dragon-logo.png"
+                  alt="Logo SoalKu"
+                  className="w-full h-full object-contain"
+                />
+              </div>
+              <span className="text-lg font-extrabold tracking-tight text-white">SoalKu</span>
+            </div>
+
+            <div className="space-y-2">
+              <h1 className="text-2xl sm:text-[28px] font-extrabold leading-[1.18] tracking-tight text-white">
+                {mode === "login"
+                  ? "Kuasai materi sulit, tanpa bingung."
+                  : "Mulai belajar adaptif, lebih terarah."}
+              </h1>
+              <p className="text-xs text-[#D3E2D0] leading-relaxed">
+                {themeConfig.subtext}
+              </p>
+            </div>
+          </div>
+
+          {/* Floating Feature Pills (Desktop) */}
+          <div className="relative z-10 hidden md:flex flex-col gap-3 mt-8">
+            <div className="self-start flex items-center gap-2.5 bg-white/95 backdrop-blur-sm text-slate-800 px-3.5 py-2.5 rounded-2xl shadow-lg border border-white/60">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                <Zap className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-[10px] font-medium text-slate-500 leading-none">
+                  {mode === "login" ? "Mulai dari" : "Langkah pertama"}
+                </p>
+                <p className="text-xs font-bold text-slate-900 mt-0.5">
+                  {mode === "login" ? "Import Modul AI" : "Buat akunmu"}
+                </p>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setShowRoleModal(true)}
-              className="text-[11px] font-bold bg-white/20 hover:bg-white/30 text-white px-3 py-1 rounded-xl transition"
-            >
-              ← Ganti Portal
-            </button>
+            <div className="self-end flex items-center gap-2.5 bg-white/95 backdrop-blur-sm text-slate-800 px-3.5 py-2.5 rounded-2xl shadow-lg border border-white/60">
+              <div className="w-8 h-8 rounded-xl bg-[#E8F0E8] text-[#4A6B47] flex items-center justify-center shrink-0">
+                <CheckCircle2 className="w-4 h-4" />
+              </div>
+              <div>
+                <p className="text-[10px] font-medium text-slate-500 leading-none">Latihan adaptif</p>
+                <p className="text-xs font-bold text-slate-900 mt-0.5">Siap Hadapi Ujian</p>
+              </div>
+            </div>
           </div>
-
-          <h2 className="text-2xl font-bold tracking-tight">SoalKu</h2>
-          <p className="mt-1 text-xs text-white/90 max-w-sm mx-auto">{themeConfig.subtext}</p>
         </div>
 
-        <div className="p-6 md:p-8 space-y-5">
-          {/* Notifikasi Error */}
-          {errorMessage && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-xs text-rose-700">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>{errorMessage}</span>
-            </div>
-          )}
+        {/* PANEL KANAN: Form Login & Register */}
+        <div className="md:w-[56%] p-6 sm:p-9 relative flex flex-col justify-center bg-white">
+          {/* Tombol Kembali ke Beranda (X) */}
+          <Link
+            to="/"
+            title="Kembali ke Beranda"
+            className="absolute top-5 right-5 w-8 h-8 rounded-full bg-[#FEFAF3] hover:bg-slate-100 border border-slate-200/70 text-slate-500 hover:text-slate-800 flex items-center justify-center transition"
+          >
+            <X className="w-4 h-4" />
+          </Link>
 
-          {/* 2 & 3. Form Input */}
-          <form onSubmit={handleSubmit} className="space-y-3.5">
+          <div className="space-y-4">
+            {/* Switcher Portal (SD / SMP / Guru) */}
+            <div className="inline-flex p-1 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3]/60 gap-1">
+              {(
+                [
+                  { id: "sd", label: "Siswa SD" },
+                  { id: "smp", label: "Siswa SMP" },
+                  { id: "guru", label: "Guru" },
+                ] as { id: UserRole; label: string }[]
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setRole(item.id);
+                    setErrorMessage(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                    role === item.id
+                      ? "bg-[#84A282] text-white shadow-sm"
+                      : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Heading */}
+            <div>
+              <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+                {mode === "login"
+                  ? "Selamat datang kembali"
+                  : `Daftar Akun ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : "Guru"}`}
+              </h2>
+              <p className="text-xs text-slate-500 mt-1">
+                {mode === "login"
+                  ? `Masuk ke SoalKu (${themeConfig.badge}) untuk lanjut ke dasbor.`
+                  : "Mulai perjalanan belajarmu di SoalKu secara gratis."}
+              </p>
+            </div>
+
+            {/* Notifikasi Error */}
+            {errorMessage && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl flex items-center gap-2.5 text-xs text-rose-700">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+
+            {/* 2 & 3. Form Input */}
+            <form onSubmit={handleSubmit} className="space-y-3.5">
             {mode === "login" ? (
               /* LOGIN */
               <>
@@ -612,6 +695,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                 </button>
               </p>
             )}
+          </div>
           </div>
         </div>
       </div>
