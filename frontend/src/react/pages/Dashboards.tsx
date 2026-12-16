@@ -1137,8 +1137,11 @@ export const GuruDashboard: React.FC = () => {
     ];
   }, [guruJenjang]);
 
-  // Kumpulkan semua mapel untuk siswa binaan
+  // Kumpulkan semua mapel untuk siswa binaan (jika Guru Mapel, hanya mapel yang diampu)
   const availableSiswaMapel = useMemo(() => {
+    if (roleMode === "GURU_MAPEL") {
+      return [teacherSubject];
+    }
     const list = new Set<string>();
     standardMapelList.forEach((m) => list.add(m));
     activeStudents.forEach((s) => {
@@ -1147,7 +1150,7 @@ export const GuruDashboard: React.FC = () => {
       });
     });
     return Array.from(list);
-  }, [activeStudents, standardMapelList]);
+  }, [activeStudents, standardMapelList, roleMode, teacherSubject]);
 
   // Helper untuk membersihkan raw hash atau ID panjang pada judul topik kelemahan
   const cleanTopicDisplay = (topik: string) => {
@@ -1213,17 +1216,21 @@ export const GuruDashboard: React.FC = () => {
   const pendingCount = pendingQuestions.length;
 
   const availablePendingMapel = useMemo(() => {
+    if (roleMode === "GURU_MAPEL") {
+      return [teacherSubject];
+    }
     const list = new Set<string>();
     standardMapelList.forEach((m) => list.add(m));
     pendingQuestions.forEach((s) => {
       if (s.mataPelajaran) list.add(s.mataPelajaran);
     });
     return Array.from(list);
-  }, [pendingQuestions, standardMapelList]);
+  }, [pendingQuestions, standardMapelList, roleMode, teacherSubject]);
 
   const filteredPendingQuestions = pendingQuestions.filter((s) => {
-    if (dashboardFilterMapel === "SEMUA") return true;
-    const target = dashboardFilterMapel.toLowerCase().trim();
+    const activeTarget = roleMode === "GURU_MAPEL" ? teacherSubject : dashboardFilterMapel;
+    if (activeTarget === "SEMUA") return true;
+    const target = activeTarget.toLowerCase().trim();
     const mapel = (s.mataPelajaran || "").toLowerCase().trim();
     return mapel === target || mapel.includes(target) || target.includes(mapel);
   });
@@ -1613,11 +1620,13 @@ export const GuruDashboard: React.FC = () => {
                   {/* Dropdown Kategori Mata Pelajaran Siswa */}
                   <div className="relative min-w-[210px]">
                     <select
-                      value={filterMapelSiswa}
+                      value={roleMode === "GURU_MAPEL" ? teacherSubject : filterMapelSiswa}
                       onChange={(e) => setFilterMapelSiswa(e.target.value)}
                       className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
                     >
-                      <option value="SEMUA">Semua Mata Pelajaran ({activeStudents.length} Siswa)</option>
+                      {roleMode === "WALI_KELAS" && (
+                        <option value="SEMUA">Semua Mata Pelajaran ({activeStudents.length} Siswa)</option>
+                      )}
                       {availableSiswaMapel.map((mapel) => (
                         <option key={mapel} value={mapel}>
                           {mapel}
@@ -1812,13 +1821,15 @@ export const GuruDashboard: React.FC = () => {
               <div className="flex items-center gap-2 pb-1">
                 <div className="relative flex-1">
                   <select
-                    value={dashboardFilterMapel}
+                    value={roleMode === "GURU_MAPEL" ? teacherSubject : dashboardFilterMapel}
                     onChange={(e) => setDashboardFilterMapel(e.target.value)}
                     className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-semibold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
                   >
-                    <option value="SEMUA">
-                      Semua Mata Pelajaran ({pendingQuestions.length})
-                    </option>
+                    {roleMode === "WALI_KELAS" && (
+                      <option value="SEMUA">
+                        Semua Mata Pelajaran ({pendingQuestions.length})
+                      </option>
+                    )}
                     {availablePendingMapel.map((mapel) => {
                       const count = pendingQuestions.filter((s) => s.mataPelajaran === mapel).length;
                       return (
