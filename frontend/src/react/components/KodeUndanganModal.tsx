@@ -26,10 +26,22 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
 
   if (!isOpen) return null;
 
-  let existingConnection: { kode: string; guru: string } | null = null;
+  let existingConnections: {
+    kode: string;
+    guru: string;
+    tipeTiket?: string;
+    mapelTiket?: string;
+    kelasTiket?: string;
+    targetBab?: string;
+  }[] = [];
   try {
-    const raw = localStorage.getItem("soalku_connected_teacher");
-    if (raw) existingConnection = JSON.parse(raw);
+    const rawList = localStorage.getItem("soalku_connected_teachers");
+    if (rawList) {
+      existingConnections = JSON.parse(rawList);
+    } else {
+      const raw = localStorage.getItem("soalku_connected_teacher");
+      if (raw) existingConnections = [JSON.parse(raw)];
+    }
   } catch (e) {
     // Ignore error
   }
@@ -106,20 +118,37 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
           </div>
         )}
 
-        {/* Existing Connection Info */}
-        {existingConnection && (
-          <div className="p-3 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
-              <School className="w-4 h-4 text-[#84A282]" />
-              <div>
-                <span className="text-[11px] text-slate-500 block">Kelas Terhubung Saat Ini:</span>
-                <span className="font-bold text-slate-900 font-mono">{existingConnection.kode}</span>
-                <span className="text-slate-600"> • {existingConnection.guru}</span>
-              </div>
-            </div>
-            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
-              Aktif
+        {/* Existing Connections Info (Multi-Guru) */}
+        {existingConnections.length > 0 && (
+          <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
+            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+              Guru & Kelas Terhubung ({existingConnections.length}):
             </span>
+            {existingConnections.map((conn, idx) => (
+              <div
+                key={`${conn.kode}-${idx}`}
+                className="p-2.5 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] flex items-center justify-between text-xs"
+              >
+                <div className="flex items-center gap-2">
+                  <School className="w-4 h-4 text-[#84A282] shrink-0" />
+                  <div>
+                    <span className="font-bold text-slate-900 font-mono">{conn.kode}</span>
+                    <span className="text-slate-600"> • {conn.guru}</span>
+                    {(conn.mapelTiket || conn.kelasTiket || conn.targetBab) && (
+                      <span className="text-[10px] text-slate-500 block">
+                        {conn.tipeTiket === "GURU_MAPEL"
+                          ? `Mapel: ${conn.mapelTiket || "-"}`
+                          : `Wali Kelas: ${conn.kelasTiket || "-"}`}
+                        {conn.targetBab ? ` • Fokus: ${conn.targetBab}` : ""}
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">
+                  Aktif
+                </span>
+              </div>
+            ))}
           </div>
         )}
 

@@ -52,6 +52,7 @@ export interface SiswaBinaan {
   catatanGuru: string;
   terakhirAktif: string;
   kodeUndanganTerhubung?: string;
+  kodeUndanganList?: string[];
   guruPembimbing?: string;
   guruEmail?: string;
   guruId?: string;

@@ -1103,8 +1103,12 @@ export const GuruDashboard: React.FC = () => {
       const uId = user?.id;
 
       const matchKode = Boolean(
-        s.kodeUndanganTerhubung &&
-        myKodeList.some((k) => k.kode.toUpperCase() === s.kodeUndanganTerhubung?.toUpperCase())
+        (s.kodeUndanganTerhubung &&
+          myKodeList.some((k) => k.kode.toUpperCase() === s.kodeUndanganTerhubung?.toUpperCase())) ||
+        (s.kodeUndanganList &&
+          s.kodeUndanganList.some((code) =>
+            myKodeList.some((k) => k.kode.toUpperCase() === code.toUpperCase())
+          ))
       );
       const matchEmail = Boolean(uEmail && s.guruEmail && s.guruEmail.toLowerCase().trim() === uEmail);
       const matchName = Boolean(uName && s.guruPembimbing && s.guruPembimbing.toLowerCase().trim() === uName);
@@ -1975,6 +1979,16 @@ export const GuruDashboard: React.FC = () => {
                     </select>
                   </div>
                 )}
+                <div className="pt-1 flex items-center gap-2 text-[11px]">
+                  <span className="text-slate-600 font-medium whitespace-nowrap">Batasan Bab:</span>
+                  <input
+                    type="text"
+                    value={targetBabInput}
+                    onChange={(e) => setTargetBabInput(e.target.value)}
+                    placeholder="Contoh: Bab 1 (opsional)"
+                    className="flex-1 bg-white border border-[#B8CFB3] text-xs rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-[#84A282]"
+                  />
+                </div>
               </div>
 
               <div className="space-y-2.5">

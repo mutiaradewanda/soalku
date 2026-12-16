@@ -660,10 +660,15 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           targetName.toLowerCase().includes(s.nama.toLowerCase())
         ) {
           foundStudent = true;
+          const existingCodes = Array.isArray(s.kodeUndanganList) ? s.kodeUndanganList : [];
+          const updatedCodes = existingCodes.includes(found.kode)
+            ? existingCodes
+            : [...existingCodes, found.kode];
           return {
             ...s,
             tingkat: targetTingkat,
             kodeUndanganTerhubung: found.kode,
+            kodeUndanganList: updatedCodes,
             guruPembimbing: found.dibuatOleh,
             guruEmail: found.guruEmail,
             guruId: found.guruId,
@@ -687,6 +692,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           catatanGuru: `Siswa baru terhubung melalui kode undangan ${found.kode}.`,
           terakhirAktif: "Baru saja terhubung",
           kodeUndanganTerhubung: found.kode,
+          kodeUndanganList: [found.kode],
           guruPembimbing: found.dibuatOleh,
           guruEmail: found.guruEmail,
           guruId: found.guruId,
@@ -698,18 +704,29 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
 
     try {
+      const newConn = {
+        kode: found.kode,
+        guru: found.dibuatOleh,
+        guruEmail: found.guruEmail,
+        guruId: found.guruId,
+        targetTingkat: found.targetTingkat,
+        tipeTiket: found.tipeTiket,
+        mapelTiket: found.mapelTiket,
+        kelasTiket: found.kelasTiket,
+        targetBab: found.targetBab,
+        studentName: targetName,
+        connectedAt: new Date().toISOString(),
+      };
+      localStorage.setItem("soalku_connected_teacher", JSON.stringify(newConn));
+
+      const rawList = localStorage.getItem("soalku_connected_teachers");
+      const existingList: any[] = rawList ? JSON.parse(rawList) : [];
+      const filteredList = existingList.filter(
+        (c) => c.kode?.toUpperCase() !== found.kode.toUpperCase()
+      );
       localStorage.setItem(
-        "soalku_connected_teacher",
-        JSON.stringify({
-          kode: found.kode,
-          guru: found.dibuatOleh,
-          guruEmail: found.guruEmail,
-          guruId: found.guruId,
-          targetTingkat: found.targetTingkat,
-          targetBab: found.targetBab,
-          studentName: targetName,
-          connectedAt: new Date().toISOString(),
-        })
+        "soalku_connected_teachers",
+        JSON.stringify([newConn, ...filteredList])
       );
     } catch (e) {
       console.error("Gagal menyimpan koneksi guru ke localStorage", e);
