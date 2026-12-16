@@ -70,6 +70,7 @@ export interface KodeUndangan {
   tipeTiket?: "WALI_KELAS" | "GURU_MAPEL";
   mapelTiket?: string;
   kelasTiket?: string;
+  targetBab?: string;
   totalDipakai: number;
 }
 

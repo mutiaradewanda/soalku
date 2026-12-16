@@ -188,6 +188,35 @@ export const extractAndProcessDocument = async (
     cleanTitle = firstMeaningfulLine;
   }
 
+  // =========================================================================
+  // PRE-AI GATE: Validasi Batasan Materi/Bab dari Guru Sebelum Masuk Sistem AI
+  // =========================================================================
+  let activeBabRestriction: string | undefined;
+  try {
+    const rawConnected = localStorage.getItem("soalku_connected_teacher");
+    if (rawConnected) {
+      const parsedConnected = JSON.parse(rawConnected);
+      if (parsedConnected?.targetBab && typeof parsedConnected.targetBab === "string") {
+        activeBabRestriction = parsedConnected.targetBab.trim();
+      }
+    }
+  } catch {}
+
+  if (activeBabRestriction && detectedText && detectedText.length > 50) {
+    const escapedBab = activeBabRestriction.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const babStartRegex = new RegExp(`(?:^|\\n)\\s*${escapedBab}\\b`, "i");
+    const startMatch = babStartRegex.exec(detectedText);
+    if (startMatch && startMatch.index !== undefined) {
+      const afterStart = detectedText.slice(startMatch.index);
+      const nextBabMatch = /\n\s*(?:Bab|Unit|Chapter)\s+\d+\b/i.exec(
+        afterStart.slice(activeBabRestriction.length + 10)
+      );
+      detectedText = nextBabMatch
+        ? afterStart.slice(0, activeBabRestriction.length + 10 + nextBabMatch.index).trim()
+        : afterStart.trim();
+    }
+  }
+
   const apiKey = getGeminiApiKey();
 
   // 1. Coba Generate Nyata via Google Gemini API
@@ -202,10 +231,15 @@ export const extractAndProcessDocument = async (
             ? `Ketentuan Bahasa Pengantar: SEMUA ringkasan, poin kunci, pertanyaan soal, opsi, dan pembahasan WAJIB disajikan dalam BAHASA INDONESIA yang baku dan komunikatif, meskipun dokumen asli berbahasa asing (seperti Bahasa Inggris).`
             : `Ketentuan Bahasa Pengantar: Bahasa pengantar disesuaikan dengan dokumen asli. Jika dokumen adalah materi Bahasa Inggris, butir soal dan bacaan disajikan dalam Bahasa Inggris.`;
 
+        const babInstruction = activeBabRestriction
+          ? `Ketentuan Batasan Bab Guru: Guru hanya mengizinkan/meminta pembahasan untuk "${activeBabRestriction}". Anda WAJIB HANYA meringkas, mengambil poin kunci, dan membuat soal dari "${activeBabRestriction}" saja. ABAIKAN bab-bab lain di luar "${activeBabRestriction}".`
+          : "";
+
         const systemPrompt = `Anda adalah kurator dan pembuat materi soal pendidikan cerdas untuk jenjang ${tingkat}.
 Tugas Anda adalah membaca dan menganalisis teks isi dokumen berikut secara saksama, lalu menyusun ringkasan serta butir soal pilihan ganda yang 100% SESUAI DENGAN TOPIK DAN ISI MATA PELAJARAN DOKUMEN INI (JANGAN BERPATOKAN PADA NAMA FILE).
 
 ${bahasaInstruction}
+${babInstruction}
 
 Ketentuan Mutlak:
 0. VALIDASI KELAYAKAN KURIKULUM: Nilai terlebih dahulu apakah isi dokumen ini benar-benar materi pelajaran untuk siswa SD/SMP. Jika dokumen berisi laporan proyek IT, skripsi, jurnal perguruan tinggi, atau topik dewasa/teknis di luar pemahaman anak SD/SMP, kembalikan JSON dengan "isValidKurikulum": false dan "alasanPenolakan" yang jelas, lalu kosongkan "bagianMateri".

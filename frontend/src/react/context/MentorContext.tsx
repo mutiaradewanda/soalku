@@ -54,7 +54,8 @@ interface MentorContextType {
     guruId?: string,
     tipeTiket?: "WALI_KELAS" | "GURU_MAPEL",
     mapelTiket?: string,
-    kelasTiket?: string
+    kelasTiket?: string,
+    targetBab?: string
   ) => KodeUndangan;
   deleteKodeUndangan: (idOrKode: string) => void;
   salinKodeUndangan: (kode: string) => void;
@@ -574,7 +575,8 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     guruId?: string,
     tipeTiket: "WALI_KELAS" | "GURU_MAPEL" = "WALI_KELAS",
     mapelTiket?: string,
-    kelasTiket?: string
+    kelasTiket?: string,
+    targetBab?: string
   ): KodeUndangan => {
     const randomSuffix = Math.floor(1000 + Math.random() * 9000);
     const prefix = tipeTiket === "GURU_MAPEL" ? (mapelTiket ? mapelTiket.substring(0, 3).toUpperCase() : "MAPEL") : customPrefix;
@@ -590,6 +592,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       tipeTiket,
       mapelTiket,
       kelasTiket,
+      targetBab: targetBab?.trim() || undefined,
       totalDipakai: 0,
     };
 
@@ -703,6 +706,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           guruEmail: found.guruEmail,
           guruId: found.guruId,
           targetTingkat: found.targetTingkat,
+          targetBab: found.targetBab,
           studentName: targetName,
           connectedAt: new Date().toISOString(),
         })

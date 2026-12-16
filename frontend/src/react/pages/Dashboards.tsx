@@ -1032,6 +1032,7 @@ export const GuruDashboard: React.FC = () => {
   // State untuk form pembuatan tiket baru
   const [ticketType, setTicketType] = useState<"WALI_KELAS" | "GURU_MAPEL">("WALI_KELAS");
   const [kelasTiketInput, setKelasTiketInput] = useState<string>("Kelas 4");
+  const [targetBabInput, setTargetBabInput] = useState<string>("");
 
   const handleCreateNewCode = () => {
     const creator = user?.name || "Guru Pembimbing";
@@ -1049,7 +1050,8 @@ export const GuruDashboard: React.FC = () => {
       userId,
       ticketType,
       mapel,
-      kelas
+      kelas,
+      targetBabInput
     );
     showToast(`Kode Tiket ${newCode.kode} (${ticketType === "WALI_KELAS" ? "Wali Kelas" : `Mapel ${mapel}`}) berhasil diterbitkan!`);
   };
@@ -1369,6 +1371,19 @@ export const GuruDashboard: React.FC = () => {
                   </select>
                 </div>
               )}
+
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-2">
+                <label className="text-xs font-semibold text-slate-700 whitespace-nowrap">
+                  Batasan Bab/Materi (Opsional):
+                </label>
+                <input
+                  type="text"
+                  value={targetBabInput}
+                  onChange={(e) => setTargetBabInput(e.target.value)}
+                  placeholder="Contoh: Bab 1 (kosongkan jika semua bab)"
+                  className="flex-1 bg-white border border-[#B8CFB3] text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#84A282]/40"
+                />
+              </div>
             </div>
 
             {/* List of Created Ticket Codes */}
