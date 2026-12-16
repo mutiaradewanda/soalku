@@ -316,11 +316,17 @@ Ketentuan Mutlak:
           const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
 
           if (candidateText) {
-            const jsonText = candidateText
+            let jsonText = candidateText
               .replace(/^```json/im, "")
               .replace(/^```/im, "")
               .replace(/```$/im, "")
               .trim();
+
+            const firstBrace = jsonText.indexOf("{");
+            const lastBrace = jsonText.lastIndexOf("}");
+            if (firstBrace !== -1 && lastBrace > firstBrace) {
+              jsonText = jsonText.slice(firstBrace, lastBrace + 1);
+            }
 
             const parsed: GeminiExtractedResponse = JSON.parse(jsonText);
 
@@ -476,9 +482,11 @@ Ketentuan Mutlak:
 
   // Hitung kemunculan kata kunci per mata pelajaran di dalam teks isi
   const englishKeywords = ["inggris", "english", "grammar", "tense", "tenses", "verb", "vocabulary", "reading", "greeting", "lesson", "chapter", "student", "teacher", "school", "pronoun", "adjective", "noun", "sentence", "text", "dialogue", "conversation"];
-  const mathKeywords = ["matematika", "aljabar", "geometri", "persamaan", "phytagoras", "aritmatika", "hitung", "pecahan", "rumus", "variabel", "koefisien", "bilangan", "sudut", "luas", "keliling", "volume", "himpunan", "fungsi", "diagram", "kuadrat"];
+  const mathKeywords = ["matematika", "aljabar", "geometri", "persamaan", "phytagoras", "pythagoras", "aritmatika", "hitung", "pecahan", "rumus", "variabel", "koefisien", "bilangan", "sudut", "luas", "keliling", "volume", "himpunan", "fungsi", "diagram", "kuadrat"];
   const indoKeywords = ["bahasa indonesia", "paragraf", "puisi", "pantun", "teks eksposisi", "ide pokok", "gagasan", "kalimat", "sinonim", "antonim", "eyd", "ejaan", "cerpen", "majas", "kata baku", "membaca", "menulis", "kutipan"];
   const ipaKeywords = ["darah", "jantung", "sirkulasi", "sel", "enzim", "fotosintesis", "ginjal", "ipa", "ipas", "sains", "biologi", "fisika", "kimia", "ekosistem", "organ", "tumbuhan", "hewan", "energi", "gaya", "zat", "pernapasan", "pencernaan"];
+  const paiKeywords = ["islam", "pai", "agama", "alquran", "al-qur'an", "hadis", "salat", "sholat", "zakat", "puasa", "iman", "nabi", "rasul", "akhlak", "tabayun", "gibah", "syahadat", "hijaiyah", "hijaiah"];
+  const ipsKeywords = ["ips", "sejarah", "geografi", "ekonomi", "sosiologi", "perdagangan", "kolonialisme", "rempah", "ekspor", "impor", "mitigasi", "pemberdayaan", "interaksi sosial"];
 
   const countMatches = (keywords: string[]) => {
     return keywords.reduce((sum, kw) => {
@@ -492,16 +500,20 @@ Ketentuan Mutlak:
   const mathScore = countMatches(mathKeywords);
   const indoScore = countMatches(indoKeywords);
   const ipaScore = countMatches(ipaKeywords);
+  const paiScore = countMatches(paiKeywords);
+  const ipsScore = countMatches(ipsKeywords);
 
   // Ambil mata pelajaran dengan skor kemunculan konten tertinggi
-  let detectedSubject: "English" | "Math" | "Indonesian" | "IPA" | "Thematic" = "Thematic";
-  let highestScore = Math.max(englishScore, mathScore, indoScore, ipaScore);
+  let detectedSubject: "English" | "Math" | "Indonesian" | "IPA" | "PAI" | "IPS" | "Thematic" = "Thematic";
+  const highestScore = Math.max(englishScore, mathScore, indoScore, ipaScore, paiScore, ipsScore);
 
   if (highestScore > 0) {
     if (highestScore === englishScore) detectedSubject = "English";
     else if (highestScore === mathScore) detectedSubject = "Math";
     else if (highestScore === indoScore) detectedSubject = "Indonesian";
     else if (highestScore === ipaScore) detectedSubject = "IPA";
+    else if (highestScore === paiScore) detectedSubject = "PAI";
+    else if (highestScore === ipsScore) detectedSubject = "IPS";
   }
 
   // Cek apakah ada soal acuan terstandar dari bank dataset yang SESUAI KETAT dengan topik ini
@@ -514,6 +526,10 @@ Ketentuan Mutlak:
       ? "Bahasa Indonesia"
       : detectedSubject === "IPA"
       ? (tingkat === "SD" ? "IPAS" : "IPA")
+      : detectedSubject === "PAI"
+      ? "PAI"
+      : detectedSubject === "IPS"
+      ? "IPS"
       : "Tematik Terpadu";
 
   const targetCount = tingkat === "SMP" ? 20 : 10;
@@ -543,33 +559,51 @@ Ketentuan Mutlak:
   } else if (detectedSubject === "IPA") {
     resultModule = generateIpaModule(materiId, cleanTitle, fileName, fileSizeKb, tingkat);
   } else {
-    resultModule = generateThematicModule(materiId, cleanTitle, fileName, fileSizeKb, tingkat);
+    resultModule = generateThematicModule(
+      materiId,
+      cleanTitle,
+      fileName,
+      fileSizeKb,
+      tingkat,
+      detectedSubject === "PAI" ? "PAI" : detectedSubject === "IPS" ? "IPS" : "Tematik Terpadu"
+    );
   }
 
-  // Jika ditemukan soal acuan yang 100% cocok dengan subtopik teks, sematkan soal referensi valid tersebut di posisi teratas!
+  // Jika ditemukan soal acuan dari dataset Supabase/lokal, sematkan di posisi teratas tanpa duplikasi
   if (strictReferenceQuestions.length > 0 && resultModule.bagianMateri[0]) {
     const existingSoal = resultModule.bagianMateri[0].generatedSoal || [];
     const bmId = resultModule.bagianMateri[0].id;
+    const seen = new Set<string>();
 
-    const mappedRefSoal: SoalMateri[] = strictReferenceQuestions.map((ref, idx) => ({
-      id: bmId * 100 + idx + 1,
-      bagianMateriId: bmId,
-      pertanyaan: ref.pertanyaan,
-      opsi: ref.opsi.map((o) => ({
-        label: o.label,
-        teks: o.teks,
-        isBenar: o.isBenar,
-      })),
-      kunciJawaban: ref.kunciJawaban,
-      pembahasan: ref.pembahasan,
-      tingkatKesulitan: ref.tingkatKesulitan,
-    }));
+    const mappedRefSoal: SoalMateri[] = [];
+    for (const ref of strictReferenceQuestions) {
+      const key = ref.pertanyaan.toLowerCase().trim();
+      if (seen.has(key)) continue;
+      seen.add(key);
 
-    // Padukan: soal referensi valid diletakkan paling awal, sisanya melengkapi hingga targetCount
-    const combinedSoal = [
-      ...mappedRefSoal,
-      ...existingSoal.slice(mappedRefSoal.length),
-    ].slice(0, targetCount);
+      const formattedOpsi =
+        tingkat === "SD" && ref.opsi.length > 3 ? ref.opsi.slice(0, 3) : ref.opsi;
+      if (!formattedOpsi.some((o) => o.isBenar) && formattedOpsi.length > 0) {
+        formattedOpsi[0] = { ...formattedOpsi[0], isBenar: true };
+      }
+
+      mappedRefSoal.push({
+        id: bmId * 100 + mappedRefSoal.length + 1,
+        bagianMateriId: bmId,
+        pertanyaan: ref.pertanyaan,
+        opsi: formattedOpsi.map((o) => ({
+          label: o.label,
+          teks: o.teks,
+          isBenar: o.isBenar,
+        })),
+        kunciJawaban: formattedOpsi.find((o) => o.isBenar)?.label || ref.kunciJawaban,
+        pembahasan: ref.pembahasan,
+        tingkatKesulitan: ref.tingkatKesulitan,
+      });
+    }
+
+    const remainingUnique = existingSoal.filter((s) => !seen.has(s.pertanyaan.toLowerCase().trim()));
+    const combinedSoal = [...mappedRefSoal, ...remainingUnique].slice(0, targetCount);
 
     resultModule.bagianMateri[0].generatedSoal = combinedSoal;
   }
@@ -1088,8 +1122,48 @@ function generateEnglishModule(
   };
 }
 
+interface PresetSoalTemplate {
+  pertanyaan: string;
+  opsi: string[];
+  benarIdx: number;
+  pembahasan: string;
+  kesulitan?: "MUDAH" | "SEDANG" | "SULIT";
+}
+
+function mapUniqueQuestions(
+  bmId: number,
+  isSMP: boolean,
+  templates: PresetSoalTemplate[]
+): SoalMateri[] {
+  const target = isSMP ? 20 : 10;
+  const maxOpts = isSMP ? 4 : 3;
+  const labels: ("A" | "B" | "C" | "D")[] = ["A", "B", "C", "D"];
+
+  return templates.slice(0, target).map((tpl, idx) => {
+    const sId = bmId * 100 + idx + 1;
+    const opsi = tpl.opsi.slice(0, maxOpts).map((teks, oIdx) => ({
+      label: labels[oIdx],
+      teks,
+      isBenar: oIdx === tpl.benarIdx,
+    }));
+    if (!opsi.some((o) => o.isBenar) && opsi.length > 0) {
+      opsi[0].isBenar = true;
+    }
+    const kunci = opsi.find((o) => o.isBenar)?.label || "A";
+    return createSoal(
+      sId,
+      bmId,
+      tpl.pertanyaan,
+      opsi,
+      kunci,
+      tpl.pembahasan,
+      tpl.kesulitan || (isSMP ? "SEDANG" : "MUDAH")
+    );
+  });
+}
+
 // ==========================================
-// 2. GENERATOR MATEMATIKA (SMP: 20 SOAL, SD: 10 SOAL)
+// 2. GENERATOR MATEMATIKA (SMP: 20 SOAL UNIK, SD: 10 SOAL UNIK)
 // ==========================================
 function generateMathModule(
   materiId: number,
@@ -1119,46 +1193,43 @@ function generateMathModule(
         "Persegi memiliki 4 sisi yang sama panjang dan 4 sudut siku-siku.",
       ];
 
-  const soalList: SoalMateri[] = [];
-  const totalCount = isSMP ? 20 : 10;
+  const smpMathBank: PresetSoalTemplate[] = [
+    { pertanyaan: "Bentuk sederhana dari ekspresi aljabar 4x + 7y - 2x + 3y adalah...", opsi: ["2x + 10y", "6x + 4y", "2x + 4y", "6x + 10y"], benarIdx: 0, pembahasan: "Kelompokkan suku sejenis: (4x - 2x) + (7y + 3y) = 2x + 10y." },
+    { pertanyaan: "Nilai x yang memenuhi persamaan 3x - 5 = 16 adalah...", opsi: ["5", "7", "8", "11"], benarIdx: 1, pembahasan: "3x = 16 + 5 = 21, maka x = 21 / 3 = 7." },
+    { pertanyaan: "Pada bentuk aljabar 5a² - 9a + 12, konstanta dari bentuk aljabar tersebut adalah...", opsi: ["5", "-9", "12", "-5"], benarIdx: 2, pembahasan: "Konstanta adalah suku berupa bilangan tetap tanpa variabel, yaitu 12." },
+    { pertanyaan: "Hasil perkalian dari (x + 4)(x - 3) adalah...", opsi: ["x² + x - 12", "x² - x - 12", "x² + 7x - 12", "x² - 12"], benarIdx: 0, pembahasan: "(x + 4)(x - 3) = x² - 3x + 4x - 12 = x² + x - 12." },
+    { pertanyaan: "Sebuah segitiga siku-siku memiliki panjang sisi siku-siku 9 cm dan 12 cm. Panjang sisi miringnya adalah...", opsi: ["13 cm", "15 cm", "18 cm", "21 cm"], benarIdx: 1, pembahasan: "c = √(9² + 12²) = √(81 + 144) = √225 = 15 cm." },
+    { pertanyaan: "Gradien garis yang melalui titik (2, 3) dan (4, 9) adalah...", opsi: ["2", "3", "4", "6"], benarIdx: 1, pembahasan: "m = (9 - 3) / (4 - 2) = 6 / 2 = 3." },
+    { pertanyaan: "Luas lingkaran yang memiliki jari-jari 14 cm (π = 22/7) adalah...", opsi: ["154 cm²", "308 cm²", "616 cm²", "1.232 cm²"], benarIdx: 2, pembahasan: "L = πr² = (22/7) × 14 × 14 = 616 cm²." },
+    { pertanyaan: "Volume sebuah kubus dengan panjang rusuk 6 cm adalah...", opsi: ["36 cm³", "108 cm³", "216 cm³", "256 cm³"], benarIdx: 2, pembahasan: "Volume kubus = s³ = 6 × 6 × 6 = 216 cm³." },
+    { pertanyaan: "Jika 2 buku dan 1 pensil berharga Rp11.000, sedangkan 1 buku dan 2 pensil Rp10.000, maka harga 1 buku adalah...", opsi: ["Rp3.000", "Rp4.000", "Rp5.000", "Rp6.000"], benarIdx: 1, pembahasan: "Dari SPLDV 2b + p = 11.000 dan b + 2p = 10.000 diperoleh b = Rp4.000 dan p = Rp3.000." },
+    { pertanyaan: "Rata-rata (mean) dari data nilai ulangan 7, 8, 9, 6, 10 adalah...", opsi: ["7,5", "8,0", "8,5", "9,0"], benarIdx: 1, pembahasan: "Mean = (7 + 8 + 9 + 6 + 10) / 5 = 40 / 5 = 8,0." },
+    { pertanyaan: "Median dari data 5, 7, 6, 9, 8, 10, 4 adalah...", opsi: ["6", "7", "8", "9"], benarIdx: 1, pembahasan: "Data diurutkan: 4, 5, 6, 7, 8, 9, 10. Nilai tengahnya adalah 7." },
+    { pertanyaan: "Peluang munculnya mata dadu bilangan ganjil pada pelemparan sebuah dadu bersisi 6 adalah...", opsi: ["1/6", "1/3", "1/2", "2/3"], benarIdx: 2, pembahasan: "Mata dadu ganjil ada 3 (1, 3, 5) dari 6 kemungkinan, sehingga P = 3/6 = 1/2." },
+    { pertanyaan: "Hasil dari 2³ × 2⁴ dalam bentuk bilangan berpangkat adalah...", opsi: ["2⁷", "2¹²", "4⁷", "4¹²"], benarIdx: 0, pembahasan: "Perkalian pangkat dengan basis sama dijumlahkan pangkatnya: 2^(3+4) = 2⁷." },
+    { pertanyaan: "Bentuk sederhana dari √50 adalah...", opsi: ["2√5", "5√2", "10√5", "25√2"], benarIdx: 1, pembahasan: "√50 = √(25 × 2) = 5√2." },
+    { pertanyaan: "Jika titik A(2, 5) ditranslasikan oleh T(3, -2), koordinat bayangannya adalah...", opsi: ["(5, 3)", "(5, 7)", "(-1, 3)", "(6, -10)"], benarIdx: 0, pembahasan: "Bayangan = (2 + 3, 5 + (-2)) = (5, 3)." },
+    { pertanyaan: "Sebuah persegi panjang memiliki panjang 15 cm dan lebar 8 cm. Kelilingnya adalah...", opsi: ["23 cm", "46 cm", "60 cm", "120 cm"], benarIdx: 1, pembahasan: "Keliling = 2 × (15 + 8) = 2 × 23 = 46 cm." },
+    { pertanyaan: "Suku ke-10 dari barisan aritmatika 3, 7, 11, 15, ... adalah...", opsi: ["35", "39", "43", "47"], benarIdx: 1, pembahasan: "a = 3, b = 4. U10 = 3 + (10 - 1) × 4 = 3 + 36 = 39." },
+    { pertanyaan: "Diketahui himpunan A = {1, 2, 3, 4} dan B = {3, 4, 5, 6}. Irisan A ∩ B adalah...", opsi: ["{1, 2}", "{3, 4}", "{5, 6}", "{1, 2, 3, 4, 5, 6}"], benarIdx: 1, pembahasan: "Irisan berisi anggota yang sama-sama ada di A dan B, yaitu {3, 4}." },
+    { pertanyaan: "Sebuah tabung berjari-jari 7 cm dan tinggi 10 cm (π = 22/7). Volume tabung tersebut adalah...", opsi: ["440 cm³", "770 cm³", "1.540 cm³", "3.080 cm³"], benarIdx: 2, pembahasan: "V = πr²t = (22/7) × 49 × 10 = 1.540 cm³." },
+    { pertanyaan: "Harga sebuah baju Rp120.000 mendapat diskon 25%. Harga yang harus dibayar adalah...", opsi: ["Rp80.000", "Rp85.000", "Rp90.000", "Rp95.000"], benarIdx: 2, pembahasan: "Diskon = 25% × 120.000 = 30.000. Harga bayar = 120.000 - 30.000 = Rp90.000." },
+  ];
 
-  for (let i = 1; i <= totalCount; i++) {
-    const sId = bmId1 * 100 + i;
-    if (isSMP) {
-      soalList.push(
-        createSoal(
-          sId,
-          bmId1,
-          `[Soal Matematika #${i}] Bentuk sederhana dari ekspresi aljabar 4x + 7y - 2x + 3y adalah...`,
-          [
-            { label: "A", teks: "2x + 10y", isBenar: true },
-            { label: "B", teks: "6x + 4y", isBenar: false },
-            { label: "C", teks: "2x + 4y", isBenar: false },
-            { label: "D", teks: "6x + 10y", isBenar: false },
-          ],
-          "A",
-          "Kelompokkan suku sejenis: (4x - 2x) + (7y + 3y) = 2x + 10y.",
-          "SEDANG"
-        )
-      );
-    } else {
-      soalList.push(
-        createSoal(
-          sId,
-          bmId1,
-          `[Soal Matematika SD #${i}] Hasil dari operasi hitung 25 + 15 x 2 adalah...`,
-          [
-            { label: "A", teks: "55", isBenar: true },
-            { label: "B", teks: "80", isBenar: false },
-            { label: "C", teks: "50", isBenar: false },
-          ],
-          "A",
-          "Kerjakan perkalian terlebih dahulu: 15 x 2 = 30, kemudian 25 + 30 = 55.",
-          "MUDAH"
-        )
-      );
-    }
-  }
+  const sdMathBank: PresetSoalTemplate[] = [
+    { pertanyaan: "Hasil dari operasi hitung 25 + 15 × 2 adalah...", opsi: ["55", "80", "50"], benarIdx: 0, pembahasan: "Kerjakan perkalian lebih dulu: 15 × 2 = 30, lalu 25 + 30 = 55." },
+    { pertanyaan: "Keliling persegi yang memiliki panjang sisi 12 cm adalah...", opsi: ["24 cm", "48 cm", "144 cm"], benarIdx: 1, pembahasan: "Keliling persegi = 4 × sisi = 4 × 12 = 48 cm." },
+    { pertanyaan: "Bentuk pecahan paling sederhana dari 12/18 adalah...", opsi: ["2/3", "3/4", "4/6"], benarIdx: 0, pembahasan: "Pembilang dan penyebut dibagi 6: 12÷6 = 2 dan 18÷6 = 3, menjadi 2/3." },
+    { pertanyaan: "Jika n + 15 = 42, maka nilai n adalah...", opsi: ["27", "37", "57"], benarIdx: 0, pembahasan: "n = 42 - 15 = 27." },
+    { pertanyaan: "Luas segitiga dengan panjang alas 10 cm dan tinggi 8 cm adalah...", opsi: ["40 cm²", "80 cm²", "18 cm²"], benarIdx: 0, pembahasan: "Luas segitiga = 1/2 × alas × tinggi = 1/2 × 10 × 8 = 40 cm²." },
+    { pertanyaan: "FPB dari bilangan 18 dan 24 adalah...", opsi: ["4", "6", "12"], benarIdx: 1, pembahasan: "Faktor persekutuan terbesar dari 18 dan 24 adalah 6." },
+    { pertanyaan: "2 jam + 45 menit sama dengan berapa menit?", opsi: ["145 menit", "165 menit", "185 menit"], benarIdx: 1, pembahasan: "2 jam = 120 menit. 120 + 45 = 165 menit." },
+    { pertanyaan: "Hasil dari 3/4 + 1/4 adalah...", opsi: ["1", "3/8", "4/8"], benarIdx: 0, pembahasan: "Karena penyebut sama: (3 + 1)/4 = 4/4 = 1." },
+    { pertanyaan: "Sudut siku-siku memiliki besar sudut tepat...", opsi: ["45°", "90°", "180°"], benarIdx: 1, pembahasan: "Besar sudut siku-siku adalah 90 derajat." },
+    { pertanyaan: "Sebuah balok memiliki panjang 8 cm, lebar 5 cm, dan tinggi 4 cm. Volume balok tersebut adalah...", opsi: ["17 cm³", "120 cm³", "160 cm³"], benarIdx: 2, pembahasan: "Volume = p × l × t = 8 × 5 × 4 = 160 cm³." },
+  ];
+
+  const soalList = mapUniqueQuestions(bmId1, isSMP, isSMP ? smpMathBank : sdMathBank);
 
   return {
     id: materiId,
@@ -1221,46 +1292,43 @@ function generateIndonesianModule(
         "Tanda titik (.) digunakan untuk mengakhiri kalimat berita.",
       ];
 
-  const totalCount = isSMP ? 20 : 10;
-  const soalList: SoalMateri[] = [];
+  const smpIndoBank: PresetSoalTemplate[] = [
+    { pertanyaan: "Manakah kalimat berikut yang memenuhi kaidah kalimat efektif baku?", opsi: ["Para siswa sedang berdiskusi di dalam ruang perpustakaan sekolah.", "Para siswa-siswa saling tolong-menolong satu sama lain.", "Buku itu saya sudah membacanya kemarin siang.", "Bagi yang membawa kendaraan harap parkir di tempatnya."], benarIdx: 0, pembahasan: "Kalimat pertama efektif, tidak boros kata (pleonasme), serta memiliki subjek dan predikat jelas." },
+    { pertanyaan: "Penulisan huruf kapital yang tepat menurut EYD V adalah...", opsi: ["Keluarga kami berlibur ke danau Toba.", "Keluarga kami berlibur ke Danau Toba.", "keluarga kami Berlibur ke Danau Toba.", "Keluarga kami berlibur ke danau toba."], benarIdx: 1, pembahasan: "Nama jenis geografi yang diikuti nama diri ditulis kapital: Danau Toba." },
+    { pertanyaan: "Kalimat yang menggunakan majas personifikasi adalah...", opsi: ["Suaranya menggelegar membelah angkasa.", "Ombak berlari mengejar perahu nelayan.", "Wajahnya bersinar bagai bulan purnama.", "Ia adalah bintang kelas di sekolahnya."], benarIdx: 1, pembahasan: "Personifikasi mengumpamakan benda mati (ombak) seolah-olah hidup seperti manusia." },
+    { pertanyaan: "Paragraf yang kalimat utamanya terletak di awal paragraf disebut paragraf...", opsi: ["Deduktif", "Induktif", "Campuran", "Naratif"], benarIdx: 0, pembahasan: "Paragraf deduktif diawali kalimat utama/gagasan pokok lalu diikuti kalimat penjelas." },
+    { pertanyaan: "Pada struktur pantun, baris pertama dan kedua berfungsi sebagai...", opsi: ["Isi", "Sampiran", "Amanat", "Tema"], benarIdx: 1, pembahasan: "Baris 1 dan 2 pantun merupakan sampiran, sedangkan baris 3 dan 4 merupakan isi." },
+    { pertanyaan: "Teks yang menjelaskan proses atau langkah-langkah melakukan sesuatu secara urut disebut teks...", opsi: ["Deskripsi", "Prosedur", "Eksposisi", "Berita"], benarIdx: 1, pembahasan: "Teks prosedur menyajikan petunjuk atau langkah kerja secara berurutan." },
+    { pertanyaan: "Unsur berita yang dirumuskan dalam ADIKSIMBA meliputi...", opsi: ["Apa, Di mana, Kapan, Siapa, Mengapa, Bagaimana", "Alur, Dialog, Karakter, Setting, Amanat", "Orientasi, Komplikasi, Resolusi, Koda", "Tesis, Argumentasi, Penegasan Ulang"], benarIdx: 0, pembahasan: "ADIKSIMBA adalah padanan 5W+1H dalam teks berita Bahasa Indonesia." },
+    { pertanyaan: "Manakah penulisan kata baku yang benar sesuai KBBI?", opsi: ["Apotik", "Antri", "Praktik", "Nafas"], benarIdx: 2, pembahasan: "Kata baku yang tepat adalah praktik (bukan praktek), apotek, antre, dan napas." },
+    { pertanyaan: "Bagian teks laporan hasil observasi yang berisi pengenalan umum objek disebut...", opsi: ["Deskripsi bagian", "Pernyataan umum", "Deskripsi manfaat", "Simpulan"], benarIdx: 1, pembahasan: "Pernyataan umum atau definisi umum memperkenalkan klasifikasi objek yang diamati." },
+    { pertanyaan: "Pernyataan berikut yang termasuk fakta (bukan opini) adalah...", opsi: ["Menurut saya buku itu sangat membosankan.", "Air membeku pada suhu 0°C pada tekanan normal.", "Sepertinya hujan akan turun lebih deras nanti.", "Sekolah ini merupakan sekolah terbaik di kota."], benarIdx: 1, pembahasan: "Fakta adalah pernyataan yang dapat diuji dan dibuktikan kebenarannya secara objektif." },
+    { pertanyaan: "Kalimat persuasi dalam iklan bertujuan untuk...", opsi: ["Menceritakan kejadian masa lalu", "Mengajak atau membujuk pembaca melakukan sesuatu", "Menjelaskan ciri fisik sebuah benda", "Menyampaikan laporan pengamatan"], benarIdx: 1, pembahasan: "Kalimat persuasif bertujuan memengaruhi atau mengajak audiens." },
+    { pertanyaan: "Unsur karya fiksi yang menunjukkan rangkaian peristiwa cerita dari awal hingga akhir adalah...", opsi: ["Latar", "Alur", "Sudut pandang", "Amanat"], benarIdx: 1, pembahasan: "Alur (plot) merupakan jalinan peristiwa yang menggerakkan cerita." },
+    { pertanyaan: "Unsur yang wajib ada pada surat resmi tetapi tidak ada pada surat pribadi adalah...", opsi: ["Salam pembuka", "Kepala surat (kop surat) dan nomor surat", "Nama pengirim", "Isi surat"], benarIdx: 1, pembahasan: "Surat resmi instansi menggunakan kop surat, nomor surat, lampiran, dan perihal." },
+    { pertanyaan: "Sinonim dari kata 'akurat' adalah...", opsi: ["Tepat dan cermat", "Ragu-ragu", "Lambat", "Samar"], benarIdx: 0, pembahasan: "Akurat bermakna teliti, saksama, cermat, dan tepat benar." },
+    { pertanyaan: "Antonim dari kata 'progresif' adalah...", opsi: ["Maju", "Regresif", "Aktif", "Dinamis"], benarIdx: 1, pembahasan: "Lawan kata progresif (berkembang maju) adalah regresif (mundur)." },
+    { pertanyaan: "Dalam teks diskusi, penyajian argumen pro dan kontra berfungsi agar pembaca...", opsi: ["Bingung menentukan pilihan", "Menilai persoalan secara berimbang sebelum menyimpulkan", "Menolak semua pendapat", "Hanya setuju pada satu pihak"], benarIdx: 1, pembahasan: "Teks diskusi menampilkan dua sudut pandang secara seimbang." },
+    { pertanyaan: "Imbuhan 'pra-' pada kata 'prasejarah' memiliki makna...", opsi: ["Sesudah", "Sebelum", "Bersama", "Tanpa"], benarIdx: 1, pembahasan: "Bentuk terikat pra- berarti sebelum atau di muka." },
+    { pertanyaan: "Buku referensi yang berisi daftar kata beserta sinonimnya disebut...", opsi: ["Kamus", "Tesaurus", "Ensiklopedia", "Glosarium"], benarIdx: 1, pembahasan: "Tesaurus memuat daftar kata yang bertalian makna dan sinonimnya." },
+    { pertanyaan: "Kalimat tak langsung dari 'Ibu berkata, \"Adik sedang tidur.\"' adalah...", opsi: ["Ibu mengatakan bahwa adik sedang tidur.", "Ibu berkata bahwa \"adik sedang tidur\".", "Adik berkata ibu sedang tidur.", "Ibu berbisik, adik tidur."], benarIdx: 0, pembahasan: "Kalimat tak langsung mengubah kutipan langsung menjadi klausa berita tanpa tanda petik." },
+    { pertanyaan: "Bagian penutup teks pidato umumnya berisi...", opsi: ["Sapaan penghormatan", "Simpulan, permohonan maaf, dan salam penutup", "Latar belakang masalah", "Rincian argumen utama"], benarIdx: 1, pembahasan: "Penutup pidato merangkum isi, menyampaikan permohonan maaf bila ada kekhilafan, dan salam." },
+  ];
 
-  for (let i = 1; i <= totalCount; i++) {
-    const sId = bmId1 * 100 + i;
-    if (isSMP) {
-      soalList.push(
-        createSoal(
-          sId,
-          bmId1,
-          `[Bahasa Indonesia #${i}] Manakah kalimat berikut yang memenuhi kaidah kalimat efektif baku?`,
-          [
-            { label: "A", teks: "Para siswa sedang berdiskusi di dalam ruang perpustakaan sekolah.", isBenar: true },
-            { label: "B", teks: "Para siswa-siswa saling tolong-menolong satu sama lain.", isBenar: false },
-            { label: "C", teks: "Buku itu saya sudah membacanya kemarin siang.", isBenar: false },
-            { label: "D", teks: "Bagi yang membawa kendaraan harap parkir di tempatnya.", isBenar: false },
-          ],
-          "A",
-          "Kalimat A efektif, tidak boros kata (pleonasme), dan memiliki unsur subjek predikat yang jelas.",
-          "SEDANG"
-        )
-      );
-    } else {
-      soalList.push(
-        createSoal(
-          sId,
-          bmId1,
-          `[Bahasa Indonesia SD #${i}] Kalimat yang menggunakan huruf kapital dengan benar adalah...`,
-          [
-            { label: "A", teks: "Budi berlibur ke kota Bandung bersama pamannya.", isBenar: true },
-            { label: "B", teks: "budi berlibur ke Kota bandung bersama pamannya.", isBenar: false },
-            { label: "C", teks: "Budi Berlibur Ke kota bandung bersama Pamannya.", isBenar: false },
-          ],
-          "A",
-          "Huruf kapital dipakai di awal kalimat (Budi) dan huruf pertama nama kota (Bandung).",
-          "MUDAH"
-        )
-      );
-    }
-  }
+  const sdIndoBank: PresetSoalTemplate[] = [
+    { pertanyaan: "Kalimat yang menggunakan huruf kapital dengan benar adalah...", opsi: ["Budi berlibur ke kota Bandung bersama pamannya.", "budi berlibur ke Kota bandung bersama pamannya.", "Budi Berlibur Ke kota bandung bersama Pamannya."], benarIdx: 0, pembahasan: "Huruf kapital dipakai di awal kalimat dan huruf pertama nama kota (Bandung)." },
+    { pertanyaan: "Gagasan yang menjadi inti pembahasan dalam sebuah paragraf disebut...", opsi: ["Gagasan pokok", "Gagasan penjelas", "Kalimat pelengkap"], benarIdx: 0, pembahasan: "Gagasan pokok (ide pokok) adalah inti dari keseluruhan paragraf." },
+    { pertanyaan: "Tanda baca yang tepat untuk mengakhiri kalimat tanya adalah...", opsi: ["Tanda titik (.)", "Tanda tanya (?)", "Tanda seru (!)"], benarIdx: 1, pembahasan: "Kalimat tanya selalu diakhiri tanda tanya (?)." },
+    { pertanyaan: "Kata tanya yang digunakan untuk menanyakan tempat kejadian adalah...", opsi: ["Kapan", "Di mana", "Mengapa"], benarIdx: 1, pembahasan: "Kata tanya 'di mana' digunakan untuk menanyakan lokasi atau tempat." },
+    { pertanyaan: "Lawan kata (antonim) dari kata 'rajin' adalah...", opsi: ["Giat", "Malas", "Tekun"], benarIdx: 1, pembahasan: "Rajin berlawanan arti dengan malas." },
+    { pertanyaan: "Persamaan kata (sinonim) dari 'senang' adalah...", opsi: ["Sedih", "Gembira", "Marah"], benarIdx: 1, pembahasan: "Senang memiliki makna yang sama dengan gembira." },
+    { pertanyaan: "Kalimat ajakan yang sopan ditunjukkan oleh...", opsi: ["Ayo kita jaga kebersihan kelas bersama-sama!", "Cepat sapu lantai itu sekarang juga!", "Jangan buang sampah sembarangan di situ!"], benarIdx: 0, pembahasan: "Kata 'ayo' atau 'mari' menandai kalimat ajakan." },
+    { pertanyaan: "Pesan kebaikan yang ingin disampaikan pengarang dalam cerita disebut...", opsi: ["Tokoh", "Amanat", "Judul"], benarIdx: 1, pembahasan: "Amanat adalah pesan moral yang dapat dipetik pembaca dari cerita." },
+    { pertanyaan: "Penulisan kata depan 'di' yang benar untuk menunjukkan tempat adalah...", opsi: ["dirumah", "di rumah", "dimeja"], benarIdx: 1, pembahasan: "Kata depan 'di' yang menunjukkan tempat ditulis terpisah: di rumah." },
+    { pertanyaan: "Dongeng yang tokoh-tokohnya berupa hewan yang dapat berbicara seperti manusia disebut...", opsi: ["Fabel", "Legenda", "Berita"], benarIdx: 0, pembahasan: "Fabel adalah cerita rakyat/dongeng dengan tokoh binatang." },
+  ];
+
+  const soalList = mapUniqueQuestions(bmId1, isSMP, isSMP ? smpIndoBank : sdIndoBank);
 
   return {
     id: materiId,
@@ -1324,65 +1392,43 @@ function generateIpaModule(
         "Rutin berolahraga dan makan sayur menjaga jantung tetap kuat.",
       ];
 
-  const soalList: SoalMateri[] = [];
-  const totalCount = isSMP ? 20 : 10;
+  const smpIpaBank: PresetSoalTemplate[] = [
+    { pertanyaan: "Mengapa dinding otot bilik kiri jantung manusia lebih tebal dibanding bilik kanan?", opsi: ["Membutuhkan kontraksi kuat untuk memompa darah ke seluruh tubuh", "Hanya memompa darah berjarak dekat ke paru-paru", "Menampung darah kotor dari vena kava", "Mencegah percampuran leukosit dan trombosit"], benarIdx: 0, pembahasan: "Bilik kiri memompa darah bersih ke seluruh tubuh sehingga membutuhkan tekanan tinggi." },
+    { pertanyaan: "Fungsi utama katup semilunaris aorta pada sistem peredaran darah adalah...", opsi: ["Mencegah aliran balik darah dari aorta ke bilik kiri saat diastol", "Mengalirkan darah menuju serambi kanan", "Menyaring sel darah tua di limpa", "Menurunkan detak jantung saat tidur"], benarIdx: 0, pembahasan: "Katup aorta menjaga aliran darah tetap satu arah menuju aorta." },
+    { pertanyaan: "Komponen darah yang berperan mengikat oksigen untuk diedarkan ke seluruh tubuh adalah...", opsi: ["Eritrosit (Sel Darah Merah)", "Leukosit (Sel Darah Putih)", "Trombosit (Keping Darah)", "Plasma Darah"], benarIdx: 0, pembahasan: "Eritrosit mengandung hemoglobin yang mengikat oksigen dari paru-paru." },
+    { pertanyaan: "Keping darah (trombosit) memiliki fungsi utama dalam...", opsi: ["Pembekuan darah saat terjadi luka", "Membunuh kuman penyakit", "Mengangkut karbon dioksida", "Menjaga keseimbangan suhu tubuh"], benarIdx: 0, pembahasan: "Trombosit berperan membentuk benang fibrin untuk menutup luka." },
+    { pertanyaan: "Tempat terjadinya pertukaran gas oksigen dan karbon dioksida di paru-paru adalah...", opsi: ["Trakea", "Alveolus", "Bronkus", "Laring"], benarIdx: 1, pembahasan: "Alveolus memiliki dinding tipis yang dikelilingi kapiler darah untuk difusi gas." },
+    { pertanyaan: "Organ ekskresi yang bertugas menyaring darah dan menghasilkan urine adalah...", opsi: ["Ginjal", "Hati", "Paru-paru", "Kulit"], benarIdx: 0, pembahasan: "Ginjal menyaring darah melalui nefron untuk membuang zat sisa berupa urine." },
+    { pertanyaan: "Enzim pepsin yang dihasilkan di lambung berfungsi untuk...", opsi: ["Mengubah protein menjadi pepton", "Mengubah amilum menjadi maltosa", "Mengemulsikan lemak", "Menyerap air dan garam mineral"], benarIdx: 0, pembahasan: "Di lambung, enzim pepsin memecah protein menjadi molekul pepton." },
+    { pertanyaan: "Bagian saluran pencernaan tempat penyerapan sari-sari makanan terbanyak adalah...", opsi: ["Kerongkongan", "Lambung", "Usus halus", "Usus besar"], benarIdx: 2, pembahasan: "Usus halus memiliki vili (jonjot usus) yang memperluas bidang penyerapan nutrisi." },
+    { pertanyaan: "Perubahan wujud es batu mencair menjadi air termasuk perubahan...", opsi: ["Kimia", "Fisika", "Biologi", "Permanen"], benarIdx: 1, pembahasan: "Mencair hanya mengubah wujud benda tanpa membentuk zat baru." },
+    { pertanyaan: "Secara alami, kalor (panas) berpindah dari benda yang...", opsi: ["Bersuhu rendah ke suhu tinggi", "Bersuhu tinggi ke suhu rendah", "Bermassa kecil ke massa besar", "Berwarna gelap ke terang"], benarIdx: 1, pembahasan: "Kalor mengalir dari benda bersuhu lebih tinggi ke benda bersuhu lebih rendah." },
+    { pertanyaan: "Sambungan rel kereta api diberi celah kecil dengan tujuan...", opsi: ["Memberi ruang saat rel memuai di siang hari", "Mengurangi berat rel", "Memperlambat laju kereta", "Mencegah rel berkarat"], benarIdx: 0, pembahasan: "Saat panas, logam rel memuai sehingga celah mencegah rel melengkung." },
+    { pertanyaan: "Jika benda didorong dengan gaya 25 N dan berpindah sejauh 4 m searah gaya, usaha yang dilakukan adalah...", opsi: ["29 J", "75 J", "100 J", "250 J"], benarIdx: 2, pembahasan: "Usaha W = F × s = 25 × 4 = 100 joule." },
+    { pertanyaan: "Alat rumah tangga berikut yang bekerja berdasarkan prinsip tuas (pengungkit) adalah...", opsi: ["Gunting", "Katrol sumur", "Tangga miring", "Roda sepeda"], benarIdx: 0, pembahasan: "Gunting memiliki titik tumpu di tengah antara kuasa (pegangan) dan beban (mata gunting)." },
+    { pertanyaan: "Mengapa mata pisau yang tajam lebih mudah memotong daripada pisau tumpul?", opsi: ["Luas bidang tekan kecil sehingga tekanannya lebih besar", "Luas bidang tekan besar sehingga tekanannya kecil", "Massa pisau tajam lebih ringan", "Gaya gesek pisau menjadi nol"], benarIdx: 0, pembahasan: "Tekanan P = F / A; semakin kecil luas A, semakin besar tekanan yang dihasilkan." },
+    { pertanyaan: "Proses tumbuhan hijau membuat makanan sendiri dengan bantuan cahaya matahari disebut...", opsi: ["Respirasi", "Fotosintesis", "Transpirasi", "Adaptasi"], benarIdx: 1, pembahasan: "Fotosintesis mengubah air dan CO2 menjadi glukosa dan oksigen dengan bantuan cahaya." },
+    { pertanyaan: "Peristiwa kembalinya cahaya setelah mengenai permukaan cermin datar disebut...", opsi: ["Pembiasan", "Pemantulan", "Dispersi", "Difraksi"], benarIdx: 1, pembahasan: "Pemantulan terjadi saat berkas cahaya memantul dari permukaan benda." },
+    { pertanyaan: "Metode pemisahan campuran yang paling tepat untuk memisahkan pasir dari air adalah...", opsi: ["Filtrasi (penyaringan)", "Distilasi", "Sublimasi", "Kromatografi"], benarIdx: 0, pembahasan: "Filtrasi memisahkan partikel padat tidak larut dari cairan menggunakan saringan." },
+    { pertanyaan: "Jika dua lampu identik dirangkai secara paralel dan salah satu lampu dilepas, lampu lainnya akan...", opsi: ["Tetap menyala normal", "Ikut padam seluruhnya", "Meledak", "Menjadi sumber tegangan"], benarIdx: 0, pembahasan: "Pada rangkaian paralel, tiap cabang memiliki jalur arus tersendiri menuju sumber tegangan." },
+    { pertanyaan: "Perputaran Bumi pada porosnya (rotasi) mengakibatkan terjadinya...", opsi: ["Pergantian siang dan malam", "Pergantian empat musim", "Gerhana bulan total", "Perubahan rasi bintang tahunan"], benarIdx: 0, pembahasan: "Rotasi Bumi selama ~24 jam menyebabkan pergantian siang dan malam." },
+    { pertanyaan: "Daun putri malu mengatup saat disentuh menunjukkan bahwa makhluk hidup memiliki ciri...", opsi: ["Bernapas", "Peka terhadap rangsang (iritabilitas)", "Berkembang biak", "Mengeluarkan zat sisa"], benarIdx: 1, pembahasan: "Mengatupnya daun saat disentuh adalah bentuk respons terhadap rangsang sentuhan." },
+  ];
 
-  for (let i = 1; i <= totalCount; i++) {
-    const sId = bmId1 * 100 + i;
-    if (isSMP) {
-      if (i % 2 === 1) {
-        soalList.push(
-          createSoal(
-            sId,
-            bmId1,
-            `[IPA Biologi #${i}] Mengapa dinding otot bilik kiri jantung manusia jauh lebih tebal dibandingkan bilik kanan?`,
-            [
-              { label: "A", teks: "Membutuhkan kontraksi kuat untuk memompa darah ke seluruh sistemik tubuh", isBenar: true },
-              { label: "B", teks: "Hanya bertugas memompa darah berjarak dekat menuju paru-paru", isBenar: false },
-              { label: "C", teks: "Menampung darah kaya karbon dioksida dari vena kava superior", isBenar: false },
-              { label: "D", teks: "Mencegah terjadinya percampuran leukosit dan trombosit", isBenar: false },
-            ],
-            "A",
-            "Bilik kiri memompa darah bersih menuju seluruh jaringan tubuh sehingga membutuhkan tekanan hidrostatik tinggi.",
-            "SEDANG"
-          )
-        );
-      } else {
-        soalList.push(
-          createSoal(
-            sId,
-            bmId1,
-            `[IPA Biologi #${i}] Fungsi utama katup semilunaris aorta pada sistem sirkulasi darah manusia adalah...`,
-            [
-              { label: "A", teks: "Mencegah aliran balik darah dari aorta ke bilik kiri saat diastol", isBenar: true },
-              { label: "B", teks: "Mengalirkan darah kotor menuju serambi kanan", isBenar: false },
-              { label: "C", teks: "Menyaring eritrosit yang sudah tua di dalam limpa", isBenar: false },
-              { label: "D", teks: "Menurunkan detak denyut nadi saat beristirahat", isBenar: false },
-            ],
-            "A",
-            "Katup aorta menjaga aliran darah satu arah dari ventrikel kiri ke aorta agar tidak regurgitasi.",
-            "SEDANG"
-          )
-        );
-      }
-    } else {
-      soalList.push(
-        createSoal(
-          sId,
-          bmId1,
-          `[IPAS SD #${i}] Organ tubuh yang berfungsi utama memompa darah ke seluruh tubuh manusia adalah...`,
-          [
-            { label: "A", teks: "Jantung", isBenar: true },
-            { label: "B", teks: "Lambung", isBenar: false },
-            { label: "C", teks: "Hati", isBenar: false },
-          ],
-          "A",
-          "Jantung adalah organ pemompa darah utama dalam tubuh manusia.",
-          "MUDAH"
-        )
-      );
-    }
-  }
+  const sdIpaBank: PresetSoalTemplate[] = [
+    { pertanyaan: "Organ tubuh yang berfungsi utama memompa darah ke seluruh tubuh manusia adalah...", opsi: ["Jantung", "Lambung", "Hati"], benarIdx: 0, pembahasan: "Jantung adalah organ pemompa darah utama dalam tubuh manusia." },
+    { pertanyaan: "Bagian tumbuhan yang berfungsi menyerap air dan mineral dari dalam tanah adalah...", opsi: ["Daun", "Akar", "Bunga"], benarIdx: 1, pembahasan: "Akar menyerap air serta zat hara dari dalam tanah." },
+    { pertanyaan: "Gas yang dihirup manusia saat bernapas untuk hidup adalah...", opsi: ["Oksigen", "Karbon dioksida", "Nitrogen"], benarIdx: 0, pembahasan: "Manusia menghirup oksigen (O2) untuk proses pernapasan." },
+    { pertanyaan: "Sumber energi panas dan cahaya terbesar bagi Bumi adalah...", opsi: ["Bulan", "Matahari", "Bintang jatuh"], benarIdx: 1, pembahasan: "Matahari adalah sumber energi panas dan cahaya utama di Tata Surya." },
+    { pertanyaan: "Hewan yang mengalami metamorfosis sempurna dari ulat menjadi kepompong adalah...", opsi: ["Belalang", "Kupu-kupu", "Kecoa"], benarIdx: 1, pembahasan: "Kupu-kupu melewati fase telur, larva (ulat), pupa (kepompong), dan imago." },
+    { pertanyaan: "Perubahan benda padat (es) menjadi cair karena terkena panas disebut...", opsi: ["Membeku", "Mencair", "Menguap"], benarIdx: 1, pembahasan: "Mencair adalah perubahan wujud dari padat menjadi cair." },
+    { pertanyaan: "Gaya yang menyebabkan buah mangga jatuh ke bawah menuju tanah adalah...", opsi: ["Gaya magnet", "Gaya gravitasi Bumi", "Gaya pegas"], benarIdx: 1, pembahasan: "Gravitasi menarik semua benda ke arah pusat Bumi." },
+    { pertanyaan: "Hewan pemakan tumbuhan saja (seperti sapi dan kambing) disebut...", opsi: ["Karnivora", "Herbivora", "Omnivora"], benarIdx: 1, pembahasan: "Herbivora adalah kelompok hewan pemakan tumbuhan." },
+    { pertanyaan: "Alat indra manusia yang digunakan untuk mendengar suara adalah...", opsi: ["Mata", "Telinga", "Hidung"], benarIdx: 1, pembahasan: "Telinga adalah indra pendengaran." },
+    { pertanyaan: "Cara menjaga kesehatan organ pernapasan paru-paru yang tepat adalah...", opsi: ["Menghindari asap rokok dan rutin berolahraga", "Sering menghirup debu jalanan", "Tidur larut malam setiap hari"], benarIdx: 0, pembahasan: "Udara bersih dan olahraga teratur menjaga kesehatan paru-paru." },
+  ];
+
+  const soalList = mapUniqueQuestions(bmId1, isSMP, isSMP ? smpIpaBank : sdIpaBank);
 
   return {
     id: materiId,
@@ -1416,19 +1462,20 @@ function generateIpaModule(
 }
 
 // ==========================================
-// 5. GENERATOR TEMATIK / GENERAL (SMP: 20 SOAL, SD: 10 SOAL)
+// 5. GENERATOR TEMATIK / PAI / IPS / GENERAL (SMP: 20 SOAL UNIK, SD: 10 SOAL UNIK)
 // ==========================================
 function generateThematicModule(
   materiId: number,
   cleanTitle: string,
   fileName: string,
   fileSizeKb: number,
-  tingkat: TingkatMateri
+  tingkat: TingkatMateri,
+  mapelLabel: string = "Tematik Terpadu"
 ): Materi {
   const isSMP = tingkat === "SMP";
   const bmId1 = materiId + 1;
 
-  const deskripsi = `Ringkasan komprehensif materi ${cleanTitle} untuk pembelajaran mandiri jenjang ${tingkat} dengan pemetaan konsep adaptif.`;
+  const deskripsi = `Ringkasan komprehensif materi ${cleanTitle} (${mapelLabel}) untuk pembelajaran mandiri jenjang ${tingkat} dengan pemetaan konsep adaptif.`;
 
   const poinKunci = [
     `Konsep esensial berkas ${cleanTitle} telah dipetakan ke dalam unit topik berjenjang.`,
@@ -1437,53 +1484,50 @@ function generateThematicModule(
     `Kesesuaian kurikulum diselaraskan dengan standar capaian pembelajaran ${tingkat}.`,
   ];
 
-  const totalCount = isSMP ? 20 : 10;
-  const soalList: SoalMateri[] = [];
+  const smpGeneralBank: PresetSoalTemplate[] = [
+    { pertanyaan: `Dalam mempelajari materi "${cleanTitle}", langkah pertama yang tepat untuk memahami konsep inti adalah...`, opsi: ["Mengidentifikasi topik utama serta kata kunci dalam bacaan", "Menghafal halaman terakhir tanpa membaca isi", "Mengabaikan contoh kasus pada modul", "Menyimpulkan isi sebelum membaca"], benarIdx: 0, pembahasan: "Menemukan gagasan utama dan kata kunci membantu memetakan konsep dasar materi." },
+    { pertanyaan: "Sikap tabayun ketika menerima informasi baru di media sosial berarti...", opsi: ["Langsung membagikan agar teman tahu", "Memeriksa kebenaran dan kejelasan sumber sebelum menyebarkannya", "Membuat komentar tanpa membaca isi berita", "Mengabaikan seluruh informasi penting"], benarIdx: 1, pembahasan: "Tabayun artinya meneliti dan memverifikasi kebenaran kabar sebelum bertindak." },
+    { pertanyaan: "Makna semboyan Bhinneka Tunggal Ika bagi persatuan bangsa Indonesia adalah...", opsi: ["Semua budaya harus diseragamkan", "Berbeda-beda suku dan budaya tetapi tetap satu kesatuan", "Setiap daerah berjalan sendiri-sendiri", "Perbedaan harus dihilangkan"], benarIdx: 1, pembahasan: "Bhinneka Tunggal Ika menegaskan persatuan Indonesia dalam keberagaman." },
+    { pertanyaan: "Kegiatan menjual barang dari dalam negeri ke luar negeri disebut...", opsi: ["Impor", "Ekspor", "Konsumsi", "Retribusi"], benarIdx: 1, pembahasan: "Ekspor adalah pengiriman dan penjualan barang ke luar negeri." },
+    { pertanyaan: "Salah satu contoh mitigasi bencana yang dapat dilakukan di lingkungan sekolah adalah...", opsi: ["Menutup jalur evakuasi", "Melakukan edukasi dan simulasi evakuasi bencana secara berkala", "Membiarkan peralatan darurat rusak", "Mengabaikan rambu keselamatan"], benarIdx: 1, pembahasan: "Simulasi evakuasi melatih kesiapsiagaan siswa menghadapi keadaan darurat." },
+    { pertanyaan: "Mengolah singkong menjadi keripik kemasan dalam kegiatan ekonomi termasuk kegiatan...", opsi: ["Produksi", "Konsumsi", "Impor", "Distribusi pasif"], benarIdx: 0, pembahasan: "Produksi adalah kegiatan menciptakan atau menambah nilai guna suatu barang." },
+    { pertanyaan: "Perdagangan melalui sistem elektronik dan internet secara umum dikenal sebagai...", opsi: ["E-commerce", "Barter", "Monopoli lokal", "Koperasi simpan"], benarIdx: 0, pembahasan: "E-commerce merupakan aktivitas jual beli barang/jasa lewat media elektronik." },
+    { pertanyaan: "Posisi silang geografis Indonesia di antara dua benua dan dua samudra berdampak pada...", opsi: ["Terhambatnya interaksi antarbangsa", "Strategisnya jalur perdagangan laut internasional", "Hilangnya keragaman hayati", "Tertutupnya pelabuhan dagang"], benarIdx: 1, pembahasan: "Letak strategis menjadikan Indonesia jalur lintasan perdagangan internasional." },
+    { pertanyaan: "Dalam penelitian sejarah, tahap mencari dan mengumpulkan sumber-sumber sejarah disebut...", opsi: ["Heuristik", "Verifikasi", "Interpretasi", "Historiografi"], benarIdx: 0, pembahasan: "Heuristik adalah tahap awal pengumpulan sumber sejarah." },
+    { pertanyaan: "Contoh penerapan sikap amanah sebagai seorang pelajar di sekolah adalah...", opsi: ["Mengembalikan buku perpustakaan tepat waktu sesuai janji", "Menyontek saat ulangan berlangsung", "Menyembunyikan barang milik teman", "Menunda tugas kelompok tanpa kabar"], benarIdx: 0, pembahasan: "Amanah berarti dapat dipercaya dalam menjaga titipan maupun tanggung jawab." },
+    { pertanyaan: "Perbedaan antara kritik yang membangun dan gibah terletak pada...", opsi: ["Kritik disampaikan untuk memperbaiki, sedangkan gibah hanya membicarakan keburukan", "Keduanya memiliki tujuan menjatuhkan", "Kritik harus disampaikan di belakang orangnya", "Gibah selalu berisi solusi yang baik"], benarIdx: 0, pembahasan: "Kritik bertujuan memberi masukan perbaikan, bukan menggunjing." },
+    { pertanyaan: "Norma sosial dalam kehidupan bermasyarakat berfungsi utama untuk...", opsi: ["Menghapus hak individu", "Mengatur perilaku warga agar tercipta ketertiban", "Membatasi semua bentuk kerja sama", "Menimbulkan konflik antarkelompok"], benarIdx: 1, pembahasan: "Norma menjadi pedoman perilaku agar hidup bersama tertib dan harmonis." },
+    { pertanyaan: "Dalam berdiskusi kelompok, sikap yang paling tepat ketika pendapat kita berbeda dengan teman adalah...", opsi: ["Memaksakan pendapat dengan suara keras", "Mendengarkan argumen teman dan mencari solusi terbaik bersama", "Meninggalkan kelompok diskusi", "Menyalahkan ketua kelompok"], benarIdx: 1, pembahasan: "Musyawarah mengutamakan saling menghargai dan mencari mufakat." },
+    { pertanyaan: "Urutan sikap yang tepat dalam meraih keberhasilan belajar adalah...", opsi: ["Berdoa tanpa belajar", "Ikhtiar sungguh-sungguh, berdoa, lalu bertawakal", "Menunggu hasil tanpa usaha", "Belajar hanya saat ujian saja"], benarIdx: 1, pembahasan: "Keberhasilan membutuhkan usaha nyata (ikhtiar), doa, dan tawakal." },
+    { pertanyaan: "Menanam kembali hutan bakau (mangrove) di daerah pesisir bermanfaat untuk...", opsi: ["Mempercepat abrasi pantai", "Mencegah abrasi dan menjaga ekosistem laut", "Mengurangi jumlah ikan di laut", "Menghilangkan habitat burung pantai"], benarIdx: 1, pembahasan: "Hutan mangrove menahan gelombang laut dan menjadi tempat hidup biota pesisir." },
+    { pertanyaan: "Perangkat keras komputer yang berfungsi mengolah seluruh instruksi dan perhitungan data adalah...", opsi: ["Monitor", "CPU / Processor", "Printer", "Speaker"], benarIdx: 1, pembahasan: "CPU (Central Processing Unit) adalah otak pemrosesan data pada komputer." },
+    { pertanyaan: "Tujuan utama membuat kata sandi (password) yang kuat pada akun digital adalah...", opsi: ["Memudahkan orang lain menebak akun kita", "Melindungi data pribadi dari akses tidak sah", "Memperlambat koneksi internet", "Menghapus riwayat belajar"], benarIdx: 1, pembahasan: "Password yang kuat menjaga keamanan akun dan data pengguna." },
+    { pertanyaan: "Lembaga keuangan yang menghimpun dana masyarakat dalam bentuk tabungan dan menyalurkannya kembali adalah...", opsi: ["Bank", "Museum", "Perpustakaan", "Balai desa"], benarIdx: 0, pembahasan: "Bank berfungsi sebagai lembaga perantara keuangan masyarakat." },
+    { pertanyaan: "Kajian ilmu yang mempelajari asal-usul dan makna penamaan suatu tempat atau wilayah disebut...", opsi: ["Toponimi", "Klimatologi", "Astronomi", "Geologi"], benarIdx: 0, pembahasan: "Toponimi menelusuri sejarah dan makna nama tempat." },
+    { pertanyaan: "Mengapa kita perlu membuat ringkasan setelah membaca modul pelajaran?", opsi: ["Agar bagian terpenting materi lebih mudah diingat dan diulas kembali", "Supaya buku tidak perlu dibaca lagi selamanya", "Untuk menambah panjang catatan tanpa makna", "Agar bisa mengabaikan latihan soal"], benarIdx: 0, pembahasan: "Ringkasan merangkum inti materi sehingga belajar ulang menjadi lebih cepat dan efektif." },
+  ];
 
-  for (let i = 1; i <= totalCount; i++) {
-    const sId = bmId1 * 100 + i;
-    if (isSMP) {
-      soalList.push(
-        createSoal(
-          sId,
-          bmId1,
-          `[${cleanTitle} - Soal #${i}] Berdasarkan analisis materi "${cleanTitle}", manakah pernyataan konsep yang paling tepat?`,
-          [
-            { label: "A", teks: `Memahami prinsip pokok dan kaidah inti materi ${cleanTitle}`, isBenar: true },
-            { label: "B", teks: "Menyimpulkan fakta tanpa dasar acuan teori yang terverifikasi", isBenar: false },
-            { label: "C", teks: "Mengabaikan hubungan sebab akibat dalam telaah materi", isBenar: false },
-            { label: "D", teks: "Hanya berpegang pada asumsi spekulatif sepihak", isBenar: false },
-          ],
-          "A",
-          `Penguasaan materi ${cleanTitle} memerlukan pemahaman prinsip pokok dan analisis yang cermat.`,
-          "SEDANG"
-        )
-      );
-    } else {
-      soalList.push(
-        createSoal(
-          sId,
-          bmId1,
-          `[${cleanTitle} - Soal SD #${i}] Apakah yang harus kita perhatikan saat mempelajari materi "${cleanTitle}"?`,
-          [
-            { label: "A", teks: `Membaca dan memahami isi penting materi ${cleanTitle}`, isBenar: true },
-            { label: "B", teks: "Membaca terburu-buru tanpa mengerti isinya", isBenar: false },
-            { label: "C", teks: "Mengabaikan penjelasan guru dan modul", isBenar: false },
-          ],
-          "A",
-          `Membaca dengan saksama adalah kunci utama memahami materi ${cleanTitle}.`,
-          "MUDAH"
-        )
-      );
-    }
-  }
+  const sdGeneralBank: PresetSoalTemplate[] = [
+    { pertanyaan: `Apa cara terbaik untuk memahami isi materi "${cleanTitle}"?`, opsi: [`Membaca dengan teliti dan mencatat poin penting materi`, "Membaca terburu-buru tanpa memahami isinya", "Melewatkan seluruh penjelasan modul"], benarIdx: 0, pembahasan: "Membaca teliti dan mencatat poin kunci membantu memahami materi lebih baik." },
+    { pertanyaan: "Jika bertemu teman yang berbeda suku atau agama, sikap kita sebaiknya...", opsi: ["Saling menghormati dan tetap rukun", "Menjauhinya saat bermain", "Mengejek perbedaan tersebut"], benarIdx: 0, pembahasan: "Menghormati perbedaan menciptakan kerukunan di sekolah dan masyarakat." },
+    { pertanyaan: "Saat melihat teman terjatuh di halaman sekolah, tindakan yang terpuji adalah...", opsi: ["Segera menolongnya dengan tulus", "Menertawakannya bersama teman lain", "Pura-pura tidak melihat"], benarIdx: 0, pembahasan: "Menolong sesama adalah sikap peduli dan terpuji." },
+    { pertanyaan: "Salah satu kewajiban siswa di lingkungan sekolah adalah...", opsi: ["Mematuhi tata tertib dan belajar dengan tekun", "Datang terlambat setiap hari", "Mencoret-coret dinding kelas"], benarIdx: 0, pembahasan: "Siswa berkewajiban menaati aturan sekolah dan belajar sungguh-sungguh." },
+    { pertanyaan: "Sebelum belajar atau memulai kegiatan yang baik, kita dianjurkan untuk...", opsi: ["Berdoa terlebih dahulu", "Langsung bermain gawai", "Berteriak di dalam kelas"], benarIdx: 0, pembahasan: "Berdoa sebelum belajar menumbuhkan ketenangan dan niat yang baik." },
+    { pertanyaan: "Membuang sampah pada tempatnya merupakan contoh menjaga...", opsi: ["Kebersihan dan kesehatan lingkungan", "Kerusakan taman sekolah", "Kemacetan jalan raya"], benarIdx: 0, pembahasan: "Membuang sampah pada tempatnya menjaga lingkungan tetap bersih dan sehat." },
+    { pertanyaan: "Jika kita meminjam pensil atau buku milik teman, maka setelah selesai harus...", opsi: ["Mengembalikannya dengan baik dan mengucapkan terima kasih", "Menyimpannya di tas sendiri selamanya", "Membiarkannya hilang"], benarIdx: 0, pembahasan: "Sikap jujur dan bertanggung jawab berarti mengembalikan barang pinjaman." },
+    { pertanyaan: "Ketika guru sedang menjelaskan pelajaran di depan kelas, siswa sebaiknya...", opsi: ["Mendengarkan dengan tenang dan penuh perhatian", "Mengobrol keras dengan teman sebangku", "Berlari-larian di kelas"], benarIdx: 0, pembahasan: "Memperhatikan penjelasan guru membantu kita cepat mengerti pelajaran." },
+    { pertanyaan: "Pekerjaan membersihkan kelas akan terasa lebih ringan dan cepat selesai jika dilakukan dengan...", opsi: ["Gotong royong bersama-sama", "Saling menyuruh tanpa bekerja", "Menunda sampai sore"], benarIdx: 0, pembahasan: "Gotong royong membuat pekerjaan berat menjadi ringan." },
+    { pertanyaan: "Contoh sikap jujur di sekolah adalah...", opsi: ["Mengerjakan ulangan dengan kemampuan sendiri tanpa menyontek", "Menyalin jawaban teman diam-diam", "Berbohong saat tidak mengerjakan PR"], benarIdx: 0, pembahasan: "Tidak menyontek menunjukkan sifat jujur dan percaya diri." },
+  ];
+
+  const soalList = mapUniqueQuestions(bmId1, isSMP, isSMP ? smpGeneralBank : sdGeneralBank);
 
   return {
     id: materiId,
     judul: cleanTitle || "Materi Pembelajaran AI",
     tingkat,
     bab: "Bab 1",
-    mataPelajaran: "Tematik Terpadu",
+    mataPelajaran: mapelLabel,
     deskripsi,
     akurasi: 0,
     status: "DIGENERATE",
