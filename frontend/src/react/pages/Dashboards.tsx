@@ -311,8 +311,8 @@ export const SdDashboard: React.FC = () => {
               }
             }}
             className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center gap-2 ${isDragging
-                ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
-                : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3]/60 hover:bg-[#F6E2E9]/40"
+              ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
+              : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3]/60 hover:bg-[#F6E2E9]/40"
               }`}
           >
             {isUploading ? (
@@ -453,19 +453,19 @@ export const SmpDashboard: React.FC = () => {
     ) ||
     (isStudentRemedial
       ? {
-          id: 999999,
-          namaTopik:
-            lastRiwayat?.topik ||
-            currentSiswa?.topikKelemahan?.replace(/\s*\(\d+%\)/, "") ||
-            "Evaluasi Materi Terakhir",
-          mataPelajaran: lastRiwayat?.mapel || "Latihan Adaptif",
-          tingkat: "SMP" as const,
-          totalDikerjakan: lastRiwayat?.totalSoal || 20,
-          totalBenar: lastRiwayat?.totalBenar || 0,
-          persentaseAkurasi: lastRiwayat?.skor ?? currentSiswa?.akurasiRataRata ?? 0,
-          statusPenguasaan: "Perlu Remedial" as const,
-          rekomendasiAksi: `Skor latihan terakhir: ${lastRiwayat?.skor ?? 0}% (Belum tuntas KKM 70). Fokus latihan remedial adaptif telah disiapkan untuk butir soal yang keliru.`,
-        }
+        id: 999999,
+        namaTopik:
+          lastRiwayat?.topik ||
+          currentSiswa?.topikKelemahan?.replace(/\s*\(\d+%\)/, "") ||
+          "Evaluasi Materi Terakhir",
+        mataPelajaran: lastRiwayat?.mapel || "Latihan Adaptif",
+        tingkat: "SMP" as const,
+        totalDikerjakan: lastRiwayat?.totalSoal || 20,
+        totalBenar: lastRiwayat?.totalBenar || 0,
+        persentaseAkurasi: lastRiwayat?.skor ?? currentSiswa?.akurasiRataRata ?? 0,
+        statusPenguasaan: "Perlu Remedial" as const,
+        rekomendasiAksi: `Skor latihan terakhir: ${lastRiwayat?.skor ?? 0}% (Belum tuntas KKM 70). Fokus latihan remedial adaptif telah disiapkan untuk butir soal yang keliru.`,
+      }
       : undefined);
 
   const totalSoalDikerjakan = (currentSiswa?.riwayatPengerjaan || []).reduce(
@@ -645,8 +645,8 @@ export const SmpDashboard: React.FC = () => {
                 {smpMateriList.length === 0
                   ? "Selamat datang! Unggah berkas modul pelajaran (PDF) untuk memulai rangkuman dan latihan soal adaptif AI."
                   : currentSiswa && currentSiswa.totalLatihan > 0
-                  ? `Target Belajar: ${currentSiswa.totalLatihan} sesi latihan selesai. Terus tingkatkan capaian belajarmu!`
-                  : "Modul siap dipelajari. Buka modul di bawah atau mulai latihan untuk menguji pemahaman!"}
+                    ? `Target Belajar: ${currentSiswa.totalLatihan} sesi latihan selesai. Terus tingkatkan capaian belajarmu!`
+                    : "Modul siap dipelajari. Buka modul di bawah atau mulai latihan untuk menguji pemahaman!"}
               </p>
             </div>
             <div className="flex items-center gap-4 bg-white/20 p-4 rounded-2xl border border-white/30 backdrop-blur-md">
@@ -792,8 +792,8 @@ export const SmpDashboard: React.FC = () => {
               }
             }}
             className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center gap-2 ${isDragging
-                ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
-                : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3] hover:bg-[#F6E2E9]/20"
+              ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
+              : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3] hover:bg-[#F6E2E9]/20"
               }`}
           >
             {isUploading ? (
@@ -1317,11 +1317,10 @@ export const GuruDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setTicketType("WALI_KELAS")}
-                  className={`p-3 rounded-xl border text-left transition ${
-                    ticketType === "WALI_KELAS"
-                      ? "bg-white border-[#84A282] shadow-sm ring-2 ring-[#84A282]/30"
-                      : "bg-[#FEFAF3]/60 border-slate-200 text-slate-600 hover:bg-white"
-                  }`}
+                  className={`p-3 rounded-xl border text-left transition ${ticketType === "WALI_KELAS"
+                    ? "bg-white border-[#84A282] shadow-sm ring-2 ring-[#84A282]/30"
+                    : "bg-[#FEFAF3]/60 border-slate-200 text-slate-600 hover:bg-white"
+                    }`}
                 >
                   <p className="text-xs font-bold text-slate-900">Tiket Wali Kelas</p>
                   <p className="text-[11px] text-slate-500 mt-0.5">
@@ -1331,11 +1330,10 @@ export const GuruDashboard: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setTicketType("GURU_MAPEL")}
-                  className={`p-3 rounded-xl border text-left transition ${
-                    ticketType === "GURU_MAPEL"
-                      ? "bg-white border-[#84A282] shadow-sm ring-2 ring-[#84A282]/30"
-                      : "bg-[#FEFAF3]/60 border-slate-200 text-slate-600 hover:bg-white"
-                  }`}
+                  className={`p-3 rounded-xl border text-left transition ${ticketType === "GURU_MAPEL"
+                    ? "bg-white border-[#84A282] shadow-sm ring-2 ring-[#84A282]/30"
+                    : "bg-[#FEFAF3]/60 border-slate-200 text-slate-600 hover:bg-white"
+                    }`}
                 >
                   <p className="text-xs font-bold text-slate-900">Tiket Guru Mata Pelajaran</p>
                   <p className="text-[11px] text-slate-500 mt-0.5">
@@ -1442,11 +1440,10 @@ export const GuruDashboard: React.FC = () => {
                       <div className="flex items-center gap-2 pt-1">
                         <button
                           onClick={() => handleCopyKode(k.kode)}
-                          className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 border shadow-sm ${
-                            copiedCode === k.kode
-                              ? "bg-emerald-600 text-white border-emerald-500"
-                              : "bg-white hover:bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"
-                          }`}
+                          className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 border shadow-sm ${copiedCode === k.kode
+                            ? "bg-emerald-600 text-white border-emerald-500"
+                            : "bg-white hover:bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"
+                            }`}
                         >
                           {copiedCode === k.kode ? (
                             <>
@@ -1521,11 +1518,10 @@ export const GuruDashboard: React.FC = () => {
                   setRoleMode("WALI_KELAS");
                   showToast("Beralih ke Pandangan Wali Kelas (Semua Mapel)");
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                  roleMode === "WALI_KELAS"
-                    ? "bg-[#84A282] text-white shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${roleMode === "WALI_KELAS"
+                  ? "bg-[#84A282] text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 <span>Wali Kelas</span>
               </button>
@@ -1535,11 +1531,10 @@ export const GuruDashboard: React.FC = () => {
                   setRoleMode("GURU_MAPEL");
                   showToast(`Beralih ke Pandangan Guru ${(user as any)?.mapelAjar || "Matematika"}`);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${
-                  roleMode === "GURU_MAPEL"
-                    ? "bg-[#84A282] text-white shadow-sm"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${roleMode === "GURU_MAPEL"
+                  ? "bg-[#84A282] text-white shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+                  }`}
               >
                 <span>Guru Mapel ({(user as any)?.mapelAjar || "Matematika"})</span>
               </button>
@@ -1606,27 +1601,26 @@ export const GuruDashboard: React.FC = () => {
           {/* LEFT COLUMN: Ringkasan Progres Seluruh Siswa Binaan (Use Case 7) */}
           <div className="lg:col-span-7 space-y-4">
             <div className="bg-white border border-[#B8CFB3] rounded-3xl p-6 shadow-sm space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#B8CFB3]/60 pb-3.5">
-                  <div>
-                    <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                      <Users className="w-5 h-5 text-[#60795e]" />
-                      <span>Ringkasan Progres Seluruh Siswa Binaan</span>
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Hasil latihan dicatat per bagian materi untuk memetakan titik kelemahan tiap anak
-                    </p>
-                  </div>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#B8CFB3]/60 pb-3.5">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <Users className="w-5 h-5 text-[#60795e]" />
+                    <span>Ringkasan Progres Seluruh Siswa Binaan</span>
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Hasil latihan dicatat per bagian materi untuk memetakan titik kelemahan tiap anak
+                  </p>
+                </div>
 
-                  {/* Dropdown Kategori Mata Pelajaran Siswa */}
+                {/* Dropdown Kategori Mata Pelajaran Siswa - hanya tampil di Mode Wali Kelas */}
+                {roleMode === "WALI_KELAS" && (
                   <div className="relative min-w-[210px]">
                     <select
-                      value={roleMode === "GURU_MAPEL" ? teacherSubject : filterMapelSiswa}
+                      value={filterMapelSiswa}
                       onChange={(e) => setFilterMapelSiswa(e.target.value)}
                       className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
                     >
-                      {roleMode === "WALI_KELAS" && (
-                        <option value="SEMUA">Semua Mata Pelajaran ({activeStudents.length} Siswa)</option>
-                      )}
+                      <option value="SEMUA">Semua Mata Pelajaran ({activeStudents.length} Siswa)</option>
                       {availableSiswaMapel.map((mapel) => (
                         <option key={mapel} value={mapel}>
                           {mapel}
@@ -1635,170 +1629,167 @@ export const GuruDashboard: React.FC = () => {
                     </select>
                     <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
-                </div>
+                )}
+              </div>
 
-                {/* Students List */}
-                <div className="space-y-3">
-                  {activeStudents.length === 0 ? (
-                    <div className="p-8 text-center rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-4">
-                      <div className="w-14 h-14 rounded-2xl bg-[#B8CFB3]/40 text-[#60795e] flex items-center justify-center mx-auto border border-[#B8CFB3]">
-                        <Ticket className="w-7 h-7 text-[#84A282]" />
-                      </div>
-                      <div className="max-w-md mx-auto space-y-1.5">
-                        <h4 className="text-base font-bold text-slate-800">
-                          Belum Ada Siswa Terhubung
-                        </h4>
-                        <p className="text-xs text-slate-600 leading-relaxed">
-                          Bagikan kode tiket bimbingan kepada murid Anda. Setelah murid menautkan kode undangan dan mulai mengerjakan latihan soal atau kuis, data progres, nilai, serta riwayat pengerjaannya akan otomatis muncul di sini.
-                        </p>
-                      </div>
-                      <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
-                        {myKodeList.length > 0 ? (
-                          <button
-                            onClick={() => handleCopyKode(myKodeList[0].kode)}
-                            className="px-4 py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold transition inline-flex items-center gap-2 shadow-sm active:translate-y-0.5"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                            <span>Salin Kode Tiket Aktif ({myKodeList[0].kode})</span>
-                          </button>
-                        ) : (
-                          <button
-                            onClick={handleCreateNewCode}
-                            className="px-4 py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold transition inline-flex items-center gap-2 shadow-sm active:translate-y-0.5"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Buat Kode Tiket Sekarang ({guruJenjang})</span>
-                          </button>
-                        )}
-                      </div>
+              {/* Students List */}
+              <div className="space-y-3">
+                {activeStudents.length === 0 ? (
+                  <div className="p-8 text-center rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-4">
+                    <div className="w-14 h-14 rounded-2xl bg-[#B8CFB3]/40 text-[#60795e] flex items-center justify-center mx-auto border border-[#B8CFB3]">
+                      <Ticket className="w-7 h-7 text-[#84A282]" />
                     </div>
-                  ) : displayStudents.length === 0 ? (
-                    <div className="p-8 text-center rounded-2xl bg-[#FEFAF3] border border-dashed border-[#B8CFB3] space-y-3">
-                      <p className="text-sm font-bold text-slate-800">
-                        Belum Ada Siswa yang Mengerjakan Mata Pelajaran "{filterMapelSiswa}"
+                    <div className="max-w-md mx-auto space-y-1.5">
+                      <h4 className="text-base font-bold text-slate-800">
+                        Belum Ada Siswa Terhubung
+                      </h4>
+                      <p className="text-xs text-slate-600 leading-relaxed">
+                        Bagikan kode tiket bimbingan kepada murid Anda. Setelah murid menautkan kode undangan dan mulai mengerjakan latihan soal atau kuis, data progres, nilai, serta riwayat pengerjaannya akan otomatis muncul di sini.
                       </p>
-                      <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                        Siswa binaan Anda belum memiliki riwayat latihan pada mata pelajaran ini.
-                      </p>
-                      <button
-                        onClick={() => setFilterMapelSiswa("SEMUA")}
-                        className="px-4 py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold transition shadow-sm"
-                      >
-                        Tampilkan Semua Mata Pelajaran
-                      </button>
                     </div>
-                  ) : (
-                    displayStudents.map((siswa) => {
-                      const isRemedial = siswa.statusRemedial === "Perlu Remedial";
-                      const isBimbingan = siswa.statusRemedial === "Bimbingan";
-                      const isTuntas = siswa.statusRemedial === "Tuntas";
-
-                      return (
-                        <div
-                          key={siswa.id}
-                          className="p-4 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] hover:border-[#84A282] transition space-y-3 shadow-sm"
+                    <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+                      {myKodeList.length > 0 ? (
+                        <button
+                          onClick={() => handleCopyKode(myKodeList[0].kode)}
+                          className="px-4 py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold transition inline-flex items-center gap-2 shadow-sm active:translate-y-0.5"
                         >
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-center gap-3">
-                              <div
-                                className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs text-white shadow-sm ${
-                                  isRemedial ? "bg-rose-600" : isBimbingan ? "bg-amber-600" : "bg-emerald-600"
-                                }`}
-                              >
-                                {siswa.nama.slice(0, 2).toUpperCase()}
-                              </div>
-                              <div>
-                                <div className="flex items-center gap-2">
-                                  <h4 className="text-sm font-bold text-slate-900">{siswa.nama}</h4>
-                                  {siswa.kodeUndanganTerhubung && (
-                                    <span className="px-1.5 py-0.5 rounded-md bg-[#B8CFB3]/40 text-[#60795e] font-mono text-[9px] font-bold">
-                                      {siswa.kodeUndanganTerhubung}
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-[11px] text-slate-500">
-                                  {siswa.kelas} • {siswa.totalLatihan} Bab Tuntas Dikerjakan
-                                </p>
-                              </div>
-                            </div>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Salin Kode Tiket Aktif ({myKodeList[0].kode})</span>
+                        </button>
+                      ) : (
+                        <button
+                          onClick={handleCreateNewCode}
+                          className="px-4 py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold transition inline-flex items-center gap-2 shadow-sm active:translate-y-0.5"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>Buat Kode Tiket Sekarang ({guruJenjang})</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : displayStudents.length === 0 ? (
+                  <div className="p-8 text-center rounded-2xl bg-[#FEFAF3] border border-dashed border-[#B8CFB3] space-y-3">
+                    <p className="text-sm font-bold text-slate-800">
+                      Belum Ada Siswa yang Mengerjakan Mata Pelajaran "{filterMapelSiswa}"
+                    </p>
+                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                      Siswa binaan Anda belum memiliki riwayat latihan pada mata pelajaran ini.
+                    </p>
+                    <button
+                      onClick={() => setFilterMapelSiswa("SEMUA")}
+                      className="px-4 py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold transition shadow-sm"
+                    >
+                      Tampilkan Semua Mata Pelajaran
+                    </button>
+                  </div>
+                ) : (
+                  displayStudents.map((siswa) => {
+                    const isRemedial = siswa.statusRemedial === "Perlu Remedial";
+                    const isBimbingan = siswa.statusRemedial === "Bimbingan";
+                    const isTuntas = siswa.statusRemedial === "Tuntas";
 
-                            <span
-                              className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
-                                isRemedial
-                                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                                  : isBimbingan
-                                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                                  : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                              }`}
+                    return (
+                      <div
+                        key={siswa.id}
+                        className="p-4 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] hover:border-[#84A282] transition space-y-3 shadow-sm"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3">
+                            <div
+                              className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs text-white shadow-sm ${isRemedial ? "bg-rose-600" : isBimbingan ? "bg-amber-600" : "bg-emerald-600"
+                                }`}
                             >
-                              {isTuntas ? "✓ Tuntas / Lulus" : siswa.statusRemedial}
+                              {siswa.nama.slice(0, 2).toUpperCase()}
+                            </div>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <h4 className="text-sm font-bold text-slate-900">{siswa.nama}</h4>
+                                {siswa.kodeUndanganTerhubung && (
+                                  <span className="px-1.5 py-0.5 rounded-md bg-[#B8CFB3]/40 text-[#60795e] font-mono text-[9px] font-bold">
+                                    {siswa.kodeUndanganTerhubung}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="text-[11px] text-slate-500">
+                                {siswa.kelas} • {siswa.totalLatihan} Bab Tuntas Dikerjakan
+                              </p>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${isRemedial
+                              ? "bg-rose-50 text-rose-700 border-rose-200"
+                              : isBimbingan
+                                ? "bg-amber-50 text-amber-700 border-amber-200"
+                                : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              }`}
+                          >
+                            {isTuntas ? "✓ Tuntas / Lulus" : siswa.statusRemedial}
+                          </span>
+                        </div>
+
+                        {/* Accuracy bar */}
+                        <div className="space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="text-slate-500">
+                              Fokus Kelemahan: <b className="text-slate-800">{cleanTopicDisplay(siswa.topikKelemahan)}</b>
+                            </span>
+                            <span
+                              className={`font-black ${isRemedial
+                                ? "text-rose-500"
+                                : isBimbingan
+                                  ? "text-amber-500"
+                                  : "text-[#60795e]"
+                                }`}
+                            >
+                              Akurasi: {siswa.akurasiRataRata}%
                             </span>
                           </div>
-
-                          {/* Accuracy bar */}
-                          <div className="space-y-1.5">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="text-slate-500">
-                                Fokus Kelemahan: <b className="text-slate-800">{cleanTopicDisplay(siswa.topikKelemahan)}</b>
-                              </span>
-                              <span
-                                className={`font-black ${
-                                  isRemedial
-                                    ? "text-rose-500"
-                                    : isBimbingan
-                                    ? "text-amber-500"
-                                    : "text-[#60795e]"
+                          <div className="w-full bg-[#e8e2d8] rounded-full h-1.5 overflow-hidden">
+                            <div
+                              className={`h-1.5 rounded-full ${isRemedial
+                                ? "bg-rose-500"
+                                : isBimbingan
+                                  ? "bg-amber-500"
+                                  : "bg-emerald-500"
                                 }`}
-                              >
-                                Akurasi: {siswa.akurasiRataRata}%
-                              </span>
-                            </div>
-                            <div className="w-full bg-[#e8e2d8] rounded-full h-1.5 overflow-hidden">
-                              <div
-                                className={`h-1.5 rounded-full ${
-                                  isRemedial
-                                    ? "bg-rose-500"
-                                    : isBimbingan
-                                    ? "bg-amber-500"
-                                    : "bg-emerald-500"
-                                }`}
-                                style={{ width: `${siswa.akurasiRataRata}%` }}
-                              ></div>
-                            </div>
-                          </div>
-
-                          {/* Catatan Guru & Action Buttons */}
-                          <div className="p-2.5 rounded-xl bg-white border border-[#B8CFB3] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-                            <p className="text-slate-700 italic text-[11px] line-clamp-1 flex-1">
-                              “{siswa.catatanGuru}”
-                            </p>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <button
-                                onClick={() => setSelectedSiswaForHistory(siswa)}
-                                className="px-3 py-1.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
-                                title="Pantau riwayat modul siswa"
-                              >
-                                <Activity className="w-3.5 h-3.5" />
-                                <span>Pantau ({siswa.riwayatPengerjaan?.length || 0})</span>
-                              </button>
-                              <button
-                                onClick={() => setSelectedSiswaForNote(siswa)}
-                                className="px-3 py-1.5 rounded-xl bg-[#FEFAF3] hover:bg-[#F6E2E9]/60 text-[#60795e] text-xs font-bold border border-[#B8CFB3] transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
-                              >
-                                <MessageSquare className="w-3.5 h-3.5" />
-                                <span>Catatan</span>
-                              </button>
-                            </div>
+                              style={{ width: `${siswa.akurasiRataRata}%` }}
+                            ></div>
                           </div>
                         </div>
-                      );
-                    })
-                  )}
-                </div>
+
+                        {/* Catatan Guru & Action Buttons */}
+                        <div className="p-2.5 rounded-xl bg-white border border-[#B8CFB3] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                          <p className="text-slate-700 italic text-[11px] line-clamp-1 flex-1">
+                            “{siswa.catatanGuru}”
+                          </p>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              onClick={() => setSelectedSiswaForHistory(siswa)}
+                              className="px-3 py-1.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
+                              title="Pantau riwayat modul siswa"
+                            >
+                              <Activity className="w-3.5 h-3.5" />
+                              <span>Pantau ({siswa.riwayatPengerjaan?.length || 0})</span>
+                            </button>
+                            <button
+                              onClick={() => setSelectedSiswaForNote(siswa)}
+                              className="px-3 py-1.5 rounded-xl bg-[#FEFAF3] hover:bg-[#F6E2E9]/60 text-[#60795e] text-xs font-bold border border-[#B8CFB3] transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span>Catatan</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
+          </div>
 
-            {/* RIGHT COLUMN: Antrean Review Soal Cepat & Kode Undangan */}
+          {/* RIGHT COLUMN: Antrean Review Soal Cepat & Kode Undangan */}
           <div className="lg:col-span-5 space-y-6">
             {/* 1. Antrean Review Cepat (Use Case 5) */}
             <div className="bg-white border border-[#B8CFB3] rounded-3xl p-6 shadow-sm space-y-4">
@@ -1935,22 +1926,20 @@ export const GuruDashboard: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setTicketType("WALI_KELAS")}
-                    className={`px-3 py-2 rounded-xl border text-left text-xs font-bold transition ${
-                      ticketType === "WALI_KELAS"
-                        ? "bg-white border-[#84A282] text-slate-900 shadow-sm ring-1 ring-[#84A282]/40"
-                        : "bg-transparent border-slate-200 text-slate-500 hover:bg-white"
-                    }`}
+                    className={`px-3 py-2 rounded-xl border text-left text-xs font-bold transition ${ticketType === "WALI_KELAS"
+                      ? "bg-white border-[#84A282] text-slate-900 shadow-sm ring-1 ring-[#84A282]/40"
+                      : "bg-transparent border-slate-200 text-slate-500 hover:bg-white"
+                      }`}
                   >
                     Tiket Wali Kelas
                   </button>
                   <button
                     type="button"
                     onClick={() => setTicketType("GURU_MAPEL")}
-                    className={`px-3 py-2 rounded-xl border text-left text-xs font-bold transition ${
-                      ticketType === "GURU_MAPEL"
-                        ? "bg-white border-[#84A282] text-slate-900 shadow-sm ring-1 ring-[#84A282]/40"
-                        : "bg-transparent border-slate-200 text-slate-500 hover:bg-white"
-                    }`}
+                    className={`px-3 py-2 rounded-xl border text-left text-xs font-bold transition ${ticketType === "GURU_MAPEL"
+                      ? "bg-white border-[#84A282] text-slate-900 shadow-sm ring-1 ring-[#84A282]/40"
+                      : "bg-transparent border-slate-200 text-slate-500 hover:bg-white"
+                      }`}
                   >
                     Tiket Guru Mapel
                   </button>
@@ -2020,11 +2009,10 @@ export const GuruDashboard: React.FC = () => {
                         </span>
                         <button
                           onClick={() => handleCopyKode(k.kode)}
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border shadow-sm ${
-                            copiedCode === k.kode
-                              ? "bg-emerald-600 text-white border-emerald-500"
-                              : "bg-white hover:bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"
-                          }`}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 border shadow-sm ${copiedCode === k.kode
+                            ? "bg-emerald-600 text-white border-emerald-500"
+                            : "bg-white hover:bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"
+                            }`}
                         >
                           {copiedCode === k.kode ? (
                             <>
