@@ -20,7 +20,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { AuthMode, UserRole } from "../types/auth";
-import { RoleSelectionModal } from "./RoleSelectionModal";
 
 interface AuthPageProps {
   initialMode?: AuthMode;
@@ -36,7 +35,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
   const validRole = roleParam && ["sd", "smp", "guru"].includes(roleParam) ? roleParam : "sd";
   const [role, setRole] = useState<UserRole>(validRole);
-  const [showRoleModal, setShowRoleModal] = useState<boolean>(!roleParam);
   const [mode, setMode] = useState<AuthMode>(initialMode || (modeParam === "register" ? "register" : "login"));
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -51,7 +49,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
   useEffect(() => {
     if (roleParam && ["sd", "smp", "guru"].includes(roleParam)) {
       setRole(roleParam);
-      setShowRoleModal(false);
     }
   }, [roleParam]);
 
@@ -202,17 +199,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#E8E6DF] bg-[radial-gradient(#B8CFB3_1px,transparent_1px)] [background-size:20px_20px] relative py-8">
-      {/* Modal Awal Pemilihan Role */}
-      <RoleSelectionModal
-        isOpen={showRoleModal}
-        onSelectRole={(selected) => {
-          setRole(selected);
-          setShowRoleModal(false);
-          setErrorMessage(null);
-        }}
-        onClose={() => setShowRoleModal(false)}
-      />
-
       <div className="w-full max-w-[940px] bg-white rounded-[28px] shadow-2xl overflow-hidden border border-[#B8CFB3]/50 flex flex-col md:flex-row transition-all">
         {/* PANEL KIRI: Ilustrasi Bertema SoalKu (Deep Forest Sage) */}
         <div className="md:w-[44%] bg-[#243E29] text-white relative overflow-hidden flex flex-col justify-between p-7 sm:p-8 min-h-[260px] md:min-h-[600px]">
