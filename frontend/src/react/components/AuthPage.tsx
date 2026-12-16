@@ -275,7 +275,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
 
           <div className="space-y-4">
             {/* Switcher Portal (SD / SMP / Guru) */}
-            <div className="inline-flex p-1 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3]/60 gap-1">
+            <div className="inline-flex p-1 rounded-full bg-[#FEFAF3] border border-[#B8CFB3]/60 gap-1">
               {(
                 [
                   { id: "sd", label: "Siswa SD" },
@@ -290,7 +290,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode }) => {
                     setRole(item.id);
                     setErrorMessage(null);
                   }}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                  className={`px-4 py-1.5 rounded-full text-[11px] font-bold transition ${
                     role === item.id
                       ? "bg-[#84A282] text-white shadow-sm"
                       : "text-slate-600 hover:text-slate-900"
