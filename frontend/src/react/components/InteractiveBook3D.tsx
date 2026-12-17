@@ -1,16 +1,10 @@
 import React, { useState, useEffect } from "react";
 import {
-  BookOpen,
   Sparkles,
   Check,
   FileUp,
   Target,
   GraduationCap,
-  ChevronLeft,
-  ChevronRight,
-  Play,
-  Pause,
-  RotateCcw,
   Layers,
 } from "lucide-react";
 
@@ -22,33 +16,25 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
   // flippedCount: 0 = closed cover, 1 = spread 1 (Inside Cover + Ringkasan),
   // 2 = spread 2 (Soal Adaptif + Remedial), 3 = spread 3 (Dasbor Guru + Penutup)
   const [flippedCount, setFlippedCount] = useState<number>(0);
-  const [isPlaying, setIsPlaying] = useState<boolean>(true);
   const [isHovered, setIsHovered] = useState<boolean>(false);
 
   const totalSheets = 3;
 
   useEffect(() => {
-    if (!isPlaying || isHovered) return;
+    if (isHovered) return;
     const delay = flippedCount === 0 ? 1500 : 2800;
     const timer = setTimeout(() => {
       setFlippedCount((prev) => (prev >= totalSheets ? 0 : prev + 1));
     }, delay);
     return () => clearTimeout(timer);
-  }, [flippedCount, isPlaying, isHovered]);
+  }, [flippedCount, isHovered]);
 
   const handleNext = () => {
-    setIsPlaying(false);
     setFlippedCount((prev) => (prev < totalSheets ? prev + 1 : 0));
   };
 
   const handlePrev = () => {
-    setIsPlaying(false);
     setFlippedCount((prev) => (prev > 0 ? prev - 1 : 0));
-  };
-
-  const handleReset = () => {
-    setIsPlaying(false);
-    setFlippedCount(0);
   };
 
   const isOpen = flippedCount > 0;
@@ -61,22 +47,12 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     return 30 - sheetIndex;
   };
 
-  const pageLabels = ["Sampul", "Hal 1–2", "Hal 3–4", "Hal 5–6"];
-
   return (
     <div
       className="flex flex-col items-center justify-center select-none py-2"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
-      {/* Header badge above book */}
-      <div className="mb-4 flex items-center gap-2 text-xs font-bold text-[#4A6B47] bg-white/90 border border-[#B8CFB3] px-3.5 py-1.5 rounded-full shadow-sm">
-        <BookOpen className="w-3.5 h-3.5 text-[#84A282]" />
-        <span>Modul Interaktif SoalKu</span>
-        <span className="text-slate-400">•</span>
-        <span className="text-slate-500 font-semibold">{pageLabels[flippedCount]}</span>
-      </div>
-
       {/* 3D Book Stage */}
       <div
         className="relative flex items-center justify-center w-full h-[330px] sm:h-[360px]"
@@ -389,42 +365,6 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
             </div>
           </div>
         </div>
-      </div>
-
-      {/* 4 Circular Control Buttons (matching reference video UI) */}
-      <div className="mt-4 flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={() => setIsPlaying((p) => !p)}
-          title={isPlaying ? "Jeda Animasi" : "Putar Otomatis"}
-          className="w-9 h-9 rounded-full bg-white hover:bg-[#E8F0E8] border border-[#B8CFB3] text-[#4A6B47] flex items-center justify-center shadow-sm transition"
-        >
-          {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
-        </button>
-        <button
-          type="button"
-          onClick={handlePrev}
-          title="Halaman Sebelumnya"
-          className="w-9 h-9 rounded-full bg-white hover:bg-[#E8F0E8] border border-[#B8CFB3] text-slate-700 flex items-center justify-center shadow-sm transition"
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={handleNext}
-          title="Halaman Berikutnya"
-          className="w-9 h-9 rounded-full bg-[#84A282] hover:bg-[#739071] text-white flex items-center justify-center shadow-sm transition"
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-        <button
-          type="button"
-          onClick={handleReset}
-          title="Tutup ke Sampul"
-          className="w-9 h-9 rounded-full bg-white hover:bg-[#F6E2E9] border border-[#B8CFB3] text-slate-700 flex items-center justify-center shadow-sm transition"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-        </button>
       </div>
     </div>
   );
