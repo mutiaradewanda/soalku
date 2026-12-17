@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, Sparkles, Check, GraduationCap } from "lucide-react";
+import { ArrowRight, Sparkles, GraduationCap } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { AuthPage } from "../components/AuthPage";
+import { InteractiveBook3D } from "../components/InteractiveBook3D";
 import { AuthMode, UserRole } from "../types/auth";
 
 interface LandingPageProps {
@@ -150,82 +151,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
               </div>
             </div>
 
-            {/* Right Column: Interactive AI Mockup & Mascot */}
+            {/* Right Column: Interactive 3D Flipbook Animation */}
             <div className="lg:col-span-5 relative mt-6 lg:mt-0">
-              {/* Background Doodles */}
-              <div className="absolute -top-6 -right-4 text-[#84A282]/20 font-serif text-3xl select-none pointer-events-none">
-                x + y
-              </div>
-
-              <div className="relative space-y-4">
-                {/* 1. Preview Soal Mode Adaptif AI Card */}
-                <div className="bg-white border border-[#B8CFB3] rounded-3xl p-5 sm:p-6 shadow-md relative z-10 max-w-md">
-                  <div className="space-y-3">
-                    <p className="text-xs sm:text-sm font-bold text-slate-900 leading-snug">
-                      Berapa hasil dari 3/4 + 1/2?
-                    </p>
-
-                    <div className="space-y-2">
-                      <div className="p-2.5 rounded-xl border border-slate-200 text-xs text-slate-600 bg-[#FEFAF3]">
-                        A. 4/6
-                      </div>
-                      <div className="p-2.5 rounded-xl border border-[#84A282] bg-[#84A282] text-white font-bold text-xs flex items-center justify-between shadow-sm relative">
-                        <span>B. 1 1/4 (Satu seperempat)</span>
-                        <span className="w-5 h-5 rounded-full bg-white text-[#84A282] flex items-center justify-center text-xs font-black">
-                          <Check className="w-3.5 h-3.5" />
-                        </span>
-                        {/* Cursor Hand pointer */}
-                        <div className="absolute -bottom-3 -right-2 text-slate-900 drop-shadow-md">
-                          <svg className="w-6 h-6 fill-slate-900 stroke-white stroke-2" viewBox="0 0 24 24">
-                            <path d="M4 4l7 17 2.5-6.5L20 12 4 4z" />
-                          </svg>
-                        </div>
-                      </div>
-                      <div className="p-2.5 rounded-xl border border-slate-200 text-xs text-slate-600 bg-[#FEFAF3]">
-                        C. 3/8
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Floating Level Up Card (Overlapping Top Right) */}
-                <div className="absolute -top-5 -right-3 sm:-right-6 bg-white border border-[#B8CFB3] rounded-2xl p-3 shadow-lg z-20 min-w-[140px] text-center space-y-1">
-                  <span className="text-xs font-black text-[#84A282] block">+10 XP</span>
-                  <p className="text-[10px] font-bold text-slate-800 leading-tight">
-                    Tingkat Kesulitan Naik!
-                  </p>
-                  <p className="text-[9px] text-slate-500 font-medium">(Sedang → Sulit)</p>
-                  <div className="w-full bg-[#FEFAF3] rounded-full h-1.5 overflow-hidden border border-[#B8CFB3]/60 mt-1">
-                    <div className="bg-[#84A282] h-1.5 rounded-full w-3/4"></div>
-                  </div>
-                </div>
-
-                {/* 2. Dashboard SoalKu Card with Dragon Mascots */}
-                <div className="relative pt-6">
-                  <div className="bg-white border border-[#B8CFB3] rounded-3xl p-4 sm:p-5 shadow-sm space-y-3 relative z-10 max-w-[85%] mx-auto">
-                    <div className="flex items-center justify-between border-b border-[#B8CFB3]/40 pb-2">
-                      <h4 className="text-xs font-bold text-slate-800">Dashboard SoalKu</h4>
-                      <span className="text-[10px] text-[#84A282] font-semibold">Aktif</span>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-3 items-center">
-                      <div className="p-3 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] text-center space-y-1">
-                        <div className="w-10 h-10 mx-auto rounded-full border-4 border-[#84A282] border-t-transparent flex items-center justify-center">
-                          <span className="text-[10px] font-bold text-slate-700">82%</span>
-                        </div>
-                        <span className="text-[10px] text-slate-500 font-medium block">Rata-rata</span>
-                      </div>
-
-                      <div className="p-3 rounded-2xl bg-[#84A282] text-white text-center space-y-1">
-                        <div className="w-8 h-8 mx-auto rounded-xl bg-white/20 flex items-center justify-center font-black text-xs">
-                          <Check className="w-4 h-4 text-white" />
-                        </div>
-                        <span className="text-[10px] text-white/90 font-medium block">Tuntas</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <InteractiveBook3D onStartClick={() => openAuthModal("register")} />
             </div>
           </div>
         </div>
