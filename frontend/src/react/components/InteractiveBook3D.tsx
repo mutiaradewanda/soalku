@@ -143,7 +143,7 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#9D174D] bg-[#F6E2E9] px-2 py-0.5 rounded-full">
                     Adaptif &amp; Remedial
                   </span>
-                  <span className="text-[10px] font-bold text-slate-400">03</span>
+                  <span className="text-[10px] font-bold text-slate-400">04</span>
                 </div>
                 <h4 className="text-sm font-black text-slate-900 leading-snug">
                   3 Mode Latihan Cerdas
@@ -252,7 +252,7 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
               <p className="text-[9px] text-slate-400 text-right font-semibold">Klik halaman →</p>
             </div>
 
-            {/* Back of Sheet 1 (Left Page - Hal 4) */}
+            {/* Back of Sheet 1 (Left Page - Hal 3) */}
             <div
               onClick={handlePrev}
               className="absolute inset-0 bg-[#FEFAF3] rounded-l-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-4 sm:p-5 flex flex-col justify-between"
@@ -261,7 +261,7 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
               <div className="absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-black/10 to-transparent pointer-events-none" />
               <div className="space-y-2.5 relative z-10">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-slate-400">04</span>
+                  <span className="text-[10px] font-bold text-slate-400">03</span>
                   <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-2 py-0.5 rounded-full">
                     Dataset Cloud
                   </span>
