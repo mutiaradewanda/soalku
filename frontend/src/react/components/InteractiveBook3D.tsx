@@ -4,7 +4,6 @@ import {
   Check,
   FileUp,
   Target,
-  GraduationCap,
   Layers,
 } from "lucide-react";
 
@@ -304,8 +303,12 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
               <div className="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-[#84A282]/20 blur-xl pointer-events-none" />
 
               <div className="pl-4 flex items-center justify-between relative z-10">
-                <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center">
-                  <GraduationCap className="w-5 h-5 text-[#FEFAF3]" />
+                <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center overflow-hidden p-1">
+                  <img
+                    src="/mascot/dragon-logo.png"
+                    alt="Logo SoalKu"
+                    className="w-full h-full object-contain"
+                  />
                 </div>
                 <span className="text-[10px] font-bold text-[#B8CFB3] bg-white/10 px-2.5 py-1 rounded-full">
                   Edisi AI

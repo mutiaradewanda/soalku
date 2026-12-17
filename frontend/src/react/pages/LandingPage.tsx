@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, Sparkles, GraduationCap } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { DragonMascot } from "../components/DragonMascot";
 import { AuthPage } from "../components/AuthPage";
 import { InteractiveBook3D } from "../components/InteractiveBook3D";
 import { AuthMode, UserRole } from "../types/auth";
@@ -45,12 +46,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
       <header className="relative z-20 border-b border-[#B8CFB3] border-b-2 border-b-[#84A282]/30 bg-[#FEFAF3]/95 backdrop-blur-md sticky top-0 shadow-lg shadow-black/8">
         <div className="max-w-6xl mx-auto px-6 sm:px-8 lg:px-10 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-xl bg-[#84A282] text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
-              <GraduationCap className="w-4 h-4" />
-            </div>
             <span className="text-xl font-black tracking-tight text-slate-900">
               Soal<span className="text-[#84A282]">Ku</span>
             </span>
+            <DragonMascot
+              variant="logo"
+              className="w-8 h-8 group-hover:scale-110 transition-transform"
+            />
           </Link>
 
           <nav className="hidden md:flex items-center gap-8 text-sm text-slate-600 font-medium">

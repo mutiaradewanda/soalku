@@ -1,6 +1,7 @@
 import React from "react";
 import { User, School, BookOpen, GraduationCap, ChevronRight, X } from "lucide-react";
 import { UserRole } from "../types/auth";
+import { DragonMascot } from "./DragonMascot";
 
 interface RoleSelectionModalProps {
   isOpen: boolean;
@@ -22,7 +23,7 @@ export const RoleSelectionModal: React.FC<RoleSelectionModalProps> = ({
         <div className="bg-[#60795e] px-6 py-5 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-11 h-11 rounded-2xl bg-white/20 border border-white/30 flex items-center justify-center text-white">
-              <GraduationCap className="w-6 h-6" />
+              <DragonMascot variant="logo" className="w-8 h-8" />
             </div>
             <div>
               <h3 className="font-bold text-base tracking-tight leading-snug">Portal Akses Masuk</h3>
