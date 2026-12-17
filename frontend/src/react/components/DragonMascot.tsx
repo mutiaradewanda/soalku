@@ -20,7 +20,7 @@ interface DragonMascotProps {
 
 // Version query ?v=5 to bypass browser cache
 const mascotPaths: Record<DragonMascotVariant, string> = {
-  logo: "/mascot/dragon-logo.png?v=5",
+  logo: "/favicon.svg",
   pencil: "/mascot/dragon-pencil.png?v=5",
   waving: "/mascot/dragon-waving.png?v=5",
   sitting: "/mascot/dragon-sitting.png?v=5",
