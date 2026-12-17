@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowRight, Sparkles, Check } from "lucide-react";
+import { ArrowRight, Sparkles, Check, GraduationCap } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
-import { DragonMascot } from "../components/DragonMascot";
 import { AuthPage } from "../components/AuthPage";
 import { AuthMode, UserRole } from "../types/auth";
 
@@ -45,13 +44,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
       <header className="relative z-20 border-b border-[#B8CFB3] border-b-2 border-b-[#84A282]/30 bg-[#FEFAF3]/95 backdrop-blur-md sticky top-0 shadow-lg shadow-black/8">
         <div className="max-w-6xl mx-auto px-6 sm:px-8 lg:px-10 h-16 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2 group">
+            <div className="w-8 h-8 rounded-xl bg-[#84A282] text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+              <GraduationCap className="w-4 h-4" />
+            </div>
             <span className="text-xl font-black tracking-tight text-slate-900">
               Soal<span className="text-[#84A282]">Ku</span>
             </span>
-            <DragonMascot
-              variant="logo"
-              className="w-8 h-8 group-hover:scale-110 transition-transform"
-            />
           </Link>
 
           <nav className="hidden md:flex items-center gap-8 text-sm text-slate-600 font-medium">
@@ -225,22 +223,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
                         <span className="text-[10px] text-white/90 font-medium block">Tuntas</span>
                       </div>
                     </div>
-                  </div>
-
-                  {/* Mascot 1: Baby Dragon hugging pencil on the left */}
-                  <div className="absolute -bottom-5 -left-4 sm:-left-8 z-20">
-                    <DragonMascot
-                      variant="pencil"
-                      className="w-24 sm:w-28 drop-shadow-md hover:scale-105 transition-transform"
-                    />
-                  </div>
-
-                  {/* Mascot 2: Baby Dragon standing and waving happily on the right */}
-                  <div className="absolute -bottom-6 -right-3 sm:-right-8 z-20">
-                    <DragonMascot
-                      variant="waving"
-                      className="w-28 sm:w-36 drop-shadow-md hover:scale-105 transition-transform"
-                    />
                   </div>
                 </div>
               </div>
@@ -428,24 +410,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
         </div>
       </section>
 
-      {/* CTA Bottom Banner with Mascot */}
+      {/* CTA Bottom Banner */}
       <section className="py-20 border-t border-[#B8CFB3]/40 bg-[#F6E2E9]/40 relative z-10 overflow-hidden">
         <div className="max-w-6xl mx-auto px-6 sm:px-8 lg:px-10">
           <div className="max-w-3xl mx-auto bg-white border border-[#B8CFB3] rounded-3xl p-8 sm:p-12 shadow-md relative">
             <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-10">
-              <div className="w-28 sm:w-36 shrink-0">
-                <DragonMascot
-                  variant="cheering"
-                  className="w-full drop-shadow-sm hover:scale-105 transition-transform"
-                />
-              </div>
-
               <div className="space-y-3 text-center sm:text-left flex-1">
                 <h3 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                   Siap Meningkatkan Nilai &amp; Pemahaman Belajarmu?
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed font-medium">
-                  Ayo bergabung sekarang bersama maskot naga cerdas SoalKu. Cukup
+                  Ayo bergabung sekarang bersama platform belajar cerdas SoalKu. Cukup
                   daftar akun baru atau masuk ke akun Anda dalam hitungan detik!
                 </p>
                 <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">

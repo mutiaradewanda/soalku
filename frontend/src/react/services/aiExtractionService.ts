@@ -625,7 +625,7 @@ function generateEnglishModule(
 
   const deskripsi = isSMP
     ? "Pembelajaran komprehensif Bahasa Inggris SMP mencakup Grammar (Tenses & Modals), Reading Comprehension teks deskriptif dan naratif, Contextual Vocabulary, serta Daily Conversational Expressions."
-    : "Belajar kosakata dasar Bahasa Inggris, ungkapan sapaan ramah sehari-hari, dan kalimat tanya sederhana bersama naga maskot SoalKu!";
+    : "Belajar kosakata dasar Bahasa Inggris, ungkapan sapaan ramah sehari-hari, dan kalimat tanya sederhana bersama SoalKu!";
 
   const poinKunci = isSMP
     ? [
@@ -1377,7 +1377,7 @@ function generateIpaModule(
 
   const deskripsi = isSMP
     ? "Eksplorasi mendalam Sistem Peredaran Darah, Sistem Pencernaan, dan Fisiologi Tubuh Manusia pada kurikulum IPA Biologi SMP."
-    : "Mengenal bagian organ tubuh penting, fungsi jantung, dan cara menjaga kesehatan diri bersama naga SoalKu.";
+    : "Mengenal bagian organ tubuh penting, fungsi jantung, dan cara menjaga kesehatan diri bersama SoalKu.";
 
   const poinKunci = isSMP
     ? [

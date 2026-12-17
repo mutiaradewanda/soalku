@@ -11,7 +11,6 @@ import { SiswaBinaan, SoalReview } from "../types/mentor";
 import { BeriCatatanModal } from "../components/BeriCatatanModal";
 import { EditQuestionModal } from "../components/EditQuestionModal";
 import { RejectReasonModal } from "../components/RejectReasonModal";
-import { DragonMascot } from "../components/DragonMascot";
 import { KodeUndanganModal } from "../components/KodeUndanganModal";
 import { RiwayatSiswaModal } from "../components/RiwayatSiswaModal";
 import {
@@ -242,12 +241,9 @@ export const SdDashboard: React.FC = () => {
               Kamu terdaftar di <b>{(user as any)?.grade || "Kelas 4 SD"}</b>. Orang Tua pendamping:{" "}
               <b>{(user as any)?.parentName || "-"}</b>.{" "}
               {sdMateriList.length === 0
-                ? "Ayo unggah materi pelajaran (PDF) pertama kamu di bawah ini untuk belajar bersama naga SoalKu!"
+                ? "Ayo unggah materi pelajaran (PDF) pertama kamu di bawah ini untuk belajar bersama AI SoalKu!"
                 : "Ayo buka modul belajarmu atau pilih latihan ceria hari ini!"}
             </p>
-          </div>
-          <div className="hidden sm:block shrink-0 relative z-10 mr-2 my-0">
-            <DragonMascot variant="sitting" className="w-28 sm:w-32 drop-shadow-md hover:scale-105 transition-transform" />
           </div>
         </div>
 

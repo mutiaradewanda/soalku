@@ -244,12 +244,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           {/* Brand & Headline */}
           <div className="relative z-10 space-y-5">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center overflow-hidden p-1">
-                <img
-                  src="/mascot/dragon-logo.png"
-                  alt="Logo SoalKu"
-                  className="w-full h-full object-contain"
-                />
+              <div className="w-9 h-9 rounded-xl bg-white/15 backdrop-blur-md border border-white/20 flex items-center justify-center">
+                <GraduationCap className="w-5 h-5 text-white" />
               </div>
               <span className="text-lg font-extrabold tracking-tight text-white">SoalKu</span>
             </div>

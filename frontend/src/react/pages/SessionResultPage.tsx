@@ -20,7 +20,6 @@ import {
 import { useQuiz } from "../context/QuizContext";
 import { useAuth } from "../context/AuthContext";
 import { useMentor } from "../context/MentorContext";
-import { DragonMascot } from "../components/DragonMascot";
 
 export const SessionResultPage: React.FC = () => {
   const navigate = useNavigate();
@@ -189,15 +188,8 @@ export const SessionResultPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Score Big Display & Mascot */}
+            {/* Score Big Display */}
             <div className="flex items-center gap-4">
-              <div className="hidden sm:block shrink-0">
-                <DragonMascot
-                  variant="walking"
-                  className="w-28 sm:w-32 drop-shadow-md hover:scale-105 transition-transform"
-                />
-              </div>
-
               <div className="bg-white/20 p-6 rounded-3xl border border-white/30 backdrop-blur-md text-center min-w-[160px] shadow-sm">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#FEFAF3] block">
                   Skor Akhir
