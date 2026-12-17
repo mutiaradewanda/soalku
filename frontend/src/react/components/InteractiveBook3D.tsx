@@ -55,20 +55,22 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     >
       {/* 3D Book Stage */}
       <div
-        className="relative flex items-center justify-center w-full h-[330px] sm:h-[360px]"
+        className={`relative flex items-center justify-center w-full h-[330px] sm:h-[360px] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          isOpen ? "lg:translate-x-10" : ""
+        }`}
         style={{ perspective: "1800px" }}
       >
         {/* Ambient 3D Shadow under the book */}
         <div
           className="absolute bottom-2 h-8 bg-[#243E29]/20 blur-xl rounded-full transition-all duration-700 ease-out pointer-events-none"
           style={{
-            width: isOpen ? "420px" : "220px",
+            width: isOpen ? "400px" : "210px",
           }}
         />
 
         {/* Book Spine Anchor Container: centered when closed, shifts right by half-page when opened */}
         <div
-          className="relative w-[205px] sm:w-[235px] h-[295px] sm:h-[330px] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          className="relative w-[180px] sm:w-[220px] h-[295px] sm:h-[330px] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{
             transformStyle: "preserve-3d",
             transform: isOpen ? "translateX(50%) rotateX(6deg)" : "translateX(0%) rotateX(4deg) rotateY(-8deg)",
