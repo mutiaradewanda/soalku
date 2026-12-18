@@ -1,9 +1,9 @@
-export type TingkatMateri = "SD" | "SMP";
+export type TingkatMateri = "SD" | "SMP" | "SMA";
 
 export type StatusMateri = "DIEKSTRAK" | "DIGENERATE" | "GAGAL_GENERATE";
 
 export interface OpsiJawaban {
-  label: "A" | "B" | "C" | "D";
+  label: "A" | "B" | "C" | "D" | "E";
   teks: string;
   isBenar: boolean;
 }

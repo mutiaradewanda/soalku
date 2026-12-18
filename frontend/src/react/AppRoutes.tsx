@@ -7,7 +7,7 @@ import { MentorProvider } from "./context/MentorContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { LandingPage } from "./pages/LandingPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
-import { SdDashboard, SmpDashboard, GuruDashboard } from "./pages/Dashboards";
+import { SdDashboard, SmpDashboard, SmaDashboard, GuruDashboard } from "./pages/Dashboards";
 import { PilihLatihanPage } from "./pages/PilihLatihanPage";
 import { QuizPage } from "./pages/QuizPage";
 import { SessionResultPage } from "./pages/SessionResultPage";
@@ -54,6 +54,11 @@ export const AppRoutes: React.FC = () => {
                       <Route path="/dashboard/smp" element={<SmpDashboard />} />
                     </Route>
 
+                    {/* Protected Dashboard Route Siswa SMA */}
+                    <Route element={<ProtectedRoute allowedRoles={["sma"]} />}>
+                      <Route path="/dashboard/sma" element={<SmaDashboard />} />
+                    </Route>
+
                     {/* Protected Dashboard & Review Route Guru / Mentor */}
                     <Route element={<ProtectedRoute allowedRoles={["guru"]} />}>
                       <Route path="/dashboard/guru" element={<GuruDashboard />} />
@@ -61,7 +66,7 @@ export const AppRoutes: React.FC = () => {
                     </Route>
 
                     {/* Protected Latihan & CBT Routes */}
-                    <Route element={<ProtectedRoute allowedRoles={["sd", "smp", "guru"]} />}>
+                    <Route element={<ProtectedRoute allowedRoles={["sd", "smp", "sma", "guru"]} />}>
                       <Route path="/latihan" element={<PilihLatihanPage />} />
                       <Route path="/latihan/pilih" element={<PilihLatihanPage />} />
                       <Route path="/latihan/quiz" element={<QuizPage />} />

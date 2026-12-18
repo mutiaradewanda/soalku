@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { Materi, TingkatMateri } from "../types/materi";
 import { extractAndProcessDocument } from "../services/aiExtractionService";
+import { getRemoteMathQuestionsAsync } from "../services/referenceQuestionBank";
 
 interface MateriContextType {
   materiList: Materi[];
@@ -13,6 +14,7 @@ interface MateriContextType {
     customTitle?: string,
     bahasaPengantar?: "SESUAI_MODUL" | "INDONESIA"
   ) => Promise<Materi>;
+  addDefaultMathModule: (tingkat: TingkatMateri) => Promise<Materi>;
   deleteMateri: (id: number) => void;
   regenerateBagianMateri: (materiId: number, bagianId: number) => Promise<void>;
   resetToDefaultMateri: () => void;
@@ -110,6 +112,89 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return newMateri;
   };
 
+  const addDefaultMathModule = async (tingkat: TingkatMateri): Promise<Materi> => {
+    const targetCount = tingkat === "SD" ? 10 : tingkat === "SMP" ? 20 : 25;
+    const remoteMath = await getRemoteMathQuestionsAsync(tingkat, targetCount);
+
+    if (remoteMath.length === 0) {
+      throw new Error(
+        "Dataset Matematika remote belum tersedia. Pastikan koneksi internet aktif atau unggah file modul."
+      );
+    }
+
+    const materiId = Date.now();
+    const bmId = materiId + 1;
+    const generatedSoal = remoteMath.map((ref, idx) => {
+      let opsi = ref.opsi.map((o) => ({
+        label: o.label,
+        teks: o.teks,
+        isBenar: o.isBenar,
+      }));
+      if (tingkat === "SD" && opsi.length > 3) {
+        opsi = opsi.slice(0, 3);
+      } else if (tingkat === "SMA" && opsi.length < 5) {
+        opsi = [...opsi, { label: "E" as const, teks: "Tidak ada jawaban yang tepat", isBenar: false }];
+      }
+      if (!opsi.some((o) => o.isBenar) && opsi.length > 0) {
+        opsi[0].isBenar = true;
+      }
+      return {
+        id: bmId * 100 + idx + 1,
+        bagianMateriId: bmId,
+        pertanyaan: ref.pertanyaan,
+        opsi,
+        kunciJawaban: opsi.find((o) => o.isBenar)?.label || "A",
+        pembahasan: ref.pembahasan,
+        tingkatKesulitan: ref.tingkatKesulitan,
+      };
+    });
+
+    const newMateri: Materi = {
+      id: materiId,
+      judul: `Matematika ${tingkat} (Dataset Observasi)`,
+      tingkat,
+      bab: remoteMath[0]?.topikUtama || "Bab 1: Matematika",
+      mataPelajaran: "Matematika",
+      deskripsi: `Modul Matematika jenjang ${tingkat} yang diambil langsung dari dataset Google Drive / Supabase untuk keperluan observasi dan pengujian.`,
+      akurasi: 0,
+      status: "DIGENERATE",
+      namaFileAsli: `Dataset_Matematika_${tingkat}.json`,
+      ukuranFileKb: 0,
+      tanggalUpload: new Date().toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      }),
+      poinKunci: [
+        "Soal diambil langsung dari dataset real Google Drive / Supabase.",
+        "Cocok untuk menguji alur latihan dan sinkronisasi akun Guru Matematika default.",
+      ],
+      bagianMateri: [
+        {
+          id: bmId,
+          materiId,
+          judulBagian: remoteMath[0]?.topikUtama || "Latihan Matematika Dataset",
+          teksRingkasan: "Kumpulan soal Matematika terstandar langsung dari dataset remote.",
+          urutan: 1,
+          status: "DIGENERATE",
+          generatedSoal,
+        },
+      ],
+    };
+
+    setMateriList((prev) => {
+      const updated = [newMateri, ...prev];
+      try {
+        localStorage.setItem("soalku_materi_list", JSON.stringify(updated));
+      } catch (e) {
+        console.error("Gagal menyimpan materi ke localStorage", e);
+      }
+      return updated;
+    });
+    setActiveMateri(newMateri);
+    return newMateri;
+  };
+
   const deleteMateri = (id: number) => {
     setMateriList((prev) => prev.filter((m) => m.id !== id));
     if (activeMateri?.id === id) {
@@ -183,6 +268,7 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         activeMateri,
         setActiveMateri,
         uploadMateri,
+        addDefaultMathModule,
         deleteMateri,
         regenerateBagianMateri,
         resetToDefaultMateri,

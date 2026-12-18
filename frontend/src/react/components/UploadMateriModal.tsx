@@ -175,7 +175,7 @@ export const UploadMateriModal: React.FC<UploadMateriModalProps> = ({
             <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
               Target Jenjang Pembelajaran
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button
                 type="button"
                 onClick={() => setTingkat("SD")}
@@ -186,7 +186,7 @@ export const UploadMateriModal: React.FC<UploadMateriModalProps> = ({
                 }`}
               >
                 <School className="w-4 h-4 text-[#84A282]" />
-                <span>Siswa SD (3 Opsi Jawaban)</span>
+                <span>Siswa SD (3 Opsi)</span>
               </button>
 
               <button
@@ -199,7 +199,20 @@ export const UploadMateriModal: React.FC<UploadMateriModalProps> = ({
                 }`}
               >
                 <BookOpen className="w-4 h-4" />
-                <span>Siswa SMP (4 Opsi Jawaban)</span>
+                <span>Siswa SMP (4 Opsi)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTingkat("SMA")}
+                className={`p-3 rounded-2xl border text-xs font-bold flex items-center justify-center gap-2 transition ${
+                  tingkat === "SMA"
+                    ? "bg-[#60795e] text-white border-[#4e634d] shadow-sm"
+                    : "bg-white text-slate-600 border-[#B8CFB3] hover:bg-[#FEFAF3]"
+                }`}
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>Siswa SMA (5 Opsi)</span>
               </button>
             </div>
           </div>

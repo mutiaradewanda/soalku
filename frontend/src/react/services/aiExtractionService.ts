@@ -5,6 +5,13 @@ import {
   loadRemoteDatasetQuestions,
 } from "./referenceQuestionBank";
 
+class CurriculumValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CurriculumValidationError";
+  }
+}
+
 export const getGeminiApiKey = (): string => {
   try {
     const local = localStorage.getItem("soalku_gemini_api_key");
@@ -224,7 +231,7 @@ export const extractAndProcessDocument = async (
     for (const modelName of GEMINI_MODELS) {
       try {
         const parts: any[] = [];
-        const targetSoalCount = tingkat === "SD" ? 10 : 20;
+        const targetSoalCount = tingkat === "SD" ? 10 : tingkat === "SMP" ? 20 : 25;
 
         const bahasaInstruction =
           bahasaPengantar === "INDONESIA"
@@ -235,21 +242,28 @@ export const extractAndProcessDocument = async (
           ? `Ketentuan Batasan Bab Guru: Guru hanya mengizinkan/meminta pembahasan untuk "${activeBabRestriction}". Anda WAJIB HANYA meringkas, mengambil poin kunci, dan membuat soal dari "${activeBabRestriction}" saja. ABAIKAN bab-bab lain di luar "${activeBabRestriction}".`
           : "";
 
+        const smaValidationNote =
+          tingkat === "SMA"
+            ? `Khusus jenjang SMA: validasi mata pelajaran harus sesuai dengan kurikulum SMA (Matematika, Fisika, Kimia, Biologi, Ekonomi, Geografi, Sosiologi, Sejarah, Bahasa Indonesia, Bahasa Inggris, Informatika, PAI).`
+            : "";
+
         const systemPrompt = `Anda adalah kurator dan pembuat materi soal pendidikan cerdas untuk jenjang ${tingkat}.
 Tugas Anda adalah membaca dan menganalisis teks isi dokumen berikut secara saksama, lalu menyusun ringkasan serta butir soal pilihan ganda yang 100% SESUAI DENGAN TOPIK DAN ISI MATA PELAJARAN DOKUMEN INI (JANGAN BERPATOKAN PADA NAMA FILE).
 
 ${bahasaInstruction}
 ${babInstruction}
+${smaValidationNote}
 
 Ketentuan Mutlak:
-0. VALIDASI KELAYAKAN KURIKULUM: Nilai terlebih dahulu apakah isi dokumen ini benar-benar materi pelajaran untuk siswa SD/SMP. Jika dokumen berisi laporan proyek IT, skripsi, jurnal perguruan tinggi, atau topik dewasa/teknis di luar pemahaman anak SD/SMP, kembalikan JSON dengan "isValidKurikulum": false dan "alasanPenolakan" yang jelas, lalu kosongkan "bagianMateri".
+0. VALIDASI KELAYAKAN KURIKULUM: Nilai terlebih dahulu apakah isi dokumen ini benar-benar materi pelajaran untuk siswa SD/SMP/SMA. Jika dokumen berisi laporan proyek IT, skripsi, jurnal perguruan tinggi, atau topik dewasa/teknis di luar pemahaman anak sekolah, kembalikan JSON dengan "isValidKurikulum": false dan "alasanPenolakan" yang jelas, lalu kosongkan "bagianMateri".
 1. Jenjang SD: sediakan tepat 10 butir soal pilihan ganda dengan 3 opsi (A, B, C).
 2. Jenjang SMP: sediakan tepat 20 butir soal pilihan ganda dengan 4 opsi (A, B, C, D).
-3. Butir soal WAJIB 100% berakar dari topik isi dokumen ini, jangan mencampurkan topik lain seperti IPA atau Biologi jika dokumen adalah Bahasa/Matematika.
-4. Format respon HARUS berupa JSON murni (valid JSON) tanpa backtick markdown, dengan struktur:
+3. Jenjang SMA: sediakan 20 sampai 25 butir soal pilihan ganda dengan 5 opsi (A, B, C, D, E).
+4. Butir soal WAJIB 100% berakar dari topik isi dokumen ini, jangan mencampurkan topik lain jika dokumen adalah Bahasa/Matematika.
+5. Format respon HARUS berupa JSON murni (valid JSON) tanpa backtick markdown, dengan struktur:
 {
   "judul": "${cleanTitle}",
-  "mataPelajaran": "Nama Mata Pelajaran (contoh: Bahasa Inggris / Matematika / IPA)",
+  "mataPelajaran": "Nama Mata Pelajaran (contoh: Bahasa Inggris / Matematika / Fisika / Kimia / Ekonomi)",
   "bab": "Bab 1 atau Unit 1",
   "deskripsi": "Ringkasan konsep esensial materi 2-4 kalimat yang ramah dan mudah dipahami siswa ${tingkat}",
   "poinKunci": [
@@ -269,7 +283,8 @@ Ketentuan Mutlak:
             { "label": "A", "teks": "Opsi A", "isBenar": true },
             { "label": "B", "teks": "Opsi B", "isBenar": false },
             { "label": "C", "teks": "Opsi C", "isBenar": false }
-            ${tingkat === "SMP" ? ', { "label": "D", "teks": "Opsi D", "isBenar": false }' : ""}
+            ${tingkat === "SMP" || tingkat === "SMA" ? ', { "label": "D", "teks": "Opsi D", "isBenar": false }' : ""}
+            ${tingkat === "SMA" ? ', { "label": "E", "teks": "Opsi E", "isBenar": false }' : ""}
           ],
           "kunciJawaban": "A",
           "pembahasan": "Penjelasan jawaban benar",
@@ -331,9 +346,9 @@ Ketentuan Mutlak:
             const parsed: GeminiExtractedResponse = JSON.parse(jsonText);
 
             if (parsed && parsed.isValidKurikulum === false) {
-              throw new Error(
+              throw new CurriculumValidationError(
                 parsed.alasanPenolakan ||
-                  `Modul yang Anda unggah berada di luar cakupan materi pelajaran ${tingkat}. Silakan unggah modul yang sesuai dengan kurikulum SD/SMP.`
+                  `Modul yang Anda unggah berada di luar cakupan materi pelajaran ${tingkat}. Silakan unggah modul yang sesuai dengan kurikulum SD/SMP/SMA.`
               );
             }
 
@@ -343,7 +358,7 @@ Ketentuan Mutlak:
                 const bmId = materiId + idx + 1;
                 const soalList: SoalMateri[] = (bm.generatedSoal || []).map((s, sIdx) => {
                   const validOpsi = (s.opsi || []).map((o, oIdx) => ({
-                    label: (["A", "B", "C", "D"][oIdx] || "A") as "A" | "B" | "C" | "D",
+                    label: (["A", "B", "C", "D", "E"][oIdx] || "A") as "A" | "B" | "C" | "D" | "E",
                     teks: o.teks || "",
                     isBenar: !!o.isBenar,
                   }));
@@ -465,6 +480,9 @@ Ketentuan Mutlak:
           }
         }
       } catch (modelErr) {
+        if (modelErr instanceof CurriculumValidationError) {
+          throw modelErr;
+        }
         console.warn(`Percobaan model ${modelName} gagal:`, modelErr);
       }
     }
@@ -558,6 +576,10 @@ Ketentuan Mutlak:
     resultModule = generateIndonesianModule(materiId, cleanTitle, fileName, fileSizeKb, tingkat);
   } else if (detectedSubject === "IPA") {
     resultModule = generateIpaModule(materiId, cleanTitle, fileName, fileSizeKb, tingkat);
+  } else if (highestScore === 0 && strictReferenceQuestions.length === 0) {
+    throw new CurriculumValidationError(
+      `Modul yang Anda unggah berada di luar cakupan materi pelajaran ${tingkat}. Silakan unggah modul pelajaran SD/SMP/SMA yang sesuai.`
+    );
   } else {
     resultModule = generateThematicModule(
       materiId,
@@ -609,6 +631,16 @@ Ketentuan Mutlak:
   }
 
   return resultModule;
+};
+
+export const createDefaultMathModule = (tingkat: TingkatMateri): Materi => {
+  return generateMathModule(
+    Date.now(),
+    `Matematika ${tingkat} (Modul Observasi)`,
+    `Matematika_${tingkat}_Observasi.pdf`,
+    120,
+    tingkat
+  );
 };
 
 // ==========================================
@@ -1173,14 +1205,18 @@ function generateMathModule(
   tingkat: TingkatMateri
 ): Materi {
   const isSMP = tingkat === "SMP";
+  const isSMA = tingkat === "SMA";
+  const isSecondary = isSMP || isSMA;
   const bmId1 = materiId + 1;
   const bmId2 = materiId + 2;
 
-  const deskripsi = isSMP
+  const deskripsi = isSMA
+    ? "Penguasaan konsep Matematika SMA mencakup Aljabar Lanjut, Fungsi, Persamaan & Pertidaksamaan, Geometri, Barisan & Deret, Peluang, serta Statistika."
+    : isSMP
     ? "Penguasaan konsep esensial Aljabar, Persamaan Linier, Geometri Bangun Ruang, Teorema Phytagoras, dan Statistika Dasar SMP."
     : "Latihan berhitung ceria penjumlahan, pengurangan, perkalian, pecahan sederhana, dan mengenal bangun datar bersama SoalKu.";
 
-  const poinKunci = isSMP
+  const poinKunci = isSecondary
     ? [
         "Suku sejenis pada aljabar adalah suku yang memiliki variabel dan pangkat variabel yang persis sama.",
         "Teorema Phytagoras pada segitiga siku-siku: c² = a² + b² di mana c adalah sisi miring (hipotenusa).",
@@ -1229,13 +1265,26 @@ function generateMathModule(
     { pertanyaan: "Sebuah balok memiliki panjang 8 cm, lebar 5 cm, dan tinggi 4 cm. Volume balok tersebut adalah...", opsi: ["17 cm³", "120 cm³", "160 cm³"], benarIdx: 2, pembahasan: "Volume = p × l × t = 8 × 5 × 4 = 160 cm³." },
   ];
 
-  const soalList = mapUniqueQuestions(bmId1, isSMP, isSMP ? smpMathBank : sdMathBank);
+  const activeMathBank = isSMA
+    ? smpMathBank.map((q) => ({
+        ...q,
+        opsi: q.opsi.length < 5 ? [...q.opsi, "Tidak ada jawaban yang tepat"] : q.opsi,
+      }))
+    : isSMP
+    ? smpMathBank
+    : sdMathBank;
+
+  const soalList = mapUniqueQuestions(bmId1, isSecondary, activeMathBank);
 
   return {
     id: materiId,
     judul: cleanTitle || "Modul Latihan Matematika",
     tingkat,
-    bab: isSMP ? "Bab 2: Aljabar & Geometri SMP" : "Bab 1: Berhitung Ceria SD",
+    bab: isSMA
+      ? "Bab 1: Aljabar, Fungsi & Statistika SMA"
+      : isSMP
+      ? "Bab 2: Aljabar & Geometri SMP"
+      : "Bab 1: Berhitung Ceria SD",
     mataPelajaran: "Matematika",
     deskripsi,
     akurasi: 0,
@@ -1252,7 +1301,7 @@ function generateMathModule(
       {
         id: bmId1,
         materiId,
-        judulBagian: isSMP ? "Konsep Aljabar, Geometri & Logika Numerik" : "Operasi Hitung & Bangun Datar",
+        judulBagian: isSecondary ? "Konsep Aljabar, Geometri & Logika Numerik" : "Operasi Hitung & Bangun Datar",
         teksRingkasan: "Pemahaman logika numerik dan latihan soal terstruktur.",
         urutan: 1,
         status: "DIGENERATE",

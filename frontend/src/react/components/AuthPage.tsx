@@ -42,9 +42,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const modeParam = searchParams.get("mode") as AuthMode | null;
 
   const validRole =
-    initialRole && ["sd", "smp", "guru"].includes(initialRole)
+    initialRole && ["sd", "smp", "sma", "guru"].includes(initialRole)
       ? initialRole
-      : roleParam && ["sd", "smp", "guru"].includes(roleParam)
+      : roleParam && ["sd", "smp", "sma", "guru"].includes(roleParam)
         ? roleParam
         : "sd";
   const [role, setRole] = useState<UserRole>(validRole);
@@ -60,9 +60,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   }, [initialMode]);
 
   useEffect(() => {
-    if (initialRole && ["sd", "smp", "guru"].includes(initialRole)) {
+    if (initialRole && ["sd", "smp", "sma", "guru"].includes(initialRole)) {
       setRole(initialRole);
-    } else if (roleParam && ["sd", "smp", "guru"].includes(roleParam)) {
+    } else if (roleParam && ["sd", "smp", "sma", "guru"].includes(roleParam)) {
       setRole(roleParam);
     }
   }, [initialRole, roleParam]);
@@ -81,12 +81,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     smpNisn: "",
     smpGrade: "Kelas 8 SMP",
     smpContact: "",
+    // SMA
+    smaName: "",
+    smaNisn: "",
+    smaGrade: "Kelas 10 SMA",
+    smaContact: "",
     // Guru
     guruNameWithTitle: "",
     guruNip: "",
     guruSubject: "Matematika",
     guruEmail: "",
-    guruJenjang: "SD" as "SD" | "SMP",
+    guruJenjang: "SD" as "SD" | "SMP" | "SMA",
     isWaliKelas: true,
     kelasWali: "Kelas 4",
     isGuruMapel: true,
@@ -118,6 +123,15 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       badge: "Siswa SMP (Kelas 7 - 9)",
       icon: <BookOpen className="w-5 h-5 text-[#FEFAF3]" />,
       subtext: "Portal Belajar & Latihan CBT Adaptif Terukur",
+    },
+    sma: {
+      headerBg: "bg-gradient-to-r from-[#60795e] via-[#739071] to-[#4e634d]",
+      accentButton: "bg-[#84A282] hover:bg-[#739071] text-white shadow-[#84A282]/25",
+      activeTab: "bg-[#84A282] text-white shadow-md shadow-[#84A282]/30",
+      focusRing: "focus:ring-[#84A282]",
+      badge: "Siswa SMA (Kelas 10 - 12)",
+      icon: <BookOpen className="w-5 h-5 text-[#FEFAF3]" />,
+      subtext: "Portal Belajar & Latihan CBT 5 Opsi (A-E)",
     },
     guru: {
       headerBg: "bg-gradient-to-r from-[#60795e] via-[#4e634d] to-[#3d4e3c]",
@@ -179,6 +193,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             password: form.password,
           });
           navigate(getDashboardRoute(newUser.role));
+        } else if (role === "sma") {
+          if (!form.smaName.trim() || !form.smaNisn.trim() || !form.smaContact.trim() || !form.password) {
+            throw new Error("Nama lengkap, NISN, Kelas, dan Email/No HP wajib diisi.");
+          }
+          const newUser = await register({
+            role: "sma",
+            fullName: form.smaName,
+            nisn: form.smaNisn,
+            grade: form.smaGrade,
+            contact: form.smaContact,
+            password: form.password,
+          });
+          navigate(getDashboardRoute(newUser.role));
         } else {
           if (
             !form.guruNameWithTitle.trim() ||
@@ -225,13 +252,25 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
+      style={{
+        backgroundColor: "#FDFBF7",
+        backgroundImage: 'url("/doodle-pattern.svg")',
+        backgroundRepeat: "repeat",
+        backgroundSize: "320px 320px",
+      }}
       className={
         isModal
-          ? "fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-900/55 backdrop-blur-sm overflow-y-auto animate-in fade-in duration-200"
-          : "min-h-screen flex items-center justify-center p-4 sm:p-6 bg-[#E8E6DF] bg-[radial-gradient(#B8CFB3_1px,transparent_1px)] [background-size:20px_20px] relative py-8"
+          ? "fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
+          : "min-h-screen flex items-center justify-center p-4 sm:p-6 relative py-8 overflow-hidden"
       }
     >
-      <div className="w-full max-w-[940px] bg-white rounded-[28px] shadow-2xl overflow-hidden border border-[#B8CFB3]/50 flex flex-col md:flex-row transition-all my-auto">
+      {/* Lapisan putih transparan seperti pada section Portal LandingPage */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-white/50" />
+
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative z-10 w-full max-w-[940px] bg-white rounded-[28px] shadow-2xl overflow-hidden border border-[#B8CFB3]/50 flex flex-col md:flex-row transition-all my-auto"
+      >
         {/* PANEL KIRI: Ilustrasi Bertema SoalKu (Deep Forest Sage) */}
         <div className="md:w-[44%] bg-[#243E29] text-white relative overflow-hidden flex flex-col justify-between p-7 sm:p-8 min-h-[260px] md:min-h-[600px]">
           <img
@@ -313,6 +352,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 [
                   { id: "sd", label: "Siswa SD" },
                   { id: "smp", label: "Siswa SMP" },
+                  { id: "sma", label: "Siswa SMA" },
                   { id: "guru", label: "Guru" },
                 ] as { id: UserRole; label: string }[]
               ).map((item) => (
@@ -339,7 +379,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
                 {mode === "login"
                   ? "Selamat datang kembali"
-                  : `Daftar Akun ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : "Guru"}`}
+                  : `Daftar Akun ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : role === "sma" ? "Siswa SMA" : "Guru"}`}
               </h2>
               <p className="text-xs text-slate-500 mt-1">
                 {mode === "login"
@@ -367,7 +407,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       ? "NISN / ID Siswa SD"
                       : role === "smp"
                         ? "Email Siswa / NISN SMP"
-                        : "Email Resmi Guru / NIP / NUPTK"}
+                        : role === "sma"
+                          ? "Email Siswa / NISN SMA"
+                          : "Email Resmi Guru / NIP / NUPTK"}
                   </label>
                   <div className="relative">
                     {role === "guru" ? (
@@ -530,6 +572,63 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   </>
                 )}
 
+                {/* FIELD SISWA SMA */}
+                {role === "sma" && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap Siswa</label>
+                      <input
+                        type="text"
+                        name="smaName"
+                        value={form.smaName}
+                        onChange={handleInputChange}
+                        placeholder="Contoh: Raka Pratama"
+                        className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">NISN</label>
+                        <input
+                          type="text"
+                          name="smaNisn"
+                          value={form.smaNisn}
+                          onChange={handleInputChange}
+                          placeholder="006xxxxxxx"
+                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Kelas</label>
+                        <select
+                          name="smaGrade"
+                          value={form.smaGrade}
+                          onChange={handleInputChange}
+                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                        >
+                          <option value="Kelas 10 SMA">Kelas 10 SMA</option>
+                          <option value="Kelas 11 SMA">Kelas 11 SMA</option>
+                          <option value="Kelas 12 SMA">Kelas 12 SMA</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 mb-1">Email / No. HP Aktif</label>
+                      <div className="relative">
+                        <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                        <input
+                          type="text"
+                          name="smaContact"
+                          value={form.smaContact}
+                          onChange={handleInputChange}
+                          placeholder="email@sekolah.sch.id atau 0812xxxx"
+                          className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                        />
+                      </div>
+                    </div>
+                  </>
+                )}
+
                 {/* FIELD GURU */}
                 {role === "guru" && (
                   <>
@@ -554,7 +653,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
                         >
                           <option value="SD">Guru SD (Sekolah Dasar)</option>
-                          <option value="SMP">Guru SMP (Sekolah Menengah)</option>
+                          <option value="SMP">Guru SMP (Sekolah Menengah Pertama)</option>
+                          <option value="SMA">Guru SMA (Sekolah Menengah Atas)</option>
                         </select>
                       </div>
                       <div>
@@ -601,11 +701,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                                   <option value="Kelas 5">Kelas 5 SD</option>
                                   <option value="Kelas 6">Kelas 6 SD</option>
                                 </>
-                              ) : (
+                              ) : form.guruJenjang === "SMP" ? (
                                 <>
                                   <option value="Kelas 7">Kelas 7 SMP</option>
                                   <option value="Kelas 8">Kelas 8 SMP</option>
                                   <option value="Kelas 9">Kelas 9 SMP</option>
+                                </>
+                              ) : (
+                                <>
+                                  <option value="Kelas 10">Kelas 10 SMA</option>
+                                  <option value="Kelas 11">Kelas 11 SMA</option>
+                                  <option value="Kelas 12">Kelas 12 SMA</option>
                                 </>
                               )}
                             </select>
@@ -653,15 +759,26 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 {/* Password Input */}
                 <div>
                   <label className="block text-xs font-medium text-slate-700 mb-1">Kata Sandi Baru</label>
-                  <input
-                    type="password"
-                    name="password"
-                    value={form.password}
-                    onChange={handleInputChange}
-                    placeholder="Minimal 8 karakter"
-                    minLength={8}
-                    className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                  />
+                  <div className="relative">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      value={form.password}
+                      onChange={handleInputChange}
+                      placeholder="Minimal 8 karakter"
+                      minLength={8}
+                      className={`w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition"
+                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
               </>
             )}
@@ -676,8 +793,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                 {isSubmitting
                   ? "Memproses..."
                   : mode === "login"
-                    ? `Masuk Sebagai ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : "Guru"}`
-                    : `Daftar Akun ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : `Guru ${form.guruJenjang}`}`}
+                    ? `Masuk Sebagai ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : role === "sma" ? "Siswa SMA" : "Guru"}`
+                    : `Daftar Akun ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : role === "sma" ? "Siswa SMA" : `Guru ${form.guruJenjang}`}`}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>

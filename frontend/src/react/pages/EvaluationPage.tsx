@@ -31,18 +31,22 @@ export const EvaluationPage: React.FC = () => {
   const { topikEvaluasiList, siswaList } = useMentor();
   const { startSession, startRemedialSession } = useQuiz();
 
-  const defaultTingkat: "SEMUA" | "SMP" | "SD" =
+  const defaultTingkat: "SEMUA" | "SMP" | "SD" | "SMA" =
     user?.role === "sd"
       ? "SD"
       : user?.role === "smp"
       ? "SMP"
+      : user?.role === "sma"
+      ? "SMA"
       : (user as any)?.jenjang === "SD"
       ? "SD"
       : (user as any)?.jenjang === "SMP"
       ? "SMP"
+      : (user as any)?.jenjang === "SMA"
+      ? "SMA"
       : "SEMUA";
 
-  const [filterTingkat, setFilterTingkat] = useState<"SEMUA" | "SMP" | "SD">(defaultTingkat);
+  const [filterTingkat, setFilterTingkat] = useState<"SEMUA" | "SMP" | "SD" | "SMA">(defaultTingkat);
   const [filterMapel, setFilterMapel] = useState<string>("SEMUA");
 
   // Get current logged in student's notes if available
@@ -68,10 +72,10 @@ export const EvaluationPage: React.FC = () => {
     })
     .sort((a, b) => a.persentaseAkurasi - b.persentaseAkurasi); // Terlemah di urutan paling atas
 
-  const totalDikerjakan = topikEvaluasiList.reduce((acc, t) => acc + t.totalDikerjakan, 0);
-  const totalBenar = topikEvaluasiList.reduce((acc, t) => acc + t.totalBenar, 0);
+  const totalDikerjakan = filteredTopik.reduce((acc, t) => acc + t.totalDikerjakan, 0);
+  const totalBenar = filteredTopik.reduce((acc, t) => acc + t.totalBenar, 0);
   const akurasiRataRata = totalDikerjakan > 0 ? Math.round((totalBenar / totalDikerjakan) * 100) : 0;
-  const topikRemedialCount = topikEvaluasiList.filter(
+  const topikRemedialCount = filteredTopik.filter(
     (t) => !t.statusPenguasaan.startsWith("Tuntas") && t.persentaseAkurasi < 70
   ).length;
 

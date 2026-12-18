@@ -6,7 +6,7 @@ import { useAuth } from "../context/AuthContext";
 interface KodeUndanganModalProps {
   isOpen: boolean;
   onClose: () => void;
-  studentTingkat: "SD" | "SMP";
+  studentTingkat: "SD" | "SMP" | "SMA";
   onSuccess?: (message: string) => void;
 }
 

@@ -1,4 +1,4 @@
-export type UserRole = "sd" | "smp" | "guru";
+export type UserRole = "sd" | "smp" | "sma" | "guru";
 export type AuthMode = "login" | "register";
 
 export interface BaseUser {
@@ -22,19 +22,26 @@ export interface SmpUser extends BaseUser {
   contact: string;
 }
 
+export interface SmaUser extends BaseUser {
+  role: "sma";
+  nisn: string;
+  grade: string;
+  contact: string;
+}
+
 export interface GuruUser extends BaseUser {
   role: "guru";
   nuptkOrNip: string;
   subject: string;
   email: string;
-  jenjang: "SD" | "SMP" | "SEMUA";
+  jenjang: "SD" | "SMP" | "SMA" | "SEMUA";
   isWaliKelas?: boolean;
-  kelasWali?: string; // e.g. "Kelas 4", "Kelas 5", "Kelas 6", "Kelas 7-A"
+  kelasWali?: string; // e.g. "Kelas 4", "Kelas 5", "Kelas 6", "Kelas 7-A", "Kelas 10"
   isGuruMapel?: boolean;
   mapelAjar?: string; // e.g. "Matematika", "Bahasa Inggris", "IPAS"
 }
 
-export type AuthUser = SdUser | SmpUser | GuruUser;
+export type AuthUser = SdUser | SmpUser | SmaUser | GuruUser;
 
 export interface RegisterSdPayload {
   role: "sd";
@@ -54,13 +61,22 @@ export interface RegisterSmpPayload {
   password: string;
 }
 
+export interface RegisterSmaPayload {
+  role: "sma";
+  fullName: string;
+  nisn: string;
+  grade: string;
+  contact: string;
+  password: string;
+}
+
 export interface RegisterGuruPayload {
   role: "guru";
   fullNameWithTitle: string;
   nipOrNuptk: string;
   subject: string;
   email: string;
-  jenjang: "SD" | "SMP" | "SEMUA";
+  jenjang: "SD" | "SMP" | "SMA" | "SEMUA";
   isWaliKelas?: boolean;
   kelasWali?: string;
   isGuruMapel?: boolean;
@@ -68,11 +84,11 @@ export interface RegisterGuruPayload {
   password: string;
 }
 
-export type RegisterPayload = RegisterSdPayload | RegisterSmpPayload | RegisterGuruPayload;
+export type RegisterPayload = RegisterSdPayload | RegisterSmpPayload | RegisterSmaPayload | RegisterGuruPayload;
 
 export interface LoginPayload {
   role: UserRole;
   identifier: string;
   password: string;
-  jenjang?: "SD" | "SMP" | "SEMUA";
+  jenjang?: "SD" | "SMP" | "SMA" | "SEMUA";
 }

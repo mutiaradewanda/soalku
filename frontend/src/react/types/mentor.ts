@@ -9,7 +9,7 @@ export interface OpsiReview {
 export interface SoalReview {
   id: number;
   pertanyaan: string;
-  tingkat: "SD" | "SMP";
+  tingkat: "SD" | "SMP" | "SMA";
   mataPelajaran: string;
   topik: string;
   modulAsal: string;
@@ -43,7 +43,7 @@ export interface SiswaBinaan {
   id: string;
   nama: string;
   kelas: string;
-  tingkat: "SD" | "SMP";
+  tingkat: "SD" | "SMP" | "SMA";
   avatarColor: string;
   totalLatihan: number;
   akurasiRataRata: number;
@@ -67,7 +67,7 @@ export interface KodeUndangan {
   dibuatOleh: string;
   guruEmail?: string;
   guruId?: string;
-  targetTingkat: "SD" | "SMP" | "SEMUA";
+  targetTingkat: "SD" | "SMP" | "SMA" | "SEMUA";
   tipeTiket?: "WALI_KELAS" | "GURU_MAPEL";
   mapelTiket?: string;
   kelasTiket?: string;
@@ -80,7 +80,7 @@ export interface TopikEvaluasi {
   bagianMateriId: number;
   namaTopik: string;
   mataPelajaran: string;
-  tingkat: "SD" | "SMP";
+  tingkat: "SD" | "SMP" | "SMA";
   totalDikerjakan: number;
   totalBenar: number;
   persentaseAkurasi: number;

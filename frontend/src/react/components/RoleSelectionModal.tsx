@@ -89,7 +89,26 @@ export const RoleSelectionModal: React.FC<RoleSelectionModalProps> = ({
               <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-[#84A282] group-hover:translate-x-1 transition-all" />
             </button>
 
-            {/* 3. Guru */}
+            {/* 3. Siswa SMA */}
+            <button
+              type="button"
+              onClick={() => onSelectRole("sma")}
+              className="w-full p-4 rounded-2xl border border-[#B8CFB3] hover:border-[#84A282] hover:bg-[#B8CFB3]/20 bg-white flex items-center justify-between transition-all group shadow-sm hover:shadow-md cursor-pointer text-left"
+            >
+              <div className="flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-[#B8CFB3] text-[#60795e] flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <BookOpen className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="font-bold text-slate-800 text-sm md:text-base group-hover:text-[#84A282] transition-colors">
+                    Siswa SMA
+                  </span>
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-slate-400 group-hover:text-[#84A282] group-hover:translate-x-1 transition-all" />
+            </button>
+
+            {/* 4. Guru */}
             <button
               type="button"
               onClick={() => onSelectRole("guru")}

@@ -54,7 +54,7 @@ import {
 export const SdDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { materiList, deleteMateri, uploadMateri } = useMateri();
+  const { materiList, deleteMateri, uploadMateri, addDefaultMathModule } = useMateri();
   const { startSession } = useQuiz();
   const { getSiswaByNama } = useMentor();
 
@@ -70,6 +70,26 @@ export const SdDashboard: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [detailMateriId, setDetailMateriId] = useState<number | null>(null);
   const [isKodeModalOpen, setIsKodeModalOpen] = useState(false);
+  const [observasiAttemptCount, setObservasiAttemptCount] = useState(0);
+
+  const handleObservasiFallback = async () => {
+    if (observasiAttemptCount === 0) {
+      setObservasiAttemptCount(1);
+      setUploadError(
+        "Anda belum mengunggah berkas modul. Silakan unggah file modul pelajaran (PDF/DOCX) terlebih dahulu."
+      );
+      return;
+    }
+    setUploadError(null);
+    try {
+      await addDefaultMathModule("SD");
+      setUploadSuccess(
+        "Modul Matematika SD dari dataset remote telah dimuat untuk observasi. Catatan: Untuk menguji sinkronisasi guru, buat akun Guru dengan pengaturan default (mapel default: Matematika)."
+      );
+    } catch (err: any) {
+      setUploadError(err?.message || "Gagal memuat modul Matematika dari dataset remote.");
+    }
+  };
 
   const sdMateriList = materiList.filter((m) => m.tingkat === "SD");
   const detailMateri = materiList.find((m) => m.id === detailMateriId) || null;
@@ -339,6 +359,23 @@ export const SdDashboard: React.FC = () => {
               </>
             )}
           </div>
+
+          {sdMateriList.length === 0 && (
+            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#B8CFB3]/40 text-xs">
+              <span className="text-slate-600">
+                Belum punya berkas modul? Unggah file terlebih dahulu atau coba observasi fitur.
+              </span>
+              <button
+                type="button"
+                onClick={handleObservasiFallback}
+                className="px-3.5 py-2 rounded-xl bg-[#FEFAF3] hover:bg-[#F6E2E9]/60 text-[#60795e] font-bold border border-[#B8CFB3] transition shrink-0"
+              >
+                {observasiAttemptCount === 0
+                  ? "Observasi Fitur Latihan"
+                  : "Muat Modul Matematika (Dataset)"}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Modul Belajar Siswa SD (Tampil saat berkas modul telah diunggah) */}
@@ -411,10 +448,10 @@ export const SdDashboard: React.FC = () => {
   );
 };
 
-export const SmpDashboard: React.FC = () => {
+const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }) => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { materiList, deleteMateri, uploadMateri } = useMateri();
+  const { materiList, deleteMateri, uploadMateri, addDefaultMathModule } = useMateri();
   const { startSession, startRemedialSession } = useQuiz();
   const { topikEvaluasiList, getSiswaByNama } = useMentor();
 
@@ -430,8 +467,28 @@ export const SmpDashboard: React.FC = () => {
   const [isDragging, setIsDragging] = useState(false);
   const [detailMateriId, setDetailMateriId] = useState<number | null>(null);
   const [isKodeModalOpen, setIsKodeModalOpen] = useState(false);
+  const [observasiAttemptCount, setObservasiAttemptCount] = useState(0);
 
-  const smpMateriList = materiList.filter((m) => m.tingkat === "SMP");
+  const handleObservasiFallback = async () => {
+    if (observasiAttemptCount === 0) {
+      setObservasiAttemptCount(1);
+      setUploadError(
+        "Anda belum mengunggah berkas modul. Silakan unggah file modul pelajaran (PDF/DOCX) terlebih dahulu."
+      );
+      return;
+    }
+    setUploadError(null);
+    try {
+      await addDefaultMathModule(level);
+      setUploadSuccess(
+        `Modul Matematika ${level} dari dataset remote telah dimuat untuk observasi. Catatan: Untuk menguji sinkronisasi guru, buat akun Guru dengan pengaturan default (mapel default: Matematika).`
+      );
+    } catch (err: any) {
+      setUploadError(err?.message || "Gagal memuat modul Matematika dari dataset remote.");
+    }
+  };
+
+  const smpMateriList = materiList.filter((m) => m.tingkat === level);
   const detailMateri = materiList.find((m) => m.id === detailMateriId) || null;
 
   const lastRiwayat = currentSiswa?.riwayatPengerjaan?.[0];
@@ -445,9 +502,12 @@ export const SmpDashboard: React.FC = () => {
 
   const topikKelemahanAktif =
     topikEvaluasiList.find(
-      (t) => !t.statusPenguasaan.startsWith("Tuntas") && t.persentaseAkurasi < 70
+      (t) =>
+        t.tingkat === level &&
+        !t.statusPenguasaan.startsWith("Tuntas") &&
+        t.persentaseAkurasi < 70
     ) ||
-    (isStudentRemedial
+    (isStudentRemedial && currentSiswa?.tingkat === level
       ? {
         id: 999999,
         namaTopik:
@@ -455,7 +515,7 @@ export const SmpDashboard: React.FC = () => {
           currentSiswa?.topikKelemahan?.replace(/\s*\(\d+%\)/, "") ||
           "Evaluasi Materi Terakhir",
         mataPelajaran: lastRiwayat?.mapel || "Latihan Adaptif",
-        tingkat: "SMP" as const,
+        tingkat: level,
         totalDikerjakan: lastRiwayat?.totalSoal || 20,
         totalBenar: lastRiwayat?.totalBenar || 0,
         persentaseAkurasi: lastRiwayat?.skor ?? currentSiswa?.akurasiRataRata ?? 0,
@@ -494,10 +554,10 @@ export const SmpDashboard: React.FC = () => {
 
     setIsUploading(true);
     setUploadFileName(file.name);
-    setUploadProgressStep("Mengekstrak dokumen & menyusun modul CBT SMP via AI...");
+    setUploadProgressStep(`Mengekstrak dokumen & menyusun modul CBT ${level} via AI...`);
 
     try {
-      const newMateri = await uploadMateri(file, "", "SMP");
+      const newMateri = await uploadMateri(file, "", level);
       setDetailMateriId(newMateri.id);
       setUploadSuccess(`Berhasil! Modul "${file.name}" langsung diunggah dan siap dipelajari.`);
       setTimeout(() => setUploadSuccess(null), 6000);
@@ -537,7 +597,7 @@ export const SmpDashboard: React.FC = () => {
       });
     });
 
-    startSession("ACAK", 20, "SMP", questions, materi.mataPelajaran || materi.judul, materi.judul);
+    startSession("ACAK", 20, level, questions, materi.mataPelajaran || materi.judul, materi.judul);
     navigate("/latihan/quiz");
   };
 
@@ -634,7 +694,7 @@ export const SmpDashboard: React.FC = () => {
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/20 backdrop-blur-md">
-                {(user as any)?.grade || "Kelas 8 SMP"} • NISN: {(user as any)?.nisn || "-"}
+                {(user as any)?.grade || (level === "SMA" ? "Kelas 10 SMA" : "Kelas 8 SMP")} • NISN: {(user as any)?.nisn || "-"}
               </span>
               <h1 className="text-2xl sm:text-3xl font-black">Dasbor Belajar Siswa</h1>
               <p className="text-[#FEFAF3]/90 text-xs sm:text-sm max-w-lg">
@@ -820,6 +880,23 @@ export const SmpDashboard: React.FC = () => {
               </>
             )}
           </div>
+
+          {smpMateriList.length === 0 && (
+            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#B8CFB3]/40 text-xs">
+              <span className="text-slate-600">
+                Belum punya berkas modul? Unggah file terlebih dahulu atau coba observasi fitur.
+              </span>
+              <button
+                type="button"
+                onClick={handleObservasiFallback}
+                className="px-3.5 py-2 rounded-xl bg-[#FEFAF3] hover:bg-[#F6E2E9]/60 text-[#60795e] font-bold border border-[#B8CFB3] transition shrink-0"
+              >
+                {observasiAttemptCount === 0
+                  ? "Observasi Fitur Latihan"
+                  : "Muat Modul Matematika (Dataset)"}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Modul Sedang Dipelajari SMP (Tampil saat berkas modul telah diunggah) */}
@@ -976,12 +1053,15 @@ export const SmpDashboard: React.FC = () => {
       <KodeUndanganModal
         isOpen={isKodeModalOpen}
         onClose={() => setIsKodeModalOpen(false)}
-        studentTingkat="SMP"
+        studentTingkat={level}
         onSuccess={(msg) => setUploadSuccess(msg)}
       />
     </div>
   );
 };
+
+export const SmpDashboard: React.FC = () => <SecondaryStudentDashboard level="SMP" />;
+export const SmaDashboard: React.FC = () => <SecondaryStudentDashboard level="SMA" />;
 
 export const GuruDashboard: React.FC = () => {
   const navigate = useNavigate();
@@ -1013,9 +1093,9 @@ export const GuruDashboard: React.FC = () => {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const [guruJenjang, setGuruJenjang] = useState<"SD" | "SMP">(() => {
+  const [guruJenjang, setGuruJenjang] = useState<"SD" | "SMP" | "SMA">(() => {
     const userJenjang = (user as any)?.jenjang;
-    if (userJenjang === "SD" || userJenjang === "SMP") return userJenjang;
+    if (userJenjang === "SD" || userJenjang === "SMP" || userJenjang === "SMA") return userJenjang;
     return "SD";
   });
 
@@ -1125,6 +1205,22 @@ export const GuruDashboard: React.FC = () => {
         "Bahasa Indonesia",
         "Bahasa Inggris",
         "Pendidikan Pancasila",
+      ];
+    }
+    if (guruJenjang === "SMA") {
+      return [
+        "Matematika",
+        "Fisika",
+        "Kimia",
+        "Biologi",
+        "Ekonomi",
+        "Geografi",
+        "Sosiologi",
+        "Sejarah",
+        "Bahasa Indonesia",
+        "Bahasa Inggris",
+        "Informatika",
+        "PAI",
       ];
     }
     return [
@@ -1366,11 +1462,17 @@ export const GuruDashboard: React.FC = () => {
                         <option value="Kelas 5">Kelas 5 SD</option>
                         <option value="Kelas 6">Kelas 6 SD</option>
                       </>
-                    ) : (
+                    ) : guruJenjang === "SMP" ? (
                       <>
                         <option value="Kelas 7">Kelas 7 SMP</option>
                         <option value="Kelas 8">Kelas 8 SMP</option>
                         <option value="Kelas 9">Kelas 9 SMP</option>
+                      </>
+                    ) : (
+                      <>
+                        <option value="Kelas 10">Kelas 10 SMA</option>
+                        <option value="Kelas 11">Kelas 11 SMA</option>
+                        <option value="Kelas 12">Kelas 12 SMA</option>
                       </>
                     )}
                   </select>

@@ -1,18 +1,34 @@
 export interface ReferenceQuestion {
   id: string;
-  mataPelajaran: "Matematika" | "Bahasa Inggris" | "Bahasa Indonesia" | "IPA" | "IPAS" | "PPKn" | "Informatika" | "IPS" | "PAI";
-  jenjang: "SD" | "SMP" | "SEMUA";
+  mataPelajaran:
+    | "Matematika"
+    | "Bahasa Inggris"
+    | "Bahasa Indonesia"
+    | "IPA"
+    | "IPAS"
+    | "PPKn"
+    | "Informatika"
+    | "IPS"
+    | "PAI"
+    | "Fisika"
+    | "Kimia"
+    | "Biologi"
+    | "Ekonomi"
+    | "Geografi"
+    | "Sosiologi"
+    | "Sejarah";
+  jenjang: "SD" | "SMP" | "SMA" | "SEMUA";
   kelas?: number[];
   topikUtama: string;
   subTopik: string[];
   kataKunci: string[];
   pertanyaan: string;
   opsi: {
-    label: "A" | "B" | "C" | "D";
+    label: "A" | "B" | "C" | "D" | "E";
     teks: string;
     isBenar: boolean;
   }[];
-  kunciJawaban: "A" | "B" | "C" | "D";
+  kunciJawaban: "A" | "B" | "C" | "D" | "E";
   pembahasan: string;
   tingkatKesulitan: "MUDAH" | "SEDANG" | "SULIT";
 }
@@ -166,7 +182,7 @@ export async function loadRemoteDatasetQuestions(): Promise<ReferenceQuestion[]>
  */
 export function getStrictMatchingQuestions(
   mataPelajaran: string,
-  jenjang: "SD" | "SMP",
+  jenjang: "SD" | "SMP" | "SMA",
   extractedContentText: string,
   maxCount: number = 10
 ): ReferenceQuestion[] {
@@ -232,10 +248,39 @@ export function getStrictMatchingQuestions(
 
 export async function getStrictMatchingQuestionsAsync(
   mataPelajaran: string,
-  jenjang: "SD" | "SMP",
+  jenjang: "SD" | "SMP" | "SMA",
   extractedContentText: string,
   maxCount: number = 10
 ): Promise<ReferenceQuestion[]> {
   await loadRemoteDatasetQuestions();
   return getStrictMatchingQuestions(mataPelajaran, jenjang, extractedContentText, maxCount);
+}
+
+/**
+ * Mengambil soal Matematika langsung dari dataset remote (Google Drive / Supabase)
+ * untuk keperluan fallback default ketika siswa belum mengunggah modul.
+ */
+export function getRemoteMathQuestions(
+  jenjang: "SD" | "SMP" | "SMA",
+  maxCount: number = 10
+): ReferenceQuestion[] {
+  if (!remoteQuestionsCache || remoteQuestionsCache.length === 0) {
+    loadRemoteDatasetQuestions().catch(() => {});
+    return [];
+  }
+  const allMath = remoteQuestionsCache.filter((q) =>
+    q.mataPelajaran.toLowerCase().includes("matematika")
+  );
+  const exactJenjang = allMath.filter(
+    (q) => q.jenjang === "SEMUA" || q.jenjang === jenjang
+  );
+  return (exactJenjang.length > 0 ? exactJenjang : allMath).slice(0, maxCount);
+}
+
+export async function getRemoteMathQuestionsAsync(
+  jenjang: "SD" | "SMP" | "SMA",
+  maxCount: number = 10
+): Promise<ReferenceQuestion[]> {
+  await loadRemoteDatasetQuestions();
+  return getRemoteMathQuestions(jenjang, maxCount);
 }

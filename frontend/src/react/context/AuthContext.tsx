@@ -75,6 +75,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return "/dashboard/sd";
       case "smp":
         return "/dashboard/smp";
+      case "sma":
+        return "/dashboard/sma";
       case "guru":
         return "/dashboard/guru";
     }
@@ -164,6 +166,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         grade: "Kelas 8 SMP",
         contact: payload.identifier,
       };
+    } else if (payload.role === "sma") {
+      const derivedName = payload.identifier.includes("@")
+        ? payload.identifier.split("@")[0]
+        : `Siswa SMA (${payload.identifier})`;
+      loggedInUser = {
+        ...base,
+        role: "sma",
+        name: derivedName,
+        nisn: payload.identifier,
+        grade: "Kelas 10 SMA",
+        contact: payload.identifier,
+      };
     } else {
       const derivedName = payload.identifier.includes("@")
         ? payload.identifier.split("@")[0]
@@ -192,7 +206,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       name = payload.fullName;
       email = `${payload.nisn}@siswa.soalku.id`;
       backendRole = "SISWA";
-    } else if (payload.role === "smp") {
+    } else if (payload.role === "smp" || payload.role === "sma") {
       name = payload.fullName;
       email = payload.contact.includes("@") ? payload.contact : `${payload.nisn}@siswa.soalku.id`;
       backendRole = "SISWA";
@@ -248,6 +262,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       saveRegisteredProfile(email, newUser);
       saveRegisteredProfile(payload.nisn, newUser);
+    } else if (payload.role === "sma") {
+      newUser = {
+        ...base,
+        role: "sma",
+        name: payload.fullName,
+        nisn: payload.nisn,
+        grade: payload.grade,
+        contact: payload.contact,
+      };
+      saveRegisteredProfile(email, newUser);
+      saveRegisteredProfile(payload.nisn, newUser);
     } else {
       newUser = {
         ...base,
@@ -257,6 +282,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         subject: payload.subject,
         email: payload.email,
         jenjang: payload.jenjang || "SMP",
+        isWaliKelas: payload.isWaliKelas,
+        kelasWali: payload.kelasWali,
+        isGuruMapel: payload.isGuruMapel,
+        mapelAjar: payload.mapelAjar,
       };
       saveRegisteredProfile(email, newUser);
       saveRegisteredProfile(payload.nipOrNuptk, newUser);

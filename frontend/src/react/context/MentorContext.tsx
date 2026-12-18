@@ -33,7 +33,7 @@ interface MentorContextType {
     siswaNama: string,
     sesi: {
       idSesi: string;
-      tingkat: "SD" | "SMP";
+      tingkat: "SD" | "SMP" | "SMA";
       mapel: string;
       mode: string;
       skor: number;
@@ -47,7 +47,7 @@ interface MentorContextType {
 
   // Kode Undangan Actions
   createKodeUndangan: (
-    targetTingkat?: "SD" | "SMP" | "SEMUA",
+    targetTingkat?: "SD" | "SMP" | "SMA" | "SEMUA",
     customPrefix?: string,
     dibuatOleh?: string,
     guruEmail?: string,
@@ -61,7 +61,7 @@ interface MentorContextType {
   salinKodeUndangan: (kode: string) => void;
   redeemKodeUndangan: (
     kode: string,
-    studentTingkat?: "SD" | "SMP",
+    studentTingkat?: "SD" | "SMP" | "SMA",
     studentNama?: string
   ) => { success: boolean; message: string; kodeObj?: KodeUndangan };
 
@@ -392,7 +392,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     siswaNama: string,
     sesi: {
       idSesi: string;
-      tingkat: "SD" | "SMP";
+      tingkat: "SD" | "SMP" | "SMA";
       mapel: string;
       mode: string;
       skor: number;
@@ -568,7 +568,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const createKodeUndangan = (
-    targetTingkat: "SD" | "SMP" | "SEMUA" = "SMP",
+    targetTingkat: "SD" | "SMP" | "SMA" | "SEMUA" = "SMP",
     customPrefix: string = "GURU",
     dibuatOleh: string = "Guru Pembimbing",
     guruEmail?: string,
@@ -612,7 +612,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const redeemKodeUndangan = (
     kodeInput: string,
-    studentTingkat?: "SD" | "SMP",
+    studentTingkat?: "SD" | "SMP" | "SMA",
     studentNama?: string
   ): { success: boolean; message: string; kodeObj?: KodeUndangan } => {
     const clean = kodeInput.trim().toUpperCase();
