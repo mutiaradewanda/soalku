@@ -14,6 +14,12 @@ import { RejectReasonModal } from "../components/RejectReasonModal";
 import { KodeUndanganModal } from "../components/KodeUndanganModal";
 import { RiwayatSiswaModal } from "../components/RiwayatSiswaModal";
 import {
+  BannerMiniBook3D,
+  UploadStackIllustration,
+  PaperClipPin,
+  BookmarkRibbon,
+} from "../components/DashboardDecorations";
+import {
   LogOut,
   School,
   BookCheck,
@@ -255,6 +261,7 @@ export const SdDashboard: React.FC = () => {
 
         {/* Welcome Banner */}
         <div className="bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] rounded-3xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
           <div className="relative z-10 space-y-2 max-w-xl">
             <h1 className="text-2xl sm:text-3xl font-black">Halo, {user?.name || "Siswa SD"}!</h1>
             <p className="text-[#FEFAF3]/90 text-xs sm:text-sm">
@@ -265,15 +272,21 @@ export const SdDashboard: React.FC = () => {
                 : "Ayo buka modul belajarmu atau pilih latihan ceria hari ini!"}
             </p>
           </div>
+          <div className="relative z-10 pr-2">
+            <BannerMiniBook3D badge="SD Ceria" />
+          </div>
         </div>
 
         {/* Catatan Pembimbing Guru */}
         {currentSiswa?.catatanGuru && (
-          <div className="p-4 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] flex items-start gap-3 shadow-sm">
+          <div className="relative p-4 pl-5 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] border-l-4 border-l-[#84A282] flex items-start gap-3 shadow-sm">
+            <div className="absolute -top-2.5 right-5 bg-white border border-[#B8CFB3] rounded-full p-1 shadow-sm">
+              <PaperClipPin />
+            </div>
             <div className="p-2 rounded-xl bg-[#84A282]/20 text-[#60795e] shrink-0">
               <MessageSquare className="w-4 h-4" />
             </div>
-            <div className="space-y-0.5">
+            <div className="space-y-0.5 pr-6">
               <span className="text-[11px] font-bold text-[#60795e] uppercase tracking-wider block">
                 Pesan Bimbingan Guru ({currentSiswa.guruPembimbing || "Wali Kelas"}):
               </span>
@@ -326,7 +339,7 @@ export const SdDashboard: React.FC = () => {
                 handleDirectUpload(e.dataTransfer.files[0]);
               }
             }}
-            className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center gap-2 ${isDragging
+            className={`group/drop border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center gap-2 ${isDragging
               ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
               : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3]/60 hover:bg-[#F6E2E9]/40"
               }`}
@@ -348,14 +361,12 @@ export const SdDashboard: React.FC = () => {
               </div>
             ) : (
               <>
-                <div className="w-12 h-12 rounded-2xl bg-[#B8CFB3]/30 text-[#60795e] border border-[#B8CFB3] flex items-center justify-center">
-                  <FileUp className="w-6 h-6" />
-                </div>
-                {isDragging && (
-                  <p className="text-xs font-bold text-[#60795e]">
-                    Lepaskan Berkas di Sini Untuk Langsung Mengunggah
-                  </p>
-                )}
+                <UploadStackIllustration isDragging={isDragging} />
+                <p className="text-xs font-bold text-slate-700 mt-1">
+                  {isDragging
+                    ? "Lepaskan Berkas di Sini Untuk Langsung Mengunggah"
+                    : "Klik atau seret berkas PDF / DOCX ke sini"}
+                </p>
               </>
             )}
           </div>
@@ -389,8 +400,11 @@ export const SdDashboard: React.FC = () => {
               {sdMateriList.map((materi) => (
                 <div
                   key={materi.id}
-                  className="bg-white rounded-2xl p-5 border border-[#B8CFB3] shadow-sm hover:shadow-md hover:border-[#84A282] transition flex flex-col justify-between group"
+                  className="relative bg-white rounded-2xl p-5 border border-[#B8CFB3] shadow-sm hover:shadow-md hover:border-[#84A282] transition flex flex-col justify-between group"
                 >
+                  <div className="absolute -top-0.5 right-4 pointer-events-none">
+                    <BookmarkRibbon />
+                  </div>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-[10px] font-bold">
                       <span className="px-2 py-0.5 rounded-full bg-[#F6E2E9] text-[#60795e] border border-[#B8CFB3]/60">
@@ -691,6 +705,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
 
         {/* Welcome Header */}
         <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
+          <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
             <div className="space-y-2">
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/20 backdrop-blur-md">
@@ -705,7 +720,9 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                     : "Modul siap dipelajari. Buka modul di bawah atau mulai latihan untuk menguji pemahaman!"}
               </p>
             </div>
-            <div className="flex items-center gap-4 bg-white/20 p-4 rounded-2xl border border-white/30 backdrop-blur-md">
+            <div className="flex items-center gap-5">
+              <BannerMiniBook3D badge={level === "SMA" ? "CBT SMA" : "CBT SMP"} />
+              <div className="flex items-center gap-4 bg-white/20 p-4 rounded-2xl border border-white/30 backdrop-blur-md">
               <div className="text-center">
                 <span className="text-2xl font-black text-white">{akurasiSiswa > 0 ? `${akurasiSiswa}%` : "0%"}</span>
                 <p className="text-[10px] text-[#FEFAF3]/80">Akurasi Rata-rata</p>
@@ -714,6 +731,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               <div className="text-center">
                 <span className="text-2xl font-black text-white">{totalSoalDikerjakan}</span>
                 <p className="text-[10px] text-[#FEFAF3]/80">Soal Dikerjakan</p>
+              </div>
               </div>
             </div>
           </div>
@@ -790,11 +808,14 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
 
         {/* Catatan Pembimbing Guru */}
         {currentSiswa?.catatanGuru && (
-          <div className="p-4 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] flex items-start gap-3 shadow-sm">
+          <div className="relative p-4 pl-5 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] border-l-4 border-l-[#84A282] flex items-start gap-3 shadow-sm">
+            <div className="absolute -top-2.5 right-5 bg-white border border-[#B8CFB3] rounded-full p-1 shadow-sm">
+              <PaperClipPin />
+            </div>
             <div className="p-2 rounded-xl bg-[#84A282]/20 text-[#60795e] shrink-0">
               <MessageSquare className="w-4 h-4" />
             </div>
-            <div className="space-y-0.5">
+            <div className="space-y-0.5 pr-6">
               <span className="text-[11px] font-bold text-[#60795e] uppercase tracking-wider block">
                 Pesan Bimbingan Guru ({currentSiswa.guruPembimbing || "Wali Kelas"}):
               </span>
@@ -847,7 +868,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                 handleDirectUpload(e.dataTransfer.files[0]);
               }
             }}
-            className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center gap-2 ${isDragging
+            className={`group/drop border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center gap-2 ${isDragging
               ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
               : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3] hover:bg-[#F6E2E9]/20"
               }`}
@@ -869,14 +890,12 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               </div>
             ) : (
               <>
-                <div className="w-12 h-12 rounded-2xl bg-[#B8CFB3]/40 text-[#60795e] border border-[#B8CFB3] flex items-center justify-center">
-                  <FileUp className="w-6 h-6" />
-                </div>
-                {isDragging && (
-                  <p className="text-xs font-bold text-[#60795e]">
-                    Lepaskan Berkas di Sini Untuk Langsung Mengunggah
-                  </p>
-                )}
+                <UploadStackIllustration isDragging={isDragging} />
+                <p className="text-xs font-bold text-slate-700 mt-1">
+                  {isDragging
+                    ? "Lepaskan Berkas di Sini Untuk Langsung Mengunggah"
+                    : "Klik atau seret berkas PDF / DOCX ke sini"}
+                </p>
               </>
             )}
           </div>
@@ -913,8 +932,11 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               {smpMateriList.map((materi) => (
                 <div
                   key={materi.id}
-                  className="p-5 rounded-2xl bg-white border border-[#B8CFB3] hover:border-[#84A282] transition flex flex-col justify-between group shadow-sm"
+                  className="relative p-5 rounded-2xl bg-white border border-[#B8CFB3] hover:border-[#84A282] transition flex flex-col justify-between group shadow-sm"
                 >
+                  <div className="absolute -top-0.5 right-4 pointer-events-none">
+                    <BookmarkRibbon />
+                  </div>
                   <div className="space-y-3">
                     <div className="flex items-center justify-between text-[10px] font-bold">
                       <span className="px-2 py-0.5 rounded-full bg-[#F6E2E9] text-[#739071] border border-[#B8CFB3]">
@@ -1669,6 +1691,7 @@ export const GuruDashboard: React.FC = () => {
 
         {/* Hero Banner (Sesuai MentorDashboardView.java) */}
         <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
+          <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
           <div className="relative z-10 space-y-3">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
               <div>
@@ -1680,7 +1703,9 @@ export const GuruDashboard: React.FC = () => {
                 </p>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-4">
+                <BannerMiniBook3D badge="Panel Guru" />
+                <div className="flex items-center gap-3">
                 <div className="p-3.5 rounded-2xl bg-white/20 border border-white/30 text-center min-w-[95px] backdrop-blur-md">
                   <span className="text-2xl font-black text-emerald-300 block">{activeStudents.length}</span>
                   <span className="text-[10px] font-bold text-emerald-100 uppercase">Siswa Binaan</span>
@@ -1692,6 +1717,7 @@ export const GuruDashboard: React.FC = () => {
                 <div className="p-3.5 rounded-2xl bg-white/20 border border-white/30 text-center min-w-[95px] backdrop-blur-md">
                   <span className="text-2xl font-black text-amber-300 block">{pendingCount}</span>
                   <span className="text-[10px] font-bold text-amber-100 uppercase">Menunggu Review</span>
+                </div>
                 </div>
               </div>
             </div>
