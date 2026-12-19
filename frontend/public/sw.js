@@ -1,14 +1,14 @@
-const CACHE_NAME = "soalku-pwa-v1";
+const CACHE_NAME = "soalku-pwa-v2";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
   "/manifest.webmanifest",
-  "/favicon.svg",
-  "/icons/icon-192x192.png",
-  "/icons/icon-512x512.png",
-  "/icons/icon-maskable-192x192.png",
-  "/icons/icon-maskable-512x512.png",
-  "/icons/apple-touch-icon.png"
+  "/mascot/dragon-head-logo.png",
+  "/icons/icon-192x192.png?v=2",
+  "/icons/icon-512x512.png?v=2",
+  "/icons/icon-maskable-192x192.png?v=2",
+  "/icons/icon-maskable-512x512.png?v=2",
+  "/icons/apple-touch-icon.png?v=2"
 ];
 
 // Install Event: Pre-cache static shell & activate immediately

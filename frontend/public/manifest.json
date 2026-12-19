@@ -9,41 +9,35 @@
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#0F172A",
-  "theme_color": "#0284C7",
+  "background_color": "#FEFAF3",
+  "theme_color": "#84A282",
   "lang": "id",
   "dir": "ltr",
   "categories": ["education", "productivity"],
   "icons": [
     {
-      "src": "/icons/icon-192x192.png",
+      "src": "/icons/icon-192x192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-maskable-192x192.png",
+      "src": "/icons/icon-maskable-192x192.png?v=2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/icons/icon-512x512.png",
+      "src": "/icons/icon-512x512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icons/icon-maskable-512x512.png",
+      "src": "/icons/icon-maskable-512x512.png?v=2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "/icons/icon-512x512.svg",
-      "sizes": "512x512",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ],
   "shortcuts": [
@@ -52,21 +46,21 @@
       "short_name": "Latihan",
       "description": "Pilih mode latihan acak, berwaktu, atau fokus kelemahan",
       "url": "/latihan",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/icons/icon-192x192.png?v=2", "sizes": "192x192" }]
     },
     {
       "name": "Rapor Evaluasi Belajar",
       "short_name": "Evaluasi",
       "description": "Lihat analisis titik kelemahan per materi dan catatan guru",
       "url": "/evaluasi",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/icons/icon-192x192.png?v=2", "sizes": "192x192" }]
     },
     {
       "name": "Portal Guru & Review Soal",
       "short_name": "Guru",
       "description": "Kurasi bank soal AI dan pantau progres siswa binaan",
       "url": "/dashboard/guru",
-      "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
+      "icons": [{ "src": "/icons/icon-192x192.png?v=2", "sizes": "192x192" }]
     }
   ],
   "prefer_related_applications": false
