@@ -182,12 +182,12 @@ export const SdDashboard: React.FC = () => {
         onChange={handleFileChange}
       />
 
-      <div className="max-w-5xl mx-auto space-y-6">
+      <div className="max-w-6xl mx-auto space-y-6">
         {/* Top Navbar */}
         <div className="flex items-center justify-between bg-white rounded-2xl p-4 border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 shadow-lg shadow-black/8">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-[#B8CFB3]/40 rounded-xl text-[#60795e] border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] shadow-sm">
-              <BookCheck className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] p-1 flex items-center justify-center shadow-sm shrink-0">
+              <img src="/mascot/dragon-head-logo.png" alt="Logo SoalKu" className="w-full h-full object-contain" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900">{user?.name}</h2>
@@ -277,116 +277,218 @@ export const SdDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Catatan Pembimbing Guru */}
-        {currentSiswa?.catatanGuru && (
-          <div className="relative p-4 pl-5 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] border-l-4 border-l-[#84A282] flex items-start gap-3 shadow-sm">
-            <div className="absolute -top-2.5 right-5 bg-white border border-[#B8CFB3] rounded-full p-1 shadow-sm">
-              <PaperClipPin />
-            </div>
-            <div className="p-2 rounded-xl bg-[#84A282]/20 text-[#60795e] shrink-0">
-              <MessageSquare className="w-4 h-4" />
-            </div>
-            <div className="space-y-0.5 pr-6">
-              <span className="text-[11px] font-bold text-[#60795e] uppercase tracking-wider block">
-                Pesan Bimbingan Guru ({currentSiswa.guruPembimbing || "Wali Kelas"}):
-              </span>
-              <p className="text-xs text-slate-800 font-medium italic">
-                “{currentSiswa.catatanGuru}”
+        {/* Bento Grid 7:5 — Pusat Unggah Modul + Panel Pendamping Belajar */}
+        <div className="grid lg:grid-cols-12 gap-5 items-stretch">
+          {/* Kolom Kiri (7/12): Direct Upload Dropzone Card for SD */}
+          <div className="lg:col-span-7 bg-white rounded-3xl p-6 border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex flex-col justify-between space-y-4">
+            <div className="border-b border-[#B8CFB3]/40 pb-3">
+              <h3 className="text-base font-bold text-slate-800">
+                Pusat Unggah Modul Belajar Siswa (PDF / DOCX)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Pilih atau seret berkas materi pelajaran (Maks 10 MB) untuk langsung diringkas otomatis oleh AI ramah anak.
               </p>
             </div>
-          </div>
-        )}
 
-        {/* Direct Upload Dropzone Card for SD */}
-        <div className="bg-white rounded-3xl p-6 border border-[#B8CFB3] shadow-sm space-y-4">
-          <div className="border-b border-[#B8CFB3]/40 pb-3">
-            <h3 className="text-base font-bold text-slate-800">
-              Pusat Unggah Modul Belajar Siswa (PDF / DOCX)
-            </h3>
-            <p className="text-xs text-slate-500">
-              Pilih atau seret berkas materi pelajaran (Maks 10 MB) untuk langsung diringkas otomatis oleh AI ramah anak.
-            </p>
-          </div>
-
-          {/* Upload Status Alerts */}
-          {uploadError && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 flex items-center gap-2 animate-in fade-in">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>{uploadError}</span>
-            </div>
-          )}
-
-          {uploadSuccess && (
-            <div className="p-3 bg-[#FEFAF3] border border-[#84A282] rounded-xl text-xs font-semibold text-[#60795e] flex items-center gap-2 animate-in fade-in">
-              <CheckCircle2 className="w-4 h-4 text-[#84A282] shrink-0" />
-              <span>{uploadSuccess}</span>
-            </div>
-          )}
-
-          <div
-            onClick={() => {
-              if (!isUploading) fileInputRef.current?.click();
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              if (e.dataTransfer.files && e.dataTransfer.files[0] && !isUploading) {
-                handleDirectUpload(e.dataTransfer.files[0]);
-              }
-            }}
-            className={`group/drop border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center gap-2 ${isDragging
-              ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
-              : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3]/60 hover:bg-[#F6E2E9]/40"
-              }`}
-          >
-            {isUploading ? (
-              <div className="flex flex-col items-center gap-3 py-2">
-                <div className="w-12 h-12 rounded-2xl bg-[#84A282]/20 text-[#60795e] border border-[#84A282] flex items-center justify-center">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#84A282]" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-slate-800">
-                    Sedang Mengunggah & Meringkas: {uploadFileName}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1">{uploadProgressStep}</p>
-                </div>
-                <div className="w-48 bg-slate-200 h-2 rounded-full overflow-hidden mt-1">
-                  <div className="bg-[#84A282] h-full w-2/3 animate-pulse rounded-full"></div>
-                </div>
+            {/* Upload Status Alerts */}
+            {uploadError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 flex items-center gap-2 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{uploadError}</span>
               </div>
-            ) : (
-              <>
-                <UploadStackIllustration isDragging={isDragging} />
-                <p className="text-xs font-bold text-slate-700 mt-1">
-                  {isDragging
-                    ? "Lepaskan Berkas di Sini Untuk Langsung Mengunggah"
-                    : "Klik atau seret berkas PDF / DOCX ke sini"}
-                </p>
-              </>
+            )}
+
+            {uploadSuccess && (
+              <div className="p-3 bg-[#FEFAF3] border border-[#84A282] rounded-xl text-xs font-semibold text-[#60795e] flex items-center gap-2 animate-in fade-in">
+                <CheckCircle2 className="w-4 h-4 text-[#84A282] shrink-0" />
+                <span>{uploadSuccess}</span>
+              </div>
+            )}
+
+            <div
+              onClick={() => {
+                if (!isUploading) fileInputRef.current?.click();
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                if (e.dataTransfer.files && e.dataTransfer.files[0] && !isUploading) {
+                  handleDirectUpload(e.dataTransfer.files[0]);
+                }
+              }}
+              className={`group/drop flex-1 border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 ${isDragging
+                ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
+                : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3]/60 hover:bg-[#F6E2E9]/40"
+                }`}
+            >
+              {isUploading ? (
+                <div className="flex flex-col items-center gap-3 py-2">
+                  <div className="w-12 h-12 rounded-2xl bg-[#84A282]/20 text-[#60795e] border border-[#84A282] flex items-center justify-center">
+                    <Loader2 className="w-6 h-6 animate-spin text-[#84A282]" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-slate-800">
+                      Sedang Mengunggah & Meringkas: {uploadFileName}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">{uploadProgressStep}</p>
+                  </div>
+                  <div className="w-48 bg-slate-200 h-2 rounded-full overflow-hidden mt-1">
+                    <div className="bg-[#84A282] h-full w-2/3 animate-pulse rounded-full"></div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <UploadStackIllustration isDragging={isDragging} />
+                  <p className="text-xs font-bold text-slate-700 mt-1">
+                    {isDragging
+                      ? "Lepaskan Berkas di Sini Untuk Langsung Mengunggah"
+                      : "Klik atau seret berkas PDF / DOCX ke sini"}
+                  </p>
+                  <span className="text-[10px] font-semibold text-slate-500">
+                    1. Unggah → 2. AI Ringkas → 3. Latihan Soal
+                  </span>
+                </>
+              )}
+            </div>
+
+            {sdMateriList.length === 0 && (
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#B8CFB3]/40 text-xs">
+                <span className="text-slate-600">
+                  Belum punya berkas modul? Unggah file terlebih dahulu atau coba observasi fitur.
+                </span>
+                <button
+                  type="button"
+                  onClick={handleObservasiFallback}
+                  className="px-3.5 py-2 rounded-xl bg-[#FEFAF3] hover:bg-[#F6E2E9]/60 text-[#60795e] font-bold border border-[#B8CFB3] transition shrink-0"
+                >
+                  {observasiAttemptCount === 0
+                    ? "Observasi Fitur Latihan"
+                    : "Muat Modul Matematika (Dataset)"}
+                </button>
+              </div>
             )}
           </div>
 
-          {sdMateriList.length === 0 && (
-            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#B8CFB3]/40 text-xs">
-              <span className="text-slate-600">
-                Belum punya berkas modul? Unggah file terlebih dahulu atau coba observasi fitur.
-              </span>
-              <button
-                type="button"
-                onClick={handleObservasiFallback}
-                className="px-3.5 py-2 rounded-xl bg-[#FEFAF3] hover:bg-[#F6E2E9]/60 text-[#60795e] font-bold border border-[#B8CFB3] transition shrink-0"
-              >
-                {observasiAttemptCount === 0
-                  ? "Observasi Fitur Latihan"
-                  : "Muat Modul Matematika (Dataset)"}
-              </button>
+          {/* Kolom Kanan (5/12): Panel Pendamping (Pesan Guru + Akses Cepat Latihan) */}
+          <div className="lg:col-span-5 flex flex-col gap-4 justify-between">
+            {currentSiswa?.catatanGuru ? (
+              <div className="relative p-5 rounded-3xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] border-l-4 border-l-[#84A282] flex items-start gap-3 shadow-sm">
+                <div className="absolute -top-2.5 right-5 bg-white border border-[#B8CFB3] rounded-full p-1 shadow-sm">
+                  <PaperClipPin />
+                </div>
+                <div className="p-2 rounded-xl bg-[#84A282]/20 text-[#60795e] shrink-0">
+                  <MessageSquare className="w-4 h-4" />
+                </div>
+                <div className="space-y-1 pr-6">
+                  <span className="text-[11px] font-bold text-[#60795e] uppercase tracking-wider block">
+                    Pesan Bimbingan Guru ({currentSiswa.guruPembimbing || "Wali Kelas"}):
+                  </span>
+                  <p className="text-xs text-slate-800 font-medium italic leading-relaxed">
+                    “{currentSiswa.catatanGuru}”
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="p-5 rounded-3xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-[#84A282]/15 text-[#60795e] shrink-0">
+                    <KeyRound className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">
+                      {connectedCode ? `Terhubung: ${connectedCode}` : "Belum Terhubung ke Guru"}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {connectedCode
+                        ? "Nilai & progresmu otomatis masuk ke kelas guru."
+                        : "Masukkan kode tiket dari gurumu."}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsKodeModalOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#F6E2E9]/50 border border-[#B8CFB3] text-[11px] font-bold text-[#60795e] shrink-0 transition"
+                >
+                  {connectedCode ? "Ubah" : "Input"}
+                </button>
+              </div>
+            )}
+
+            <div className="flex-1 bg-white rounded-3xl p-5 border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-slate-800">Akses Cepat Latihan</h4>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E8F0E8] text-[#4A6B47]">
+                    {sdMateriList.length} Modul
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Pilih mode latihan atau lihat rapor evaluasi hasil belajarmu.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (sdMateriList.length === 0) {
+                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
+                      fileInputRef.current?.click();
+                      return;
+                    }
+                    navigate("/latihan/pilih?mode=ACAK");
+                  }}
+                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                >
+                  <Shuffle className="w-4 h-4 text-[#60795e] shrink-0" />
+                  <span className="text-xs font-bold text-slate-800">Mode Acak</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (sdMateriList.length === 0) {
+                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
+                      fileInputRef.current?.click();
+                      return;
+                    }
+                    navigate("/latihan/pilih?mode=BERWAKTU");
+                  }}
+                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                >
+                  <Clock className="w-4 h-4 text-[#60795e] shrink-0" />
+                  <span className="text-xs font-bold text-slate-800">Berwaktu</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (sdMateriList.length === 0) {
+                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
+                      fileInputRef.current?.click();
+                      return;
+                    }
+                    navigate("/latihan/pilih?mode=KELEMAHAN");
+                  }}
+                  className="p-2.5 rounded-xl bg-[#F6E2E9]/50 hover:bg-[#F6E2E9] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                >
+                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span className="text-xs font-bold text-slate-800">Fokus Kelemahan</span>
+                </button>
+                <Link
+                  to="/evaluasi"
+                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                >
+                  <Target className="w-4 h-4 text-[#84A282] shrink-0" />
+                  <span className="text-xs font-bold text-slate-800">Rapor Nilai</span>
+                </Link>
+              </div>
             </div>
-          )}
+          </div>
         </div>
 
         {/* Modul Belajar Siswa SD (Tampil saat berkas modul telah diunggah) */}
@@ -400,7 +502,7 @@ export const SdDashboard: React.FC = () => {
               {sdMateriList.map((materi) => (
                 <div
                   key={materi.id}
-                  className="relative bg-white rounded-2xl p-5 border border-[#B8CFB3] shadow-sm hover:shadow-md hover:border-[#84A282] transition flex flex-col justify-between group"
+                  className="relative bg-white rounded-2xl p-5 border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm hover:shadow-md hover:-translate-y-1 hover:border-[#84A282] transition-all duration-200 flex flex-col justify-between group"
                 >
                   <div className="absolute -top-0.5 right-4 pointer-events-none">
                     <BookmarkRibbon />
@@ -630,8 +732,8 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
         {/* Top Navbar */}
         <div className="flex items-center justify-between bg-white rounded-2xl p-4 border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 shadow-lg shadow-black/8">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-[#B8CFB3]/40 rounded-xl text-[#60795e] border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] shadow-sm">
-              <BookCheck className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] p-1 flex items-center justify-center shadow-sm shrink-0">
+              <img src="/mascot/dragon-head-logo.png" alt="Logo SoalKu" className="w-full h-full object-contain" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-900">{user?.name}</h2>
@@ -806,116 +908,218 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
           )
         )}
 
-        {/* Catatan Pembimbing Guru */}
-        {currentSiswa?.catatanGuru && (
-          <div className="relative p-4 pl-5 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] border-l-4 border-l-[#84A282] flex items-start gap-3 shadow-sm">
-            <div className="absolute -top-2.5 right-5 bg-white border border-[#B8CFB3] rounded-full p-1 shadow-sm">
-              <PaperClipPin />
-            </div>
-            <div className="p-2 rounded-xl bg-[#84A282]/20 text-[#60795e] shrink-0">
-              <MessageSquare className="w-4 h-4" />
-            </div>
-            <div className="space-y-0.5 pr-6">
-              <span className="text-[11px] font-bold text-[#60795e] uppercase tracking-wider block">
-                Pesan Bimbingan Guru ({currentSiswa.guruPembimbing || "Wali Kelas"}):
-              </span>
-              <p className="text-xs text-slate-800 font-medium italic">
-                “{currentSiswa.catatanGuru}”
+        {/* Bento Grid 7:5 — Dropzone Dokumen + Panel Pendamping (SMP & SMA) */}
+        <div className="grid lg:grid-cols-12 gap-5 items-stretch">
+          {/* Kolom Kiri (7/12): Direct Upload Dropzone Card for SMP/SMA */}
+          <div className="lg:col-span-7 p-6 rounded-3xl bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex flex-col justify-between space-y-4">
+            <div className="border-b border-[#B8CFB3]/60 pb-3">
+              <h3 className="text-base font-bold text-slate-900">
+                Modul Instan AI (Dropzone Dokumen)
+              </h3>
+              <p className="text-xs text-slate-500">
+                Unggah berkas PDF atau DOCX (Maks 10 MB) untuk diekstraksi langsung menjadi butir soal CBT dan ringkasan mandiri.
               </p>
             </div>
-          </div>
-        )}
 
-        {/* Direct Upload Dropzone Card for SMP */}
-        <div className="p-6 rounded-3xl bg-white border border-[#B8CFB3] shadow-sm space-y-4">
-          <div className="border-b border-[#B8CFB3]/60 pb-3">
-            <h3 className="text-base font-bold text-slate-900">
-              Modul Instan AI (Dropzone Dokumen)
-            </h3>
-            <p className="text-xs text-slate-500">
-              Unggah berkas PDF atau DOCX (Maks 10 MB) untuk diekstraksi langsung menjadi butir soal CBT dan ringkasan mandiri.
-            </p>
-          </div>
-
-          {/* Upload Status Alerts */}
-          {uploadError && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 flex items-center gap-2 animate-in fade-in">
-              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>{uploadError}</span>
-            </div>
-          )}
-
-          {uploadSuccess && (
-            <div className="p-3 bg-[#FEFAF3] border border-[#84A282] rounded-xl text-xs font-semibold text-[#60795e] flex items-center gap-2 animate-in fade-in">
-              <CheckCircle2 className="w-4 h-4 text-[#84A282] shrink-0" />
-              <span>{uploadSuccess}</span>
-            </div>
-          )}
-
-          <div
-            onClick={() => {
-              if (!isUploading) fileInputRef.current?.click();
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              if (e.dataTransfer.files && e.dataTransfer.files[0] && !isUploading) {
-                handleDirectUpload(e.dataTransfer.files[0]);
-              }
-            }}
-            className={`group/drop border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center gap-2 ${isDragging
-              ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
-              : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3] hover:bg-[#F6E2E9]/20"
-              }`}
-          >
-            {isUploading ? (
-              <div className="flex flex-col items-center gap-3 py-2">
-                <div className="w-12 h-12 rounded-2xl bg-[#84A282]/20 text-[#60795e] border border-[#84A282] flex items-center justify-center">
-                  <Loader2 className="w-6 h-6 animate-spin text-[#84A282]" />
-                </div>
-                <div>
-                  <p className="text-sm font-bold text-slate-800">
-                    Sedang Mengunggah & Meringkas: {uploadFileName}
-                  </p>
-                  <p className="text-xs text-slate-500 mt-1">{uploadProgressStep}</p>
-                </div>
-                <div className="w-48 bg-slate-200 h-2 rounded-full overflow-hidden mt-1">
-                  <div className="bg-[#84A282] h-full w-2/3 animate-pulse rounded-full"></div>
-                </div>
+            {/* Upload Status Alerts */}
+            {uploadError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-semibold text-rose-700 flex items-center gap-2 animate-in fade-in">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{uploadError}</span>
               </div>
-            ) : (
-              <>
-                <UploadStackIllustration isDragging={isDragging} />
-                <p className="text-xs font-bold text-slate-700 mt-1">
-                  {isDragging
-                    ? "Lepaskan Berkas di Sini Untuk Langsung Mengunggah"
-                    : "Klik atau seret berkas PDF / DOCX ke sini"}
-                </p>
-              </>
+            )}
+
+            {uploadSuccess && (
+              <div className="p-3 bg-[#FEFAF3] border border-[#84A282] rounded-xl text-xs font-semibold text-[#60795e] flex items-center gap-2 animate-in fade-in">
+                <CheckCircle2 className="w-4 h-4 text-[#84A282] shrink-0" />
+                <span>{uploadSuccess}</span>
+              </div>
+            )}
+
+            <div
+              onClick={() => {
+                if (!isUploading) fileInputRef.current?.click();
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDragging(true);
+              }}
+              onDragLeave={() => setIsDragging(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDragging(false);
+                if (e.dataTransfer.files && e.dataTransfer.files[0] && !isUploading) {
+                  handleDirectUpload(e.dataTransfer.files[0]);
+                }
+              }}
+              className={`group/drop flex-1 border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 ${isDragging
+                ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
+                : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3] hover:bg-[#F6E2E9]/20"
+                }`}
+            >
+              {isUploading ? (
+                <div className="flex flex-col items-center gap-3 py-2">
+                  <div className="w-12 h-12 rounded-2xl bg-[#84A282]/20 text-[#60795e] border border-[#84A282] flex items-center justify-center">
+                    <Loader2 className="w-6 h-6 animate-spin text-[#84A282]" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-slate-800">
+                      Sedang Mengunggah & Meringkas: {uploadFileName}
+                    </p>
+                    <p className="text-xs text-slate-500 mt-1">{uploadProgressStep}</p>
+                  </div>
+                  <div className="w-48 bg-slate-200 h-2 rounded-full overflow-hidden mt-1">
+                    <div className="bg-[#84A282] h-full w-2/3 animate-pulse rounded-full"></div>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <UploadStackIllustration isDragging={isDragging} />
+                  <p className="text-xs font-bold text-slate-700 mt-1">
+                    {isDragging
+                      ? "Lepaskan Berkas di Sini Untuk Langsung Mengunggah"
+                      : "Klik atau seret berkas PDF / DOCX ke sini"}
+                  </p>
+                  <span className="text-[10px] font-semibold text-slate-500">
+                    1. Unggah → 2. AI Ringkas → 3. Latihan CBT
+                  </span>
+                </>
+              )}
+            </div>
+
+            {smpMateriList.length === 0 && (
+              <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#B8CFB3]/40 text-xs">
+                <span className="text-slate-600">
+                  Belum punya berkas modul? Unggah file terlebih dahulu atau coba observasi fitur.
+                </span>
+                <button
+                  type="button"
+                  onClick={handleObservasiFallback}
+                  className="px-3.5 py-2 rounded-xl bg-[#FEFAF3] hover:bg-[#F6E2E9]/60 text-[#60795e] font-bold border border-[#B8CFB3] transition shrink-0"
+                >
+                  {observasiAttemptCount === 0
+                    ? "Observasi Fitur Latihan"
+                    : "Muat Modul Matematika (Dataset)"}
+                </button>
+              </div>
             )}
           </div>
 
-          {smpMateriList.length === 0 && (
-            <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-[#B8CFB3]/40 text-xs">
-              <span className="text-slate-600">
-                Belum punya berkas modul? Unggah file terlebih dahulu atau coba observasi fitur.
-              </span>
-              <button
-                type="button"
-                onClick={handleObservasiFallback}
-                className="px-3.5 py-2 rounded-xl bg-[#FEFAF3] hover:bg-[#F6E2E9]/60 text-[#60795e] font-bold border border-[#B8CFB3] transition shrink-0"
-              >
-                {observasiAttemptCount === 0
-                  ? "Observasi Fitur Latihan"
-                  : "Muat Modul Matematika (Dataset)"}
-              </button>
+          {/* Kolom Kanan (5/12): Panel Pendamping (Pesan Guru + Akses Cepat CBT) */}
+          <div className="lg:col-span-5 flex flex-col gap-4 justify-between">
+            {currentSiswa?.catatanGuru ? (
+              <div className="relative p-5 rounded-3xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] border-l-4 border-l-[#84A282] flex items-start gap-3 shadow-sm">
+                <div className="absolute -top-2.5 right-5 bg-white border border-[#B8CFB3] rounded-full p-1 shadow-sm">
+                  <PaperClipPin />
+                </div>
+                <div className="p-2 rounded-xl bg-[#84A282]/20 text-[#60795e] shrink-0">
+                  <MessageSquare className="w-4 h-4" />
+                </div>
+                <div className="space-y-1 pr-6">
+                  <span className="text-[11px] font-bold text-[#60795e] uppercase tracking-wider block">
+                    Pesan Bimbingan Guru ({currentSiswa.guruPembimbing || "Wali Kelas"}):
+                  </span>
+                  <p className="text-xs text-slate-800 font-medium italic leading-relaxed">
+                    “{currentSiswa.catatanGuru}”
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="p-5 rounded-3xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 rounded-xl bg-[#84A282]/15 text-[#60795e] shrink-0">
+                    <KeyRound className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-slate-800">
+                      {connectedCode ? `Terhubung: ${connectedCode}` : "Belum Terhubung ke Guru"}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      {connectedCode
+                        ? "Nilai & progresmu otomatis masuk ke kelas guru."
+                        : "Masukkan kode tiket dari gurumu."}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsKodeModalOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#F6E2E9]/50 border border-[#B8CFB3] text-[11px] font-bold text-[#60795e] shrink-0 transition"
+                >
+                  {connectedCode ? "Ubah" : "Input"}
+                </button>
+              </div>
+            )}
+
+            <div className="flex-1 bg-white rounded-3xl p-5 border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex flex-col justify-between gap-3">
+              <div>
+                <div className="flex items-center justify-between">
+                  <h4 className="text-sm font-bold text-slate-900">Akses Cepat Latihan CBT</h4>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#E8F0E8] text-[#4A6B47]">
+                    {smpMateriList.length} Modul
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  Pilih mode latihan atau cek rapor evaluasi hasil belajarmu.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (smpMateriList.length === 0) {
+                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
+                      fileInputRef.current?.click();
+                      return;
+                    }
+                    navigate("/latihan/pilih?mode=ACAK");
+                  }}
+                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                >
+                  <Shuffle className="w-4 h-4 text-[#60795e] shrink-0" />
+                  <span className="text-xs font-bold text-slate-800">Mode Acak</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (smpMateriList.length === 0) {
+                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
+                      fileInputRef.current?.click();
+                      return;
+                    }
+                    navigate("/latihan/pilih?mode=BERWAKTU");
+                  }}
+                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                >
+                  <Clock className="w-4 h-4 text-[#60795e] shrink-0" />
+                  <span className="text-xs font-bold text-slate-800">Berwaktu</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (smpMateriList.length === 0) {
+                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
+                      fileInputRef.current?.click();
+                      return;
+                    }
+                    navigate("/latihan/pilih?mode=KELEMAHAN");
+                  }}
+                  className="p-2.5 rounded-xl bg-[#F6E2E9]/50 hover:bg-[#F6E2E9] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                >
+                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span className="text-xs font-bold text-slate-800">Fokus Kelemahan</span>
+                </button>
+                <Link
+                  to="/evaluasi"
+                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                >
+                  <Target className="w-4 h-4 text-[#84A282] shrink-0" />
+                  <span className="text-xs font-bold text-slate-800">Rapor Nilai</span>
+                </Link>
+              </div>
             </div>
-          )}
+          </div>
         </div>
 
         {/* Modul Sedang Dipelajari SMP (Tampil saat berkas modul telah diunggah) */}
@@ -932,7 +1136,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               {smpMateriList.map((materi) => (
                 <div
                   key={materi.id}
-                  className="relative p-5 rounded-2xl bg-white border border-[#B8CFB3] hover:border-[#84A282] transition flex flex-col justify-between group shadow-sm"
+                  className="relative p-5 rounded-2xl bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] hover:border-[#84A282] hover:shadow-md hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between group shadow-sm"
                 >
                   <div className="absolute -top-0.5 right-4 pointer-events-none">
                     <BookmarkRibbon />
@@ -1377,8 +1581,8 @@ export const GuruDashboard: React.FC = () => {
           {/* Top Navbar */}
           <div className="flex items-center justify-between bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-4 shadow-lg shadow-black/8">
             <div className="flex items-center gap-3">
-              <div className="p-2.5 bg-[#B8CFB3]/40 text-[#60795e] rounded-xl border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] shadow-sm">
-                <Users className="w-5 h-5" />
+              <div className="w-10 h-10 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] p-1 flex items-center justify-center shadow-sm shrink-0">
+                <img src="/mascot/dragon-head-logo.png" alt="Logo SoalKu" className="w-full h-full object-contain" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
@@ -1615,8 +1819,8 @@ export const GuruDashboard: React.FC = () => {
         {/* Top Navbar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-4 shadow-lg shadow-black/8">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-[#B8CFB3]/40 text-[#60795e] rounded-xl border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] shadow-sm">
-              <Users className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] p-1 flex items-center justify-center shadow-sm shrink-0">
+              <img src="/mascot/dragon-head-logo.png" alt="Logo SoalKu" className="w-full h-full object-contain" />
             </div>
             <div>
               <div className="flex items-center gap-2">
