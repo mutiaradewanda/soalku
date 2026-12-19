@@ -294,10 +294,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         <div className="md:w-[44%] bg-[#243E29] text-white relative overflow-hidden flex flex-col justify-between p-7 sm:p-8">
           <img
             src="/auth-illustration.jpg"
-            alt="Ilustrasi Belajar Adaptif SoalKu"
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-95"
+            alt="Ilustrasi Meja Belajar Editorial SoalKu"
+            className="absolute inset-0 w-full h-full object-cover object-center"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#243E29]/95 via-[#243E29]/35 to-[#1A2E1E]/85" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#243E29]/80 via-transparent to-[#1A2E1E]/45" />
 
           {/* Brand & Headline */}
           <div className="relative z-10 space-y-5">
