@@ -271,20 +271,26 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       onClick={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
-      style={{
-        backgroundColor: "#FDFBF7",
-        backgroundImage: 'url("/doodle-pattern.svg")',
-        backgroundRepeat: "repeat",
-        backgroundSize: "320px 320px",
-      }}
+      style={
+        isModal
+          ? undefined
+          : {
+              backgroundColor: "#FDFBF7",
+              backgroundImage: 'url("/doodle-pattern.svg")',
+              backgroundRepeat: "repeat",
+              backgroundSize: "320px 320px",
+            }
+      }
       className={
         isModal
-          ? "fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
+          ? "fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto bg-slate-900/50 backdrop-blur-sm animate-in fade-in duration-200"
           : "min-h-screen flex items-center justify-center p-4 sm:p-6 relative py-8 overflow-hidden"
       }
     >
-      {/* Lapisan putih transparan seperti pada section Portal LandingPage */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-white/50" />
+      {/* Lapisan putih transparan hanya saat bukan modal overlay */}
+      {!isModal && (
+        <div aria-hidden="true" className="pointer-events-none fixed inset-0 bg-white/50" />
+      )}
 
       <div
         onClick={(e) => e.stopPropagation()}
