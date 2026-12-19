@@ -7,17 +7,24 @@ interface BannerMiniBook3DProps {
 /**
  * Mini 3D interactive book stack & floating flashcard for dashboard welcome banners.
  */
-export const BannerMiniBook3D: React.FC<BannerMiniBook3DProps> = () => {
+export const BannerMiniBook3D: React.FC<BannerMiniBook3DProps> = ({ badge = "SoalKu" }) => {
+  const artworkSrc =
+    badge === "Rapor"
+      ? "/banner-rapor-art.png"
+      : badge === "Mode CBT"
+        ? "/banner-cbt-art.png"
+        : "/banner-study-art.png";
+
   return (
     <div
       className="hidden sm:flex items-center justify-center shrink-0 select-none group/book"
       aria-hidden="true"
     >
-      <div className="relative w-40 md:w-44 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/book:-translate-y-1 group-hover/book:scale-105 group-hover/book:-rotate-2">
+      <div className="relative w-36 md:w-44 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/book:-translate-y-1 group-hover/book:scale-105 group-hover/book:-rotate-2">
         <div className="absolute inset-2 rounded-full bg-white/15 blur-xl pointer-events-none" />
         <img
-          src="/banner-study-art.png"
-          alt="Ilustrasi Buku Belajar SoalKu"
+          src={artworkSrc}
+          alt={`Ilustrasi ${badge} SoalKu`}
           className="relative z-10 w-full h-auto object-contain drop-shadow-[0_10px_16px_rgba(24,43,28,0.28)]"
           loading="eager"
           decoding="async"
