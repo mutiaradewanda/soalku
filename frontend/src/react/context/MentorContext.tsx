@@ -472,24 +472,47 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       if (!found) {
         let connectedCode: string | undefined = undefined;
+        let connectedCodes: string[] = [];
         let connectedGuru: string | undefined = undefined;
         let connectedGuruEmail: string | undefined = undefined;
         let connectedGuruId: string | undefined = undefined;
         try {
-          const raw = localStorage.getItem("soalku_connected_teacher");
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            connectedCode = parsed.kode;
-            connectedGuru = parsed.guru;
-            connectedGuruEmail = parsed.guruEmail;
-            connectedGuruId = parsed.guruId;
+          const rawList = localStorage.getItem("soalku_connected_teachers");
+          if (rawList) {
+            const parsedList = JSON.parse(rawList) as any[];
+            const matching = parsedList.filter(
+              (c) => !c.targetTingkat || c.targetTingkat === "SEMUA" || c.targetTingkat === sesi.tingkat
+            );
+            if (matching.length > 0) {
+              connectedCodes = Array.from(new Set(matching.map((c) => c.kode).filter(Boolean)));
+              connectedCode = matching[0].kode;
+              connectedGuru = matching[0].guru;
+              connectedGuruEmail = matching[0].guruEmail;
+              connectedGuruId = matching[0].guruId;
+            }
+          }
+          if (!connectedCode) {
+            const raw = localStorage.getItem("soalku_connected_teacher");
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              connectedCode = parsed.kode;
+              connectedCodes = parsed.kode ? [parsed.kode] : [];
+              connectedGuru = parsed.guru;
+              connectedGuruEmail = parsed.guruEmail;
+              connectedGuruId = parsed.guruId;
+            }
           }
         } catch {}
 
         const newSiswaObj: SiswaBinaan = {
           id: "sis-" + Date.now(),
           nama: siswaNama,
-          kelas: sesi.tingkat === "SD" ? "Kelas 4 SD" : "Kelas 8-A SMP",
+          kelas:
+            sesi.tingkat === "SD"
+              ? "Kelas 4 SD"
+              : sesi.tingkat === "SMA"
+                ? "Kelas 10 SMA"
+                : "Kelas 8-A SMP",
           tingkat: sesi.tingkat,
           avatarColor: sesi.tingkat === "SD" ? "bg-amber-500" : "bg-[#84A282]",
           totalLatihan: 1,
@@ -501,6 +524,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           }`,
           terakhirAktif: nowTime,
           kodeUndanganTerhubung: connectedCode,
+          kodeUndanganList: connectedCodes,
           guruPembimbing: connectedGuru,
           guruEmail: connectedGuruEmail,
           guruId: connectedGuruId,
@@ -648,7 +672,13 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
 
     // Hubungkan siswa ke profil guru
-    const targetName = studentNama || (studentTingkat === "SD" ? "Siswa SD" : "Siswa SMP");
+    const targetName =
+      studentNama ||
+      (studentTingkat === "SD"
+        ? "Siswa SD"
+        : studentTingkat === "SMA"
+          ? "Siswa SMA"
+          : "Siswa SMP");
     const targetTingkat = studentTingkat || (found.targetTingkat !== "SEMUA" ? found.targetTingkat : "SMP");
 
     setSiswaList((prev) => {
@@ -682,7 +712,12 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const newStudent: SiswaBinaan = {
           id: "sis-" + Date.now(),
           nama: targetName,
-          kelas: targetTingkat === "SD" ? "Kelas 4 SD" : "Kelas 8-A SMP",
+          kelas:
+            targetTingkat === "SD"
+              ? "Kelas 4 SD"
+              : targetTingkat === "SMA"
+                ? "Kelas 10 SMA"
+                : "Kelas 8-A SMP",
           tingkat: targetTingkat,
           avatarColor: targetTingkat === "SD" ? "bg-amber-500" : "bg-[#84A282]",
           totalLatihan: 0,

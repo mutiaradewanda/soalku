@@ -66,6 +66,22 @@ export const SdDashboard: React.FC = () => {
 
   const currentSiswa = user?.name ? getSiswaByNama(user.name) : undefined;
   const connectedCode = currentSiswa?.kodeUndanganTerhubung;
+  const connectedCodes = useMemo(() => {
+    const list = new Set<string>(currentSiswa?.kodeUndanganList || []);
+    if (connectedCode) list.add(connectedCode);
+    try {
+      const raw = localStorage.getItem("soalku_connected_teachers");
+      if (raw) {
+        const parsed: any[] = JSON.parse(raw);
+        parsed.forEach((c) => {
+          if (c?.kode && (!c.targetTingkat || c.targetTingkat === "SEMUA" || c.targetTingkat === "SD")) {
+            list.add(c.kode);
+          }
+        });
+      }
+    } catch {}
+    return Array.from(list);
+  }, [currentSiswa, connectedCode]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -199,16 +215,20 @@ export const SdDashboard: React.FC = () => {
               onClick={() => setIsKodeModalOpen(true)}
               className="flex items-center gap-1.5 px-3 py-2 bg-[#FEFAF3] hover:bg-[#F6E2E9]/50 text-[#739071] rounded-xl border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-xs font-bold transition shadow-sm active:translate-y-0.5"
               title={
-                connectedCode
-                  ? `Terhubung ke Guru via ${connectedCode}`
+                connectedCodes.length > 0
+                  ? `Terhubung ke ${connectedCodes.length} Guru: ${connectedCodes.join(", ")}`
                   : "Masukkan Kode Undangan Guru"
               }
             >
               <KeyRound className="w-4 h-4 text-[#84A282]" />
               <span className="hidden sm:inline">
-                {connectedCode ? `Kode: ${connectedCode}` : "Kode Undangan"}
+                {connectedCodes.length > 1
+                  ? `Kode (${connectedCodes.length} Guru)`
+                  : connectedCodes.length === 1
+                    ? `Kode: ${connectedCodes[0]}`
+                    : "Kode Undangan"}
               </span>
-              {connectedCode && (
+              {connectedCodes.length > 0 && (
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               )}
             </button>
@@ -401,12 +421,16 @@ export const SdDashboard: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-xs font-bold text-slate-800">
-                      {connectedCode ? `Terhubung: ${connectedCode}` : "Belum Terhubung ke Guru"}
+                      {connectedCodes.length > 1
+                        ? `Terhubung: ${connectedCodes.length} Guru`
+                        : connectedCodes.length === 1
+                          ? `Terhubung: ${connectedCodes[0]}`
+                          : "Belum Terhubung ke Guru"}
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      {connectedCode
-                        ? "Nilai & progresmu otomatis masuk ke kelas guru."
-                        : "Masukkan kode tiket dari gurumu."}
+                      {connectedCodes.length > 0
+                        ? `Aktif (${connectedCodes.join(", ")}). Bisa tambah kode guru lain.`
+                        : "Masukkan kode tiket dari gurumu (bisa > 1 guru)."}
                     </p>
                   </div>
                 </div>
@@ -415,7 +439,7 @@ export const SdDashboard: React.FC = () => {
                   onClick={() => setIsKodeModalOpen(true)}
                   className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#F6E2E9]/50 border border-[#B8CFB3] text-[11px] font-bold text-[#60795e] shrink-0 transition"
                 >
-                  {connectedCode ? "Ubah" : "Input"}
+                  {connectedCodes.length > 0 ? "+ Tambah" : "Input"}
                 </button>
               </div>
             )}
@@ -573,6 +597,22 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
 
   const currentSiswa = user?.name ? getSiswaByNama(user.name) : undefined;
   const connectedCode = currentSiswa?.kodeUndanganTerhubung;
+  const connectedCodes = useMemo(() => {
+    const list = new Set<string>(currentSiswa?.kodeUndanganList || []);
+    if (connectedCode) list.add(connectedCode);
+    try {
+      const raw = localStorage.getItem("soalku_connected_teachers");
+      if (raw) {
+        const parsed: any[] = JSON.parse(raw);
+        parsed.forEach((c) => {
+          if (c?.kode && (!c.targetTingkat || c.targetTingkat === "SEMUA" || c.targetTingkat === level)) {
+            list.add(c.kode);
+          }
+        });
+      }
+    } catch {}
+    return Array.from(list);
+  }, [currentSiswa, connectedCode, level]);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -745,16 +785,20 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               onClick={() => setIsKodeModalOpen(true)}
               className="flex items-center gap-1.5 px-3 py-2 bg-[#FEFAF3] hover:bg-[#F6E2E9]/50 text-[#739071] rounded-xl border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-xs font-bold transition shadow-sm active:translate-y-0.5"
               title={
-                connectedCode
-                  ? `Terhubung ke Guru via ${connectedCode}`
+                connectedCodes.length > 0
+                  ? `Terhubung ke ${connectedCodes.length} Guru: ${connectedCodes.join(", ")}`
                   : "Masukkan Kode Undangan Guru"
               }
             >
               <KeyRound className="w-4 h-4 text-[#84A282]" />
               <span className="hidden sm:inline">
-                {connectedCode ? `Kode: ${connectedCode}` : "Kode Undangan"}
+                {connectedCodes.length > 1
+                  ? `Kode (${connectedCodes.length} Guru)`
+                  : connectedCodes.length === 1
+                    ? `Kode: ${connectedCodes[0]}`
+                    : "Kode Undangan"}
               </span>
-              {connectedCode && (
+              {connectedCodes.length > 0 && (
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
               )}
             </button>
@@ -1032,12 +1076,16 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                   </div>
                   <div>
                     <p className="text-xs font-bold text-slate-800">
-                      {connectedCode ? `Terhubung: ${connectedCode}` : "Belum Terhubung ke Guru"}
+                      {connectedCodes.length > 1
+                        ? `Terhubung: ${connectedCodes.length} Guru`
+                        : connectedCodes.length === 1
+                          ? `Terhubung: ${connectedCodes[0]}`
+                          : "Belum Terhubung ke Guru"}
                     </p>
                     <p className="text-[11px] text-slate-500">
-                      {connectedCode
-                        ? "Nilai & progresmu otomatis masuk ke kelas guru."
-                        : "Masukkan kode tiket dari gurumu."}
+                      {connectedCodes.length > 0
+                        ? `Aktif (${connectedCodes.join(", ")}). Bisa tambah kode guru lain.`
+                        : "Masukkan kode tiket dari gurumu (bisa > 1 guru)."}
                     </p>
                   </div>
                 </div>
@@ -1046,7 +1094,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                   onClick={() => setIsKodeModalOpen(true)}
                   className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#F6E2E9]/50 border border-[#B8CFB3] text-[11px] font-bold text-[#60795e] shrink-0 transition"
                 >
-                  {connectedCode ? "Ubah" : "Input"}
+                  {connectedCodes.length > 0 ? "+ Tambah" : "Input"}
                 </button>
               </div>
             )}

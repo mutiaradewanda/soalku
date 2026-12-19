@@ -29,6 +29,7 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
   let existingConnections: {
     kode: string;
     guru: string;
+    targetTingkat?: string;
     tipeTiket?: string;
     mapelTiket?: string;
     kelasTiket?: string;
@@ -37,10 +38,18 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
   try {
     const rawList = localStorage.getItem("soalku_connected_teachers");
     if (rawList) {
-      existingConnections = JSON.parse(rawList);
+      const parsed: any[] = JSON.parse(rawList);
+      existingConnections = parsed.filter(
+        (c) => !c.targetTingkat || c.targetTingkat === "SEMUA" || c.targetTingkat === studentTingkat
+      );
     } else {
       const raw = localStorage.getItem("soalku_connected_teacher");
-      if (raw) existingConnections = [JSON.parse(raw)];
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (!parsed.targetTingkat || parsed.targetTingkat === "SEMUA" || parsed.targetTingkat === studentTingkat) {
+          existingConnections = [parsed];
+        }
+      }
     }
   } catch (e) {
     // Ignore error
@@ -156,7 +165,9 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">
-              Kode Akses Kelas Guru
+              {existingConnections.length > 0
+                ? "Tambah Kode Akses Kelas Guru Lainnya"
+                : "Kode Akses Kelas Guru"}
             </label>
             <div className="relative">
               <input
@@ -166,13 +177,13 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
                   setKodeInput(e.target.value.toUpperCase());
                   if (feedback) setFeedback(null);
                 }}
-                placeholder={studentTingkat === "SD" ? "GURU-SD-2026" : "GURU-SMP-2026"}
+                placeholder={`GURU-${studentTingkat}-2026`}
                 className="w-full px-4 py-2.5 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] text-sm font-mono font-bold tracking-wider text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition"
                 autoFocus
               />
             </div>
             <p className="text-[11px] text-slate-500 mt-1">
-              Dapatkan kode bimbingan resmi dari wali kelas atau guru mata pelajaran Anda.
+              Anda dapat menghubungkan lebih dari 1 kode guru (wali kelas maupun guru mata pelajaran).
             </p>
           </div>
 
