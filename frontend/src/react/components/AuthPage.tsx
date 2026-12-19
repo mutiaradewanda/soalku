@@ -294,7 +294,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 w-full max-w-[940px] bg-white rounded-[28px] shadow-2xl overflow-hidden border border-[#B8CFB3]/50 flex flex-col md:flex-row transition-all my-auto"
+        className="relative z-10 w-full max-w-[940px] bg-white rounded-[28px] shadow-2xl overflow-hidden border border-[#B8CFB3]/50 flex flex-col md:flex-row md:min-h-[600px] transition-all my-auto"
       >
         {/* PANEL KIRI: Ilustrasi Bertema SoalKu (Deep Forest Sage) */}
         <div className="md:w-[44%] bg-[#243E29] text-white relative overflow-hidden flex flex-col justify-between p-7 sm:p-8">
