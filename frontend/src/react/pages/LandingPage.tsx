@@ -56,15 +56,26 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
           </Link>
 
           <nav className="hidden md:flex items-center gap-8 text-sm text-slate-600 font-medium">
-            <a href="#portal" className="hover:text-[#84A282] transition-colors">
-              Portal
-            </a>
-            <a href="#fitur" className="hover:text-[#84A282] transition-colors">
-              Fitur
-            </a>
-            <a href="#keunggulan" className="hover:text-[#84A282] transition-colors">
-              Keunggulan
-            </a>
+            {[
+              { id: "portal", label: "Portal" },
+              { id: "fitur", label: "Fitur" },
+              { id: "keunggulan", label: "Keunggulan" },
+            ].map((nav) => (
+              <a
+                key={nav.id}
+                href={`#${nav.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  document.getElementById(nav.id)?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  });
+                }}
+                className="hover:text-[#84A282] transition-colors"
+              >
+                {nav.label}
+              </a>
+            ))}
           </nav>
 
           <div className="flex items-center gap-3">

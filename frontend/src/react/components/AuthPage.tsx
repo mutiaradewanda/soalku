@@ -111,7 +111,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       accentButton: "bg-[#84A282] hover:bg-[#739071] text-white shadow-[#84A282]/25",
       activeTab: "bg-[#84A282] text-white shadow-md shadow-[#84A282]/30",
       focusRing: "focus:ring-[#84A282]",
-      badge: "Siswa SD (Kelas 1 - 6)",
+      badge: "Siswa SD (Kelas 4 - 6)",
       icon: <School className="w-5 h-5 text-[#FEFAF3]" />,
       subtext: "Portal Belajar Ceria & Latihan Adaptif",
     },
@@ -363,11 +363,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     setRole(item.id);
                     setErrorMessage(null);
                   }}
-                  className={`px-4 py-1.5 rounded-full text-[11px] font-bold transition ${
-                    role === item.id
+                  className={`px-4 py-1.5 rounded-full text-[11px] font-bold transition ${role === item.id
                       ? "bg-[#84A282] text-white shadow-sm"
                       : "text-slate-600 hover:text-slate-900"
-                  }`}
+                    }`}
                 >
                   {item.label}
                 </button>
@@ -383,7 +382,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </h2>
               <p className="text-xs text-slate-500 mt-1">
                 {mode === "login"
-                  ? `Masuk ke SoalKu (${themeConfig.badge}) untuk lanjut ke dasbor.`
+                  ? `Masuk ke ${themeConfig.badge} untuk lanjut ke dasbor.`
                   : "Mulai perjalanan belajarmu di SoalKu secara gratis."}
               </p>
             </div>
@@ -396,442 +395,448 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </div>
             )}
 
-            {/* 2 & 3. Form Input */}
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-            {mode === "login" ? (
-              /* LOGIN */
-              <>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    {role === "sd"
-                      ? "NISN / ID Siswa SD"
-                      : role === "smp"
-                        ? "Email Siswa / NISN SMP"
-                        : role === "sma"
-                          ? "Email Siswa / NISN SMA"
-                          : "Email Resmi Guru / NIP / NUPTK"}
-                  </label>
-                  <div className="relative">
-                    {role === "guru" ? (
-                      <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    ) : (
-                      <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    )}
-                    <input
-                      type="text"
-                      name="identifier"
-                      value={form.identifier}
-                      onChange={handleInputChange}
-                      placeholder={
-                        role === "sd"
-                          ? "Contoh: 0012345678"
-                          : role === "smp"
-                            ? "nama@sekolah.sch.id atau 10 digit NISN"
-                            : "nama.guru@sekolah.sch.id atau NIP"
-                      }
-                      className={`w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Kata Sandi</label>
-                  <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      name="password"
-                      value={form.password}
-                      onChange={handleInputChange}
-                      placeholder="Masukkan kata sandi akun"
-                      className={`w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              /* REGISTER DINAMIS PER ROLE */
-              <>
-                {/* FIELD SISWA SD */}
-                {role === "sd" && (
-                  <>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap Siswa</label>
-                      <input
-                        type="text"
-                        name="sdName"
-                        value={form.sdName}
-                        onChange={handleInputChange}
-                        placeholder="Contoh: Aditya Bintang Pratama"
-                        className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">NISN / ID Siswa</label>
-                        <input
-                          type="text"
-                          name="sdNisn"
-                          value={form.sdNisn}
-                          onChange={handleInputChange}
-                          placeholder="0012345678"
-                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">Kelas (1 - 6)</label>
-                        <select
-                          name="sdGrade"
-                          value={form.sdGrade}
-                          onChange={handleInputChange}
-                          className={`w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        >
-                          {[1, 2, 3, 4, 5, 6].map((k) => (
-                            <option key={k} value={`Kelas ${k} SD`}>
-                              Kelas {k} SD
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Nama Orang Tua / Wali</label>
-                      <input
-                        type="text"
-                        name="sdParentName"
-                        value={form.sdParentName}
-                        onChange={handleInputChange}
-                        placeholder="Nama lengkap ayah / ibu / wali"
-                        className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                      />
-                    </div>
-                  </>
-                )}
-
-                {/* FIELD SISWA SMP */}
-                {role === "smp" && (
-                  <>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap Siswa</label>
-                      <input
-                        type="text"
-                        name="smpName"
-                        value={form.smpName}
-                        onChange={handleInputChange}
-                        placeholder="Contoh: Arya Pratama Putra"
-                        className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">NISN Siswa</label>
-                        <input
-                          type="text"
-                          name="smpNisn"
-                          value={form.smpNisn}
-                          onChange={handleInputChange}
-                          placeholder="10 digit NISN"
-                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">Kelas (7 - 9)</label>
-                        <select
-                          name="smpGrade"
-                          value={form.smpGrade}
-                          onChange={handleInputChange}
-                          className={`w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        >
-                          <option value="Kelas 7 SMP">Kelas 7 SMP</option>
-                          <option value="Kelas 8 SMP">Kelas 8 SMP</option>
-                          <option value="Kelas 9 SMP">Kelas 9 SMP</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Email / No. HP Aktif</label>
-                      <div className="relative">
-                        <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <input
-                          type="text"
-                          name="smpContact"
-                          value={form.smpContact}
-                          onChange={handleInputChange}
-                          placeholder="email@sekolah.sch.id atau 0812xxxx"
-                          className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* FIELD SISWA SMA */}
-                {role === "sma" && (
-                  <>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap Siswa</label>
-                      <input
-                        type="text"
-                        name="smaName"
-                        value={form.smaName}
-                        onChange={handleInputChange}
-                        placeholder="Contoh: Raka Pratama"
-                        className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">NISN</label>
-                        <input
-                          type="text"
-                          name="smaNisn"
-                          value={form.smaNisn}
-                          onChange={handleInputChange}
-                          placeholder="006xxxxxxx"
-                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">Kelas</label>
-                        <select
-                          name="smaGrade"
-                          value={form.smaGrade}
-                          onChange={handleInputChange}
-                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        >
-                          <option value="Kelas 10 SMA">Kelas 10 SMA</option>
-                          <option value="Kelas 11 SMA">Kelas 11 SMA</option>
-                          <option value="Kelas 12 SMA">Kelas 12 SMA</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Email / No. HP Aktif</label>
-                      <div className="relative">
-                        <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                        <input
-                          type="text"
-                          name="smaContact"
-                          value={form.smaContact}
-                          onChange={handleInputChange}
-                          placeholder="email@sekolah.sch.id atau 0812xxxx"
-                          className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* FIELD GURU */}
-                {role === "guru" && (
-                  <>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap & Gelar</label>
-                      <input
-                        type="text"
-                        name="guruNameWithTitle"
-                        value={form.guruNameWithTitle}
-                        onChange={handleInputChange}
-                        placeholder="Contoh: Dra. Ratna Kumalasari, M.Pd."
-                        className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">Jenjang Guru</label>
-                        <select
-                          name="guruJenjang"
-                          value={form.guruJenjang}
-                          onChange={handleInputChange}
-                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        >
-                          <option value="SD">Guru SD (Sekolah Dasar)</option>
-                          <option value="SMP">Guru SMP (Sekolah Menengah Pertama)</option>
-                          <option value="SMA">Guru SMA (Sekolah Menengah Atas)</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">Mata Pelajaran Diampu</label>
-                        <input
-                          type="text"
-                          name="guruSubject"
-                          value={form.guruSubject}
-                          onChange={(e) => {
-                            handleInputChange(e);
-                            setForm((prev) => ({ ...prev, mapelAjar: e.target.value }));
-                          }}
-                          placeholder={form.guruJenjang === "SD" ? "Contoh: Matematika / IPAS" : "Contoh: Matematika"}
-                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Spesifikasi Wali Kelas & Guru Mapel */}
-                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-                      <span className="text-xs font-bold text-slate-800 block">Peran Guru di Sekolah:</span>
-                      <div className="space-y-2">
-                        <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700">
-                          <input
-                            type="checkbox"
-                            checked={form.isWaliKelas}
-                            onChange={(e) => setForm((prev) => ({ ...prev, isWaliKelas: e.target.checked }))}
-                            className="rounded border-slate-300 text-[#84A282] focus:ring-[#84A282]"
-                          />
-                          <span>Merangkap sebagai <strong>Wali Kelas</strong> (semua mata pelajaran)</span>
-                        </label>
-                        {form.isWaliKelas && (
-                          <div className="pl-6 pt-1 flex items-center gap-2">
-                            <span className="text-xs text-slate-500">Kelas Wali:</span>
-                            <select
-                              name="kelasWali"
-                              value={form.kelasWali}
-                              onChange={handleInputChange}
-                              className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#84A282]"
-                            >
-                              {form.guruJenjang === "SD" ? (
-                                <>
-                                  <option value="Kelas 4">Kelas 4 SD</option>
-                                  <option value="Kelas 5">Kelas 5 SD</option>
-                                  <option value="Kelas 6">Kelas 6 SD</option>
-                                </>
-                              ) : form.guruJenjang === "SMP" ? (
-                                <>
-                                  <option value="Kelas 7">Kelas 7 SMP</option>
-                                  <option value="Kelas 8">Kelas 8 SMP</option>
-                                  <option value="Kelas 9">Kelas 9 SMP</option>
-                                </>
-                              ) : (
-                                <>
-                                  <option value="Kelas 10">Kelas 10 SMA</option>
-                                  <option value="Kelas 11">Kelas 11 SMA</option>
-                                  <option value="Kelas 12">Kelas 12 SMA</option>
-                                </>
-                              )}
-                            </select>
-                          </div>
-                        )}
-
-                        <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 pt-1 border-t border-slate-200/60">
-                          <input
-                            type="checkbox"
-                            checked={form.isGuruMapel}
-                            onChange={(e) => setForm((prev) => ({ ...prev, isGuruMapel: e.target.checked }))}
-                            className="rounded border-slate-300 text-[#84A282] focus:ring-[#84A282]"
-                          />
-                          <span>Sebagai <strong>Guru Mata Pelajaran</strong> ({form.guruSubject || "Matematika"})</span>
-                        </label>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">NIP / NUPTK</label>
-                        <input
-                          type="text"
-                          name="guruNip"
-                          value={form.guruNip}
-                          onChange={handleInputChange}
-                          placeholder="Nomor NIP / NUPTK"
-                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-slate-700 mb-1">Email Resmi Sekolah</label>
-                        <input
-                          type="email"
-                          name="guruEmail"
-                          value={form.guruEmail}
-                          onChange={handleInputChange}
-                          placeholder="nama.guru@sekolah.sch.id"
-                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                        />
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* Password Input */}
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Kata Sandi Baru</label>
-                  <div className="relative">
-                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      name="password"
-                      value={form.password}
-                      onChange={handleInputChange}
-                      placeholder="Minimal 8 karakter"
-                      minLength={8}
-                      className={`w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition"
-                      aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-
-            {/* Tombol Submit */}
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className={`w-full py-3 px-4 rounded-xl font-semibold text-sm shadow-lg flex items-center justify-center gap-2 transition-all ${themeConfig.accentButton} disabled:opacity-60`}
+            {/* 2 & 3. Form Input (Smooth Slide Samping saat pindah Login <-> Register) */}
+            <form
+              key={mode}
+              onSubmit={handleSubmit}
+              className={`space-y-3.5 ${
+                mode === "register" ? "animate-slide-in-right" : "animate-slide-in-left"
+              }`}
             >
-              <span>
-                {isSubmitting
-                  ? "Memproses..."
-                  : mode === "login"
-                    ? `Masuk Sebagai ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : role === "sma" ? "Siswa SMA" : "Guru"}`
-                    : `Daftar Akun ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : role === "sma" ? "Siswa SMA" : `Guru ${form.guruJenjang}`}`}
-              </span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
+              {mode === "login" ? (
+                /* LOGIN */
+                <>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      {role === "sd"
+                        ? "NISN / ID Siswa SD"
+                        : role === "smp"
+                          ? "Email Siswa / NISN SMP"
+                          : role === "sma"
+                            ? "Email Siswa / NISN SMA"
+                            : "Email Resmi Guru / NIP / NUPTK"}
+                    </label>
+                    <div className="relative">
+                      {role === "guru" ? (
+                        <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      ) : (
+                        <User className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      )}
+                      <input
+                        type="text"
+                        name="identifier"
+                        value={form.identifier}
+                        onChange={handleInputChange}
+                        placeholder={
+                          role === "sd"
+                            ? "Contoh: 0012345678"
+                            : role === "smp"
+                              ? "nama@sekolah.sch.id atau 10 digit NISN"
+                              : "nama.guru@sekolah.sch.id atau NIP"
+                        }
+                        className={`w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                      />
+                    </div>
+                  </div>
 
-          {/* Toggle Switch Mode */}
-          <div className="pt-2 border-t border-slate-100 text-center">
-            {mode === "login" ? (
-              <p className="text-xs text-slate-500">
-                Belum punya akun {role.toUpperCase()}?{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("register");
-                    setErrorMessage(null);
-                  }}
-                  className="font-bold text-[#60795e] hover:text-[#4e634d] hover:underline ml-1"
-                >
-                  Daftar sekarang
-                </button>
-              </p>
-            ) : (
-              <p className="text-xs text-slate-500">
-                Sudah memiliki akun?{" "}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMode("login");
-                    setErrorMessage(null);
-                  }}
-                  className="font-bold text-[#60795e] hover:text-[#4e634d] hover:underline ml-1"
-                >
-                  Masuk di sini
-                </button>
-              </p>
-            )}
-          </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Kata Sandi</label>
+                    <div className="relative">
+                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        name="password"
+                        value={form.password}
+                        onChange={handleInputChange}
+                        placeholder="Masukkan kata sandi akun"
+                        className={`w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                /* REGISTER DINAMIS PER ROLE */
+                <>
+                  {/* FIELD SISWA SD */}
+                  {role === "sd" && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap Siswa</label>
+                        <input
+                          type="text"
+                          name="sdName"
+                          value={form.sdName}
+                          onChange={handleInputChange}
+                          placeholder="Contoh: Aditya Bintang Pratama"
+                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">NISN / ID Siswa</label>
+                          <input
+                            type="text"
+                            name="sdNisn"
+                            value={form.sdNisn}
+                            onChange={handleInputChange}
+                            placeholder="0012345678"
+                            className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">Kelas (1 - 6)</label>
+                          <select
+                            name="sdGrade"
+                            value={form.sdGrade}
+                            onChange={handleInputChange}
+                            className={`w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          >
+                            {[1, 2, 3, 4, 5, 6].map((k) => (
+                              <option key={k} value={`Kelas ${k} SD`}>
+                                Kelas {k} SD
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Nama Orang Tua / Wali</label>
+                        <input
+                          type="text"
+                          name="sdParentName"
+                          value={form.sdParentName}
+                          onChange={handleInputChange}
+                          placeholder="Nama lengkap ayah / ibu / wali"
+                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {/* FIELD SISWA SMP */}
+                  {role === "smp" && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap Siswa</label>
+                        <input
+                          type="text"
+                          name="smpName"
+                          value={form.smpName}
+                          onChange={handleInputChange}
+                          placeholder="Contoh: Arya Pratama Putra"
+                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">NISN Siswa</label>
+                          <input
+                            type="text"
+                            name="smpNisn"
+                            value={form.smpNisn}
+                            onChange={handleInputChange}
+                            placeholder="10 digit NISN"
+                            className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">Kelas (7 - 9)</label>
+                          <select
+                            name="smpGrade"
+                            value={form.smpGrade}
+                            onChange={handleInputChange}
+                            className={`w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          >
+                            <option value="Kelas 7 SMP">Kelas 7 SMP</option>
+                            <option value="Kelas 8 SMP">Kelas 8 SMP</option>
+                            <option value="Kelas 9 SMP">Kelas 9 SMP</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Email / No. HP Aktif</label>
+                        <div className="relative">
+                          <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                          <input
+                            type="text"
+                            name="smpContact"
+                            value={form.smpContact}
+                            onChange={handleInputChange}
+                            placeholder="email@sekolah.sch.id atau 0812xxxx"
+                            className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {/* FIELD SISWA SMA */}
+                  {role === "sma" && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap Siswa</label>
+                        <input
+                          type="text"
+                          name="smaName"
+                          value={form.smaName}
+                          onChange={handleInputChange}
+                          placeholder="Contoh: Raka Pratama"
+                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">NISN</label>
+                          <input
+                            type="text"
+                            name="smaNisn"
+                            value={form.smaNisn}
+                            onChange={handleInputChange}
+                            placeholder="006xxxxxxx"
+                            className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">Kelas</label>
+                          <select
+                            name="smaGrade"
+                            value={form.smaGrade}
+                            onChange={handleInputChange}
+                            className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          >
+                            <option value="Kelas 10 SMA">Kelas 10 SMA</option>
+                            <option value="Kelas 11 SMA">Kelas 11 SMA</option>
+                            <option value="Kelas 12 SMA">Kelas 12 SMA</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Email / No. HP Aktif</label>
+                        <div className="relative">
+                          <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                          <input
+                            type="text"
+                            name="smaContact"
+                            value={form.smaContact}
+                            onChange={handleInputChange}
+                            placeholder="email@sekolah.sch.id atau 0812xxxx"
+                            className={`w-full pl-10 pr-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {/* FIELD GURU */}
+                  {role === "guru" && (
+                    <>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-700 mb-1">Nama Lengkap & Gelar</label>
+                        <input
+                          type="text"
+                          name="guruNameWithTitle"
+                          value={form.guruNameWithTitle}
+                          onChange={handleInputChange}
+                          placeholder="Contoh: Dra. Ratna Kumalasari, M.Pd."
+                          className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                        />
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">Jenjang Guru</label>
+                          <select
+                            name="guruJenjang"
+                            value={form.guruJenjang}
+                            onChange={handleInputChange}
+                            className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          >
+                            <option value="SD">Guru SD (Sekolah Dasar)</option>
+                            <option value="SMP">Guru SMP (Sekolah Menengah Pertama)</option>
+                            <option value="SMA">Guru SMA (Sekolah Menengah Atas)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">Mata Pelajaran Diampu</label>
+                          <input
+                            type="text"
+                            name="guruSubject"
+                            value={form.guruSubject}
+                            onChange={(e) => {
+                              handleInputChange(e);
+                              setForm((prev) => ({ ...prev, mapelAjar: e.target.value }));
+                            }}
+                            placeholder={form.guruJenjang === "SD" ? "Contoh: Matematika / IPAS" : "Contoh: Matematika"}
+                            className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Spesifikasi Wali Kelas & Guru Mapel */}
+                      <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                        <span className="text-xs font-bold text-slate-800 block">Peran Guru di Sekolah:</span>
+                        <div className="space-y-2">
+                          <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700">
+                            <input
+                              type="checkbox"
+                              checked={form.isWaliKelas}
+                              onChange={(e) => setForm((prev) => ({ ...prev, isWaliKelas: e.target.checked }))}
+                              className="rounded border-slate-300 text-[#84A282] focus:ring-[#84A282]"
+                            />
+                            <span>Merangkap sebagai <strong>Wali Kelas</strong> (semua mata pelajaran)</span>
+                          </label>
+                          {form.isWaliKelas && (
+                            <div className="pl-6 pt-1 flex items-center gap-2">
+                              <span className="text-xs text-slate-500">Kelas Wali:</span>
+                              <select
+                                name="kelasWali"
+                                value={form.kelasWali}
+                                onChange={handleInputChange}
+                                className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#84A282]"
+                              >
+                                {form.guruJenjang === "SD" ? (
+                                  <>
+                                    <option value="Kelas 4">Kelas 4 SD</option>
+                                    <option value="Kelas 5">Kelas 5 SD</option>
+                                    <option value="Kelas 6">Kelas 6 SD</option>
+                                  </>
+                                ) : form.guruJenjang === "SMP" ? (
+                                  <>
+                                    <option value="Kelas 7">Kelas 7 SMP</option>
+                                    <option value="Kelas 8">Kelas 8 SMP</option>
+                                    <option value="Kelas 9">Kelas 9 SMP</option>
+                                  </>
+                                ) : (
+                                  <>
+                                    <option value="Kelas 10">Kelas 10 SMA</option>
+                                    <option value="Kelas 11">Kelas 11 SMA</option>
+                                    <option value="Kelas 12">Kelas 12 SMA</option>
+                                  </>
+                                )}
+                              </select>
+                            </div>
+                          )}
+
+                          <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-700 pt-1 border-t border-slate-200/60">
+                            <input
+                              type="checkbox"
+                              checked={form.isGuruMapel}
+                              onChange={(e) => setForm((prev) => ({ ...prev, isGuruMapel: e.target.checked }))}
+                              className="rounded border-slate-300 text-[#84A282] focus:ring-[#84A282]"
+                            />
+                            <span>Sebagai <strong>Guru Mata Pelajaran</strong> ({form.guruSubject || "Matematika"})</span>
+                          </label>
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">NIP / NUPTK</label>
+                          <input
+                            type="text"
+                            name="guruNip"
+                            value={form.guruNip}
+                            onChange={handleInputChange}
+                            placeholder="Nomor NIP / NUPTK"
+                            className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">Email Resmi Sekolah</label>
+                          <input
+                            type="email"
+                            name="guruEmail"
+                            value={form.guruEmail}
+                            onChange={handleInputChange}
+                            placeholder="nama.guru@sekolah.sch.id"
+                            className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                          />
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {/* Password Input */}
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">Kata Sandi Baru</label>
+                    <div className="relative">
+                      <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                      <input
+                        type={showPassword ? "text" : "password"}
+                        name="password"
+                        value={form.password}
+                        onChange={handleInputChange}
+                        placeholder="Minimal 8 karakter"
+                        minLength={8}
+                        className={`w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 transition"
+                        aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Tombol Submit */}
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className={`w-full py-3 px-4 rounded-xl font-semibold text-sm shadow-lg flex items-center justify-center gap-2 transition-all ${themeConfig.accentButton} disabled:opacity-60`}
+              >
+                <span>
+                  {isSubmitting
+                    ? "Memproses..."
+                    : mode === "login"
+                      ? `Masuk Sebagai ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : role === "sma" ? "Siswa SMA" : "Guru"}`
+                      : `Daftar Akun ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : role === "sma" ? "Siswa SMA" : `Guru ${form.guruJenjang}`}`}
+                </span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            </form>
+
+            {/* Toggle Switch Mode */}
+            <div className="pt-2 border-t border-slate-100 text-center">
+              {mode === "login" ? (
+                <p className="text-xs text-slate-500">
+                  Belum punya akun {role.toUpperCase()}?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("register");
+                      setErrorMessage(null);
+                    }}
+                    className="font-bold text-[#60795e] hover:text-[#4e634d] hover:underline ml-1"
+                  >
+                    Daftar sekarang
+                  </button>
+                </p>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  Sudah memiliki akun?{" "}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode("login");
+                      setErrorMessage(null);
+                    }}
+                    className="font-bold text-[#60795e] hover:text-[#4e634d] hover:underline ml-1"
+                  >
+                    Masuk di sini
+                  </button>
+                </p>
+              )}
+            </div>
           </div>
         </div>
       </div>
