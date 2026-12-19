@@ -18,6 +18,11 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useQuiz } from "../context/QuizContext";
 import { ModeLatihan } from "../types/quiz";
+import {
+  BannerMiniBook3D,
+  BookmarkRibbon,
+  PaperClipPin,
+} from "../components/DashboardDecorations";
 
 export const PilihLatihanPage: React.FC = () => {
   const navigate = useNavigate();
@@ -46,7 +51,7 @@ export const PilihLatihanPage: React.FC = () => {
       <div className="absolute top-0 left-1/4 w-96 h-96 bg-[#B8CFB3]/30 rounded-full blur-3xl pointer-events-none"></div>
       <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-[#F6E2E9]/50 rounded-full blur-3xl pointer-events-none"></div>
 
-      <div className="max-w-4xl mx-auto space-y-6 relative z-10">
+      <div className="max-w-5xl mx-auto space-y-6 relative z-10">
         {/* Navigation Top */}
         <div className="flex items-center justify-between">
           <Link
@@ -59,12 +64,16 @@ export const PilihLatihanPage: React.FC = () => {
         </div>
 
         {/* Banner Header */}
-        <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
-          <div className="relative z-10 space-y-2">
+        <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-6 sm:p-8 text-white shadow-md relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
+          <div className="relative z-10 space-y-2 max-w-xl">
             <h1 className="text-2xl sm:text-3xl font-black">Konfigurasi Mode Sesi Belajar</h1>
-            <p className="text-[#FEFAF3]/90 text-xs sm:text-sm max-w-xl">
+            <p className="text-[#FEFAF3]/90 text-xs sm:text-sm">
               Pilih metode simulasi yang paling sesuai dengan target belajarmu hari ini, kemudian tentukan jumlah butir soal latihan.
             </p>
+          </div>
+          <div className="relative z-10 pr-2">
+            <BannerMiniBook3D badge="Mode CBT" />
           </div>
         </div>
 
@@ -78,12 +87,17 @@ export const PilihLatihanPage: React.FC = () => {
             {/* Mode Fokus Kelemahan */}
             <div
               onClick={() => setSelectedMode("FOKUS_KELEMAHAN")}
-              className={`p-5 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between ${
+              className={`relative p-5 rounded-2xl border border-b-[3px] cursor-pointer transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between ${
                 selectedMode === "FOKUS_KELEMAHAN"
-                  ? "bg-[#F6E2E9]/60 border-[#84A282] text-slate-900 shadow-md scale-[1.01]"
-                  : "bg-white border-[#B8CFB3]/60 hover:border-[#84A282] text-slate-700 shadow-sm"
+                  ? "bg-[#F6E2E9]/60 border-[#84A282] border-b-[#60795e] text-slate-900 shadow-md scale-[1.01]"
+                  : "bg-white border-[#B8CFB3]/60 border-b-[#B8CFB3] hover:border-[#84A282] text-slate-700 shadow-sm"
               }`}
             >
+              {selectedMode === "FOKUS_KELEMAHAN" && (
+                <div className="absolute -top-0.5 right-4 pointer-events-none">
+                  <BookmarkRibbon />
+                </div>
+              )}
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div className="w-10 h-10 rounded-xl bg-[#F6E2E9] text-[#739071] flex items-center justify-center">
@@ -108,12 +122,17 @@ export const PilihLatihanPage: React.FC = () => {
             {/* Mode Berwaktu */}
             <div
               onClick={() => setSelectedMode("BERWAKTU")}
-              className={`p-5 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between ${
+              className={`relative p-5 rounded-2xl border border-b-[3px] cursor-pointer transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between ${
                 selectedMode === "BERWAKTU"
-                  ? "bg-[#B8CFB3]/30 border-[#84A282] text-slate-900 shadow-md scale-[1.01]"
-                  : "bg-white border-[#B8CFB3]/60 hover:border-[#84A282] text-slate-700 shadow-sm"
+                  ? "bg-[#B8CFB3]/30 border-[#84A282] border-b-[#60795e] text-slate-900 shadow-md scale-[1.01]"
+                  : "bg-white border-[#B8CFB3]/60 border-b-[#B8CFB3] hover:border-[#84A282] text-slate-700 shadow-sm"
               }`}
             >
+              {selectedMode === "BERWAKTU" && (
+                <div className="absolute -top-0.5 right-4 pointer-events-none">
+                  <BookmarkRibbon />
+                </div>
+              )}
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div className="w-10 h-10 rounded-xl bg-[#B8CFB3]/40 text-[#60795e] flex items-center justify-center">
@@ -138,12 +157,17 @@ export const PilihLatihanPage: React.FC = () => {
             {/* Mode Acak */}
             <div
               onClick={() => setSelectedMode("ACAK")}
-              className={`p-5 rounded-2xl border cursor-pointer transition-all flex flex-col justify-between ${
+              className={`relative p-5 rounded-2xl border border-b-[3px] cursor-pointer transition-all duration-200 hover:-translate-y-1 flex flex-col justify-between ${
                 selectedMode === "ACAK"
-                  ? "bg-[#FEFAF3] border-[#84A282] text-slate-900 shadow-md scale-[1.01]"
-                  : "bg-white border-[#B8CFB3]/60 hover:border-[#84A282] text-slate-700 shadow-sm"
+                  ? "bg-[#FEFAF3] border-[#84A282] border-b-[#60795e] text-slate-900 shadow-md scale-[1.01]"
+                  : "bg-white border-[#B8CFB3]/60 border-b-[#B8CFB3] hover:border-[#84A282] text-slate-700 shadow-sm"
               }`}
             >
+              {selectedMode === "ACAK" && (
+                <div className="absolute -top-0.5 right-4 pointer-events-none">
+                  <BookmarkRibbon />
+                </div>
+              )}
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div className="w-10 h-10 rounded-xl bg-[#84A282]/20 text-[#60795e] flex items-center justify-center">
@@ -167,59 +191,75 @@ export const PilihLatihanPage: React.FC = () => {
           </div>
         </div>
 
-        {/* 2. Pilih Jumlah Butir Soal */}
-        <div className="p-6 rounded-3xl bg-white border border-[#B8CFB3] shadow-sm space-y-4">
-          <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
-            2. Tentukan Jumlah Butir Soal Sesi Ini
-          </label>
+        {/* Bento Grid 7:5 — 2. Pilih Jumlah Butir Soal + 3. Ringkasan & Mulai Sesi */}
+        <div className="grid lg:grid-cols-12 gap-5 items-stretch">
+          <div className="lg:col-span-7 p-6 rounded-3xl bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex flex-col justify-between space-y-4">
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
+              2. Tentukan Jumlah Butir Soal Sesi Ini
+            </label>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[5, 10, 15, 20].map((jumlah) => (
-              <button
-                key={jumlah}
-                type="button"
-                onClick={() => setSelectedJumlah(jumlah)}
-                className={`p-4 rounded-2xl border font-bold text-sm transition-all flex flex-col items-center gap-1 ${
-                  selectedJumlah === jumlah
-                    ? "bg-[#84A282] border-[#739071] text-white shadow-md scale-[1.02]"
-                    : "bg-[#FEFAF3] border-[#B8CFB3] text-slate-700 hover:text-slate-900 hover:border-[#84A282]"
-                }`}
-              >
-                <span className="text-xl">{jumlah} Soal</span>
-                <span className="text-[10px] font-normal opacity-90">
-                  {jumlah === 5
-                    ? "Sesi Cepat"
-                    : jumlah === 10
-                    ? "Standar SD"
-                    : jumlah === 20
-                    ? "Standar SMP"
-                    : "Komprehensif"}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1 items-center">
+              {[5, 10, 15, 20].map((jumlah) => (
+                <button
+                  key={jumlah}
+                  type="button"
+                  onClick={() => setSelectedJumlah(jumlah)}
+                  className={`p-4 rounded-2xl border border-b-[3px] font-bold text-sm transition-all flex flex-col items-center justify-center gap-1 h-full ${
+                    selectedJumlah === jumlah
+                      ? "bg-[#84A282] border-[#739071] border-b-[#4e634d] text-white shadow-md scale-[1.02]"
+                      : "bg-[#FEFAF3] border-[#B8CFB3] border-b-[#9BB699] text-slate-700 hover:text-slate-900 hover:border-[#84A282]"
+                  }`}
+                >
+                  <span className="text-xl">{jumlah} Soal</span>
+                  <span className="text-[10px] font-normal opacity-90">
+                    {jumlah === 5
+                      ? "Sesi Cepat"
+                      : jumlah === 10
+                      ? "Standar SD"
+                      : jumlah === 20
+                      ? "Standar SMP"
+                      : "Komprehensif"}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. Pool Soal & Ringkasan Konfigurasi */}
+          <div className="lg:col-span-5 relative p-6 rounded-3xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex flex-col justify-between gap-4">
+            <div className="absolute -top-2.5 right-5 bg-white border border-[#B8CFB3] rounded-full p-1 shadow-sm">
+              <PaperClipPin />
+            </div>
+
+            <div className="space-y-2 pr-6">
+              <span className="text-xs font-bold text-[#60795e] flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-[#84A282] shrink-0" />
+                <span>Pool Soal Siap Digunakan</span>
+              </span>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Status <b>DISETUJUI Mentor</b>. Konfigurasi siap dijalankan:
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                <span className="px-2.5 py-1 rounded-full bg-white border border-[#B8CFB3] text-[10px] font-bold text-slate-700">
+                  {selectedJumlah} Soal
                 </span>
-              </button>
-            ))}
-          </div>
-        </div>
+                <span className="px-2.5 py-1 rounded-full bg-white border border-[#B8CFB3] text-[10px] font-bold text-[#4A6B47]">
+                  Mode {selectedMode}
+                </span>
+                <span className="px-2.5 py-1 rounded-full bg-white border border-[#B8CFB3] text-[10px] font-bold text-slate-700">
+                  {tingkat} ({tingkat === "SD" ? "3 Opsi" : "4 Opsi"})
+                </span>
+              </div>
+            </div>
 
-        {/* 3. Pool Soal & Ringkasan Konfigurasi */}
-        <div className="p-5 rounded-2xl bg-white border border-[#B8CFB3] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <span className="text-xs font-bold text-[#60795e] flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4 text-[#84A282]" />
-              <span>Pool Soal Siap Digunakan (Status DISETUJUI Mentor)</span>
-            </span>
-            <p className="text-xs text-slate-500">
-              Konfigurasi: {selectedJumlah} Soal • Mode {selectedMode} • Jenjang {tingkat} (
-              {tingkat === "SD" ? "3 Opsi Jawaban" : "4 Opsi Jawaban"})
-            </p>
+            <button
+              onClick={handleStartExam}
+              className="w-full px-6 py-3.5 rounded-2xl bg-[#84A282] hover:bg-[#739071] border-b-[3px] border-b-[#4e634d] text-white font-bold text-sm shadow-md shadow-[#84A282]/20 flex items-center justify-center gap-2.5 transition active:translate-y-0.5"
+            >
+              <span>Mulai Sesi Ujian Latihan</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
           </div>
-
-          <button
-            onClick={handleStartExam}
-            className="px-7 py-3.5 rounded-2xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-sm shadow-md shadow-[#84A282]/20 flex items-center justify-center gap-2.5 transition shrink-0"
-          >
-            <span>Mulai Sesi Ujian Latihan</span>
-            <ArrowRight className="w-4 h-4" />
-          </button>
         </div>
       </div>
     </div>

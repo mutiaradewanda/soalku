@@ -24,6 +24,7 @@ import { useMentor } from "../context/MentorContext";
 import { useQuiz } from "../context/QuizContext";
 import { useAuth } from "../context/AuthContext";
 import { TopikEvaluasi } from "../types/mentor";
+import { BannerMiniBook3D, PaperClipPin } from "../components/DashboardDecorations";
 
 export const EvaluationPage: React.FC = () => {
   const navigate = useNavigate();
@@ -89,7 +90,7 @@ export const EvaluationPage: React.FC = () => {
       {/* Background Ambient Glow */}
       <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#B8CFB3]/30 rounded-full blur-3xl pointer-events-none"></div>
 
-      <div className="max-w-5xl mx-auto space-y-6 relative z-10">
+      <div className="max-w-6xl mx-auto space-y-6 relative z-10">
         {/* Top Breadcrumb Header */}
         <div className="flex items-center justify-between">
           <button
@@ -122,14 +123,22 @@ export const EvaluationPage: React.FC = () => {
 
         {/* 1. Header Hero Banner */}
         <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
-          <div className="space-y-3 relative z-10">
-            <h1 className="text-2xl sm:text-3xl font-black">
-              Analisis Titik Kelemahan & Rapor Belajar Siswa
-            </h1>
+          <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
+          <div className="space-y-4 relative z-10">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-2">
+                <h1 className="text-2xl sm:text-3xl font-black">
+                  Analisis Titik Kelemahan & Rapor Belajar Siswa
+                </h1>
 
-            <p className="text-[#FEFAF3]/90 text-xs sm:text-sm max-w-2xl leading-relaxed">
-              Algoritma adaptif SoalKu mengelompokkan riwayat jawaban salah per bagian materi (tag topik) agar siswa dan guru dapat fokus pada kompetensi dasar yang paling membutuhkan pengulangan dan remedial.
-            </p>
+                <p className="text-[#FEFAF3]/90 text-xs sm:text-sm max-w-2xl leading-relaxed">
+                  Algoritma adaptif SoalKu mengelompokkan riwayat jawaban salah per bagian materi (tag topik) agar siswa dan guru dapat fokus pada kompetensi dasar yang paling membutuhkan pengulangan dan remedial.
+                </p>
+              </div>
+              <div className="pr-2">
+                <BannerMiniBook3D badge="Rapor" />
+              </div>
+            </div>
 
             {/* Quick Stat Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
@@ -156,65 +165,36 @@ export const EvaluationPage: React.FC = () => {
           </div>
         </div>
 
-        {/* 2. Catatan Bimbingan Guru Terkini */}
-        {currentStudent && (
-          <div className="p-5 rounded-3xl bg-white border border-[#B8CFB3] shadow-sm flex items-start gap-4">
-            <div className="w-10 h-10 rounded-2xl bg-[#B8CFB3]/30 text-[#60795e] flex items-center justify-center shrink-0 border border-[#B8CFB3]">
-              <MessageSquare className="w-5 h-5" />
-            </div>
-            <div className="space-y-1.5 flex-1">
-              <div className="flex flex-wrap items-center justify-between gap-1">
-                <h4 className="text-xs font-bold text-slate-900 flex items-center gap-2">
-                  <span>Catatan Khusus dari Guru Pembimbing</span>
-                  <span className="text-[10px] text-[#60795e] font-semibold px-2 py-0.5 rounded-full bg-[#B8CFB3]/40 border border-[#B8CFB3]">
-                    Bu Ratna Kumalasari, S.Pd.
-                  </span>
-                </h4>
-                <span className="text-[11px] text-slate-500">{currentStudent.terakhirAktif}</span>
+        {/* Bento Grid 8:4 — Penguasaan Materi (Kiri) + Catatan Guru & Fokus Remedial (Kanan) */}
+        <div className="grid lg:grid-cols-12 gap-6 items-start">
+          {/* Kolom Kiri (8/12): List Tingkat Penguasaan Per Tag Topik (Filter Terintegrasi) */}
+          <div className="lg:col-span-8 bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-6 shadow-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#B8CFB3]/60 pb-4">
+              <div>
+                <h3 className="text-base font-bold text-slate-900">
+                  Tingkat Penguasaan Per Bagian Materi (Diurutkan dari Terlemah)
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Topik dengan persentase di bawah 60% ditandai merah dan direkomendasikan untuk remedial kilat
+                </p>
               </div>
-              <p className="text-xs text-slate-700 italic leading-relaxed">
-                “{currentStudent.catatanGuru}”
-              </p>
+
+              <div className="relative min-w-[200px] shrink-0">
+                <select
+                  value={filterMapel}
+                  onChange={(e) => setFilterMapel(e.target.value)}
+                  className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
+                >
+                  <option value="SEMUA">Semua Mata Pelajaran</option>
+                  {mapelOptions.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
-          </div>
-        )}
-
-        {/* 3. Filter Bar */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white border border-[#B8CFB3] p-4 rounded-2xl shadow-sm">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#84A282]" />
-            <span className="text-xs font-bold text-slate-800">Kategori Mata Pelajaran:</span>
-          </div>
-
-          <div className="relative min-w-[220px]">
-            <select
-              value={filterMapel}
-              onChange={(e) => setFilterMapel(e.target.value)}
-              className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
-            >
-              <option value="SEMUA">Semua Mata Pelajaran</option>
-              {mapelOptions.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          </div>
-        </div>
-
-        {/* 4. List Tingkat Penguasaan Per Tag Topik (Terlemah Dulu) */}
-        <div className="bg-white border border-[#B8CFB3] rounded-3xl p-6 shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#B8CFB3]/60 pb-4">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">
-                Tingkat Penguasaan Per Bagian Materi (Diurutkan dari Terlemah)
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Topik dengan persentase di bawah 60% ditandai merah dan direkomendasikan untuk remedial kilat
-              </p>
-            </div>
-          </div>
 
           <div className="space-y-4">
             {filteredTopik.map((topik, idx) => {
@@ -322,29 +302,58 @@ export const EvaluationPage: React.FC = () => {
               );
             })}
           </div>
-        </div>
-
-        {/* 5. Rekomendasi Remedial Box (Khusus Siswa, tidak ditampilkan untuk Guru) */}
-        {user?.role !== "guru" && filteredTopik.length > 0 && (
-          <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-6 text-white shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
-            <div className="space-y-1 text-center sm:text-left">
-              <h3 className="text-lg font-black">
-                Remedial Topik Terlemah: "{filteredTopik[0].namaTopik}"
-              </h3>
-              <p className="text-xs text-[#FEFAF3]/90 max-w-xl">
-                Tingkatkan nilai akurasi Anda dengan mengerjakan sesi simulasi fokus kelemahan yang diprioritaskan pada butir soal yang sering keliru.
-              </p>
-            </div>
-
-            <button
-              onClick={() => handleLaunchRemedial(filteredTopik[0])}
-              className="px-6 py-3 rounded-2xl bg-white text-[#60795e] hover:bg-[#FEFAF3] font-black text-xs flex items-center gap-2 shadow-lg shadow-black/10 shrink-0 transition"
-            >
-              <span>Mulai Remedial Sekarang</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
           </div>
-        )}
+
+          {/* Kolom Kanan (4/12): Catatan Guru & Fokus Remedial Teratas */}
+          <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-6">
+            {currentStudent && (
+              <div className="relative p-5 rounded-3xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] border-l-4 border-l-[#84A282] shadow-sm space-y-3">
+                <div className="absolute -top-2.5 right-5 bg-white border border-[#B8CFB3] rounded-full p-1 shadow-sm">
+                  <PaperClipPin />
+                </div>
+                <div className="flex items-center gap-2.5 pr-6">
+                  <div className="w-9 h-9 rounded-xl bg-[#84A282]/20 text-[#60795e] flex items-center justify-center shrink-0">
+                    <MessageSquare className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-bold text-slate-900">Catatan Guru Pembimbing</h4>
+                    <span className="text-[10px] text-[#60795e] font-semibold">
+                      {currentStudent.guruPembimbing || "Bu Ratna Kumalasari, S.Pd."} • {currentStudent.terakhirAktif}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-xs text-slate-700 italic leading-relaxed bg-white/70 p-3 rounded-xl border border-[#B8CFB3]/50">
+                  “{currentStudent.catatanGuru}”
+                </p>
+              </div>
+            )}
+
+            {user?.role !== "guru" && filteredTopik.length > 0 && (
+              <div className="rounded-3xl bg-gradient-to-br from-[#84A282] via-[#739071] to-[#60795e] p-5 text-white shadow-lg border-b-[3px] border-b-[#4e634d] space-y-4">
+                <div className="space-y-1.5">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider">
+                    <ShieldAlert className="w-3 h-3" />
+                    Fokus Remedial Teratas
+                  </span>
+                  <h3 className="text-base font-black leading-snug">
+                    {filteredTopik[0].namaTopik}
+                  </h3>
+                  <p className="text-xs text-[#FEFAF3]/90 leading-relaxed">
+                    Tingkatkan nilai akurasi Anda dengan mengerjakan sesi simulasi yang diprioritaskan pada butir soal yang sering keliru.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => handleLaunchRemedial(filteredTopik[0])}
+                  className="w-full px-5 py-3 rounded-2xl bg-white text-[#60795e] hover:bg-[#FEFAF3] font-black text-xs flex items-center justify-center gap-2 shadow-md transition"
+                >
+                  <span>Mulai Remedial Sekarang</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
