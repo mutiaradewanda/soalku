@@ -7,59 +7,21 @@ interface BannerMiniBook3DProps {
 /**
  * Mini 3D interactive book stack & floating flashcard for dashboard welcome banners.
  */
-export const BannerMiniBook3D: React.FC<BannerMiniBook3DProps> = ({ badge = "SoalKu" }) => {
+export const BannerMiniBook3D: React.FC<BannerMiniBook3DProps> = () => {
   return (
     <div
       className="hidden sm:flex items-center justify-center shrink-0 select-none group/book"
-      style={{ perspective: "900px" }}
       aria-hidden="true"
     >
-      <div className="relative w-36 h-28 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/book:[transform:rotateY(-14deg)_rotateX(6deg)_translateY(-3px)]"
-        style={{ transformStyle: "preserve-3d", transform: "rotateY(-6deg) rotateX(4deg)" }}
-      >
-        {/* Subtle ambient 2D geometric halo */}
-        <div className="absolute inset-0 rounded-full bg-white/10 blur-md scale-90 pointer-events-none" />
-        <div className="absolute -right-2 -top-2 w-12 h-12 rounded-full border border-white/20 pointer-events-none" />
-
-        {/* Bottom Stacked Book (Blush Pink) */}
-        <div
-          className="absolute bottom-2 w-28 h-8 rounded-lg bg-[#F6E2E9] border border-[#243E29]/25 shadow-md flex items-center px-2.5"
-          style={{ transform: "translateZ(0px) rotate(-3deg)" }}
-        >
-          <div className="w-2 h-full bg-[#D99BB2] rounded-l -ml-2.5 mr-2 border-r border-[#243E29]/15" />
-          <div className="flex-1 h-1.5 rounded-full bg-[#243E29]/15" />
-        </div>
-
-        {/* Middle Stacked Book (Warm Cream Pages) */}
-        <div
-          className="absolute bottom-7 w-28 h-9 rounded-lg bg-[#FEFAF3] border border-[#B8CFB3] shadow-lg flex items-center px-2.5"
-          style={{ transform: "translateZ(12px) rotate(2deg)" }}
-        >
-          <div className="w-2.5 h-full bg-[#84A282] rounded-l -ml-2.5 mr-2" />
-          <div className="space-y-1 flex-1">
-            <div className="h-1.5 w-3/4 rounded-full bg-[#84A282]/40" />
-            <div className="h-1 w-1/2 rounded-full bg-slate-300" />
-          </div>
-        </div>
-
-        {/* Top Floating Card / Hardcover Badge (Deep Sage) */}
-        <div
-          className="relative -top-3 right-1 w-24 h-16 rounded-xl bg-[#243E29] border border-white/25 shadow-xl p-2.5 flex flex-col justify-between"
-          style={{ transform: "translateZ(26px) rotate(-5deg)" }}
-        >
-          {/* Gold Bookmark Ribbon */}
-          <div className="absolute -top-1 right-2.5 w-3 h-5 bg-[#EAB308] rounded-b-sm shadow-sm" />
-          <div className="flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#B8CFB3]" />
-            <span className="text-[8px] font-extrabold uppercase tracking-wider text-[#B8CFB3]">
-              {badge}
-            </span>
-          </div>
-          <div className="space-y-1">
-            <div className="h-1.5 w-full rounded-full bg-white/80" />
-            <div className="h-1.5 w-2/3 rounded-full bg-white/40" />
-          </div>
-        </div>
+      <div className="relative w-40 md:w-44 flex items-center justify-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/book:-translate-y-1 group-hover/book:scale-105 group-hover/book:-rotate-2">
+        <div className="absolute inset-2 rounded-full bg-white/15 blur-xl pointer-events-none" />
+        <img
+          src="/banner-study-art.png"
+          alt="Ilustrasi Buku Belajar SoalKu"
+          className="relative z-10 w-full h-auto object-contain drop-shadow-[0_10px_16px_rgba(24,43,28,0.28)]"
+          loading="eager"
+          decoding="async"
+        />
       </div>
     </div>
   );
