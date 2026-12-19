@@ -16,7 +16,6 @@ import {
   Award,
   Layers,
   ChevronRight,
-  ShieldAlert,
   MessageSquare,
   ChevronDown,
 } from "lucide-react";
@@ -331,10 +330,6 @@ export const EvaluationPage: React.FC = () => {
             {user?.role !== "guru" && filteredTopik.length > 0 && (
               <div className="rounded-3xl bg-gradient-to-br from-[#84A282] via-[#739071] to-[#60795e] p-5 text-white shadow-lg border-b-[3px] border-b-[#4e634d] space-y-4">
                 <div className="space-y-1.5">
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider">
-                    <ShieldAlert className="w-3 h-3" />
-                    Fokus Remedial Teratas
-                  </span>
                   <h3 className="text-base font-black leading-snug">
                     {filteredTopik[0].namaTopik}
                   </h3>

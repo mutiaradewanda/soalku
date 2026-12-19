@@ -114,9 +114,6 @@ export const PilihLatihanPage: React.FC = () => {
                   Algoritma adaptif memprioritaskan butir materi dengan frekuensi kesalahan tertinggi (Peredaran Darah & Enzim Lambung).
                 </p>
               </div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#739071] bg-[#F6E2E9] px-2 py-0.5 rounded-full mt-4 self-start border border-[#B8CFB3]">
-                Paling Direkomendasikan AI
-              </span>
             </div>
 
             {/* Mode Berwaktu */}
@@ -149,9 +146,6 @@ export const PilihLatihanPage: React.FC = () => {
                   Simulasi ujian ketat dengan hitung mundur timer live (15 menit) melatih ketangkasan dan manajemen waktu ujian.
                 </p>
               </div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#60795e] bg-[#B8CFB3]/30 px-2 py-0.5 rounded-full mt-4 self-start border border-[#B8CFB3]">
-                Simulasi Ujian CBT
-              </span>
             </div>
 
             {/* Mode Acak */}
@@ -184,9 +178,6 @@ export const PilihLatihanPage: React.FC = () => {
                   Mengacak seluruh butir soal yang telah disetujui kurikulum di seluruh topik tanpa batas waktu terburu-buru.
                 </p>
               </div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#60795e] bg-[#84A282]/10 px-2 py-0.5 rounded-full mt-4 self-start border border-[#B8CFB3]">
-                Latihan Mandiri
-              </span>
             </div>
           </div>
         </div>
@@ -236,9 +227,6 @@ export const PilihLatihanPage: React.FC = () => {
                 <CheckCircle2 className="w-4 h-4 text-[#84A282] shrink-0" />
                 <span>Pool Soal Siap Digunakan</span>
               </span>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Status <b>DISETUJUI Mentor</b>. Konfigurasi siap dijalankan:
-              </p>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <span className="px-2.5 py-1 rounded-full bg-white border border-[#B8CFB3] text-[10px] font-bold text-slate-700">
                   {selectedJumlah} Soal
