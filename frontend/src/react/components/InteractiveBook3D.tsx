@@ -303,9 +303,9 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
               <div className="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-[#84A282]/20 blur-xl pointer-events-none" />
 
               <div className="pl-4 flex items-center justify-between relative z-10">
-                <div className="w-9 h-9 rounded-xl overflow-hidden shadow-sm shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center overflow-hidden p-1 shrink-0">
                   <img
-                    src="/favicon.svg"
+                    src="/mascot/dragon-head-logo.png"
                     alt="Logo SoalKu"
                     className="w-full h-full object-contain"
                   />
