@@ -48,10 +48,28 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         ? roleParam
         : "sd";
   const [role, setRole] = useState<UserRole>(validRole);
+  const [roleSlideDir, setRoleSlideDir] = useState<"left" | "right">("right");
   const [mode, setMode] = useState<AuthMode>(initialMode || (modeParam === "register" ? "register" : "login"));
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  const ROLE_TABS: { id: UserRole; label: string }[] = [
+    { id: "sd", label: "Siswa SD" },
+    { id: "smp", label: "Siswa SMP" },
+    { id: "sma", label: "Siswa SMA" },
+    { id: "guru", label: "Guru" },
+  ];
+  const activeRoleIndex = Math.max(0, ROLE_TABS.findIndex((t) => t.id === role));
+
+  useEffect(() => {
+    if (!isModal) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isModal]);
 
   useEffect(() => {
     if (initialMode) {
@@ -260,7 +278,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       }}
       className={
         isModal
-          ? "fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
+          ? "fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 overflow-hidden animate-in fade-in duration-200"
           : "min-h-screen flex items-center justify-center p-4 sm:p-6 relative py-8 overflow-hidden"
       }
     >
@@ -269,10 +287,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative z-10 w-full max-w-[940px] bg-white rounded-[28px] shadow-2xl overflow-hidden border border-[#B8CFB3]/50 flex flex-col md:flex-row transition-all my-auto"
+        className="relative z-10 w-full max-w-[940px] bg-white rounded-[28px] shadow-2xl overflow-hidden border border-[#B8CFB3]/50 flex flex-col md:flex-row transition-all"
       >
         {/* PANEL KIRI: Ilustrasi Bertema SoalKu (Deep Forest Sage) */}
-        <div className="md:w-[44%] bg-[#243E29] text-white relative overflow-hidden flex flex-col justify-between p-7 sm:p-8 min-h-[260px] md:min-h-[600px]">
+        <div className="md:w-[44%] bg-[#243E29] text-white relative overflow-hidden flex flex-col justify-between p-7 sm:p-8">
           <img
             src="/auth-illustration.jpg"
             alt="Ilustrasi Belajar Adaptif SoalKu"
@@ -346,27 +364,29 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           </button>
 
           <div className="space-y-4">
-            {/* Switcher Portal (SD / SMP / Guru) */}
-            <div className="inline-flex p-1 rounded-full bg-[#FEFAF3] border border-[#B8CFB3]/60 gap-1">
-              {(
-                [
-                  { id: "sd", label: "Siswa SD" },
-                  { id: "smp", label: "Siswa SMP" },
-                  { id: "sma", label: "Siswa SMA" },
-                  { id: "guru", label: "Guru" },
-                ] as { id: UserRole; label: string }[]
-              ).map((item) => (
+            {/* Switcher Portal (SD / SMP / SMA / Guru) dengan Sliding Pill */}
+            <div className="relative grid grid-cols-4 p-1 rounded-full bg-[#FEFAF3] border border-[#B8CFB3]/60 max-w-sm">
+              <div
+                aria-hidden="true"
+                className="absolute top-1 bottom-1 left-1 rounded-full bg-[#84A282] shadow-sm transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                style={{
+                  width: "calc((100% - 8px) / 4)",
+                  transform: `translateX(${activeRoleIndex * 100}%)`,
+                }}
+              />
+              {ROLE_TABS.map((item, idx) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => {
+                    if (item.id === role) return;
+                    setRoleSlideDir(idx > activeRoleIndex ? "right" : "left");
                     setRole(item.id);
                     setErrorMessage(null);
                   }}
-                  className={`px-4 py-1.5 rounded-full text-[11px] font-bold transition ${role === item.id
-                      ? "bg-[#84A282] text-white shadow-sm"
-                      : "text-slate-600 hover:text-slate-900"
-                    }`}
+                  className={`relative z-10 px-2 py-1.5 rounded-full text-[11px] font-bold transition-colors duration-200 whitespace-nowrap ${
+                    role === item.id ? "text-white" : "text-slate-600 hover:text-slate-900"
+                  }`}
                 >
                   {item.label}
                 </button>
@@ -395,12 +415,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </div>
             )}
 
-            {/* 2 & 3. Form Input (Smooth Slide Samping saat pindah Login <-> Register) */}
+            {/* 2 & 3. Form Input (Smooth Slide Samping saat pindah tab Role atau Login <-> Register) */}
             <form
-              key={mode}
+              key={`${mode}-${role}`}
               onSubmit={handleSubmit}
               className={`space-y-3.5 ${
-                mode === "register" ? "animate-slide-in-right" : "animate-slide-in-left"
+                roleSlideDir === "right" ? "animate-slide-in-right" : "animate-slide-in-left"
               }`}
             >
               {mode === "login" ? (
