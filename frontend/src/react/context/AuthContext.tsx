@@ -37,8 +37,25 @@ const saveRegisteredProfile = (identifier: string, user: AuthUser) => {
 const getRegisteredProfile = (identifier: string): AuthUser | null => {
   try {
     const raw = localStorage.getItem(USERS_STORAGE_KEY);
-    const map = raw ? JSON.parse(raw) : {};
-    return map[identifier.toLowerCase().trim()] || null;
+    const map: Record<string, AuthUser> = raw ? JSON.parse(raw) : {};
+    const key = identifier.toLowerCase().trim();
+    if (map[key]) return map[key];
+    return (
+      Object.values(map).find((u) => {
+        if (!u) return false;
+        if (u.name?.toLowerCase().trim() === key) return true;
+        if (u.role === "guru") {
+          return (
+            u.email?.toLowerCase().trim() === key ||
+            u.nuptkOrNip?.toLowerCase().trim() === key
+          );
+        }
+        return (
+          u.nisn?.toLowerCase().trim() === key ||
+          ("contact" in u && u.contact?.toLowerCase().trim() === key)
+        );
+      }) || null
+    );
   } catch {
     return null;
   }
@@ -285,6 +302,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       };
       saveRegisteredProfile(email, newUser);
       saveRegisteredProfile(payload.nipOrNuptk, newUser);
+      saveRegisteredProfile(payload.fullNameWithTitle, newUser);
     }
 
     setUser(newUser);
