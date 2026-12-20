@@ -16,7 +16,7 @@ soalku/
 │   └── scripts/            # Helper script (PowerShell env loader & smoke test)
 ├── frontend/               # Frontend Web & PWA (Vite + React 18 + TypeScript + TailwindCSS)
 ├── docs/                   # Dokumen spesifikasi & desain
-└── run-dev.sh              # Script quick-start (PostgreSQL Docker + Backend + Frontend)
+└── run-dev.mjs             # Launcher backend dan frontend lintas OS
 ```
 
 ---
@@ -25,26 +25,22 @@ soalku/
 
 - **Java**: JDK 21 atau lebih baru
 - **Maven**: 3.6.3+ (untuk build backend)
-- **Node.js & npm**: Node 18+ / 20+ (untuk frontend)
+- **Node.js & npm**: Node.js 22.13 atau lebih baru (untuk frontend)
 - **PostgreSQL 16+**: Bisa menggunakan Docker (`postgres:16-alpine`) atau PostgreSQL lokal/cloud (mis. Supabase)
 
 ---
 
 ## Cara Menjalankan (Quick Start)
 
-### 1. Menggunakan Script Otomatis (macOS / Linux)
+### 1. Menggunakan launcher (macOS, Windows, Linux)
 
-Pastikan Docker sudah terpasang dan `backend/.env` sudah dikonfigurasi, lalu jalankan dari root project:
+Siapkan PostgreSQL dan `backend/.env` sesuai langkah manual di bawah. Dari folder `backend`, jalankan `mvn package`. Dari folder `frontend`, jalankan `npm ci`. Kembali ke root proyek, lalu jalankan perintah yang sama di ketiga OS.
 
 ```bash
-./run-dev.sh
+node run-dev.mjs
 ```
 
-Script ini akan otomatis:
-1. Menjalankan container PostgreSQL `soalku-postgres` (jika belum berjalan).
-2. Memuat variabel environment dari `backend/.env`.
-3. Menjalankan backend di `http://localhost:8080` dan menunggu `/actuator/health` berstatus `UP`.
-4. Menjalankan frontend Vite dev server di `http://localhost:5173` (dengan proxy `/api` ke backend).
+Launcher memuat `backend/.env`, menunggu backend sehat, lalu menjalankan Vite dengan proxy `/api`. Untuk database lokal yang belum responsif, launcher mencoba menjalankan container `soalku-postgres` jika sudah dibuat. `./run-dev.sh` menjalankan launcher yang sama di macOS dan Linux.
 
 Tekan `Ctrl+C` untuk menghentikan frontend dan backend.
 
@@ -58,23 +54,16 @@ Tekan `Ctrl+C` untuk menghentikan frontend dan backend.
    ```bash
    cp backend/.env.example backend/.env
    ```
+   Di Windows gunakan `Copy-Item backend/.env.example backend/.env`.
 2. Isi variabel di `backend/.env`:
    - `DB_URL` — contoh: `jdbc:postgresql://localhost:5432/soalku`
    - `DB_USERNAME` & `DB_PASSWORD` — kredensial PostgreSQL
-   - `JWT_SECRET` — string Base64 minimal 32 byte acak (mis. hasil `openssl rand -base64 32`)
+   - `JWT_SECRET` — string Base64 dari minimal 32 byte acak. Buat dengan `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64'))"`.
    - `GEMINI_API_KEY` *(opsional)* — API key Google Gemini untuk fitur generate soal & ringkasan AI
 
 Jika menggunakan Docker untuk PostgreSQL lokal:
 ```bash
-docker run -d \
-  --name soalku-postgres \
-  --restart unless-stopped \
-  -e POSTGRES_DB=soalku \
-  -e POSTGRES_USER=soalku \
-  -e POSTGRES_PASSWORD=password-anda \
-  -p 5432:5432 \
-  -v soalku_pgdata:/var/lib/postgresql/data \
-  postgres:16-alpine
+docker run -d --name soalku-postgres --restart unless-stopped -e POSTGRES_DB=soalku -e POSTGRES_USER=soalku -e POSTGRES_PASSWORD=password-anda -p 127.0.0.1:5432:5432 -v soalku_pgdata:/var/lib/postgresql/data postgres:16-alpine
 ```
 
 #### B. Build & Jalankan Backend
@@ -95,7 +84,7 @@ mvn clean install -DskipTests
 java -jar web-api/target/web-api-0.0.1-SNAPSHOT.jar
 ```
 
-Flyway akan otomatis membuat schema `soalku` dan menjalankan seluruh migrasi (`V1`–`V5`) saat backend pertama kali menyala.
+Flyway membuat skema `soalku` dan menjalankan migrasi V1–V6 saat backend menyala.
 
 Verifikasi healthcheck backend:
 ```bash
@@ -112,13 +101,24 @@ npm run dev
 
 Akses aplikasi di browser melalui: `http://localhost:5173/`
 
+### 3. Menggunakan SoalKu di perangkat pengguna
+
+| Sistem | Cara membuka SoalKu |
+| --- | --- |
+| macOS | Safari, Chrome, Edge, atau Firefox. Safari menyediakan Tambahkan ke Dock pada versi macOS yang mendukungnya. |
+| iOS dan iPadOS | Buka di Safari. Gunakan Bagikan → Tambahkan ke Layar Utama untuk memasang. |
+| Android | Buka di browser modern. Di Chrome, gunakan Pasang SoalKu atau menu instalasi browser. |
+| Windows dan Linux | Buka di Chrome, Edge, atau Firefox. Chrome dan Edge menyediakan instalasi dari menu browser yang mendukungnya. |
+
+Gunakan URL HTTPS untuk menguji instalasi PWA di perangkat. Login, penyimpanan draf lintas perangkat, dan pengumpulan nilai memerlukan akses ke backend. Draf yang tertunda dapat dikirim ulang dari browser asal. JavaFX merupakan aplikasi desktop terpisah yang berjalan dengan JDK dan Maven.
+
 ---
 
 ## Sinkronisasi bimbingan dan hasil CBT
 
-Undangan kelas, hubungan guru dan siswa, dan ringkasan hasil CBT disimpan di PostgreSQL. Guru menerbitkan kode kelas dari dashboard. Siswa memakai kode tersebut sebelum mengerjakan CBT agar hasil berikutnya tampil di dashboard guru. Tiket berlaku tujuh hari dan dapat dipakai satu siswa.
+Undangan kelas, hubungan guru dan siswa, dan ringkasan hasil CBT disimpan di PostgreSQL. CBT Berwaktu juga menyimpan sesi aktif, draf, dan tenggat. Guru menerbitkan kode kelas dari dashboard. Siswa memakai kode tersebut sebelum mengerjakan CBT agar hasil berikutnya tampil di dashboard guru. Tiket berlaku tujuh hari dan dapat dipakai satu siswa.
 
-Untuk frontend di Vercel, atur `VITE_API_BASE_URL` di environment Production ke URL HTTPS backend tanpa akhiran `/api`. Saat auto redeploy, `frontend/vercel.mjs` meneruskan permintaan `/api/*` ke URL tersebut. Jika alamat belum tersedia, API mengembalikan JSON 503. Backend perlu menjalankan migrasi V5 agar sinkronisasi bimbingan dan CBT berfungsi.
+Untuk frontend di Vercel, atur `VITE_API_BASE_URL` di environment Production ke URL HTTPS backend tanpa akhiran `/api`. Saat auto redeploy, `frontend/vercel.mjs` meneruskan permintaan `/api/*` ke URL tersebut. Jika alamat belum tersedia, API mengembalikan JSON 503. Backend perlu menjalankan migrasi V5 dan V6 untuk sinkronisasi bimbingan dan CBT Berwaktu.
 
 Gunakan akun backend. Pendaftaran akun guru memakai kode pendaftaran mentor yang dikelola sekolah. Guru menerbitkan kode kelas baru untuk menggantikan kode yang sebelumnya dibuat di browser.
 
@@ -145,7 +145,7 @@ Gunakan akun backend. Pendaftaran akun guru memakai kode pendaftaran mentor yang
 
 ## Script Penting
 
-- **Root**: `./run-dev.sh` — Menjalankan PostgreSQL Docker, backend, dan frontend sekaligus.
+- **Root**: `node run-dev.mjs` — Menjalankan backend dan frontend dengan proxy API.
 - **Frontend (`frontend/`)**:
   - `npm run dev` — Menjalankan Vite dev server (`http://localhost:5173`).
   - `npm run build` — Type-check TypeScript (`tsc`) dan build produksi (`vite build`).

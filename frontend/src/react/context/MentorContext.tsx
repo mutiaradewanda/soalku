@@ -85,7 +85,7 @@ interface MentorContextType {
   // Kode Undangan Actions
   createKodeUndangan: (request: Parameters<typeof bimbinganApi.buat>[0]) => Promise<KodeUndangan>;
   deleteKodeUndangan: (id: string) => Promise<void>;
-  salinKodeUndangan: (kode: string) => void;
+  salinKodeUndangan: (kode: string) => Promise<boolean>;
   redeemKodeUndangan: (kode: string, tingkat: SiswaBinaan["tingkat"]) => Promise<KodeUndangan>;
   removeConnectedGuru: (kode: string) => void;
 
@@ -839,8 +839,14 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       : prev);
   };
 
-  const salinKodeUndangan = (kode: string) => {
-    navigator.clipboard?.writeText(kode);
+  const salinKodeUndangan = async (kode: string) => {
+    if (!navigator.clipboard?.writeText) return false;
+    try {
+      await navigator.clipboard.writeText(kode);
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const redeemKodeUndangan: MentorContextType["redeemKodeUndangan"] = async (kode, tingkat) => {

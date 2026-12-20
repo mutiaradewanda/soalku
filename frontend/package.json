@@ -2,13 +2,16 @@
   "name": "soalku-frontend",
   "version": "1.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=22.13.0"
+  },
   "description": "SoalKu - Adaptive AI Learning Web & Desktop Application",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "dev:javafx": "mvnw.cmd javafx:run",
-    "build:javafx": "mvnw.cmd compile"
+    "dev:javafx": "mvn javafx:run",
+    "build:javafx": "mvn compile"
   },
   "dependencies": {
     "lucide-react": "^0.468.0",

@@ -35,9 +35,6 @@ export const MentorReviewPage: React.FC = () => {
     rejectSoal,
     editSoal,
     bulkApproveSoal,
-    getPendingCount,
-    getApprovedCount,
-    getRejectedCount,
     resetBankSoal,
   } = useMentor();
 
@@ -49,6 +46,10 @@ export const MentorReviewPage: React.FC = () => {
   const [editTargetSoal, setEditTargetSoal] = useState<SoalReview | null>(null);
   const [rejectTargetSoal, setRejectTargetSoal] = useState<SoalReview | null>(null);
   const [notificationMsg, setNotificationMsg] = useState<string | null>(null);
+
+  const guruJenjang = user?.role === "guru" ? user.jenjang : "SMP";
+  const soalBinaan = soalList.filter((soal) => !soal.tingkat || guruJenjang === "SEMUA" || soal.tingkat === guruJenjang);
+  const soalMenunggu = soalBinaan.filter((soal) => soal.statusReview === "MENUNGGU");
 
   const showNotification = (msg: string) => {
     setNotificationMsg(msg);
@@ -66,27 +67,20 @@ export const MentorReviewPage: React.FC = () => {
   };
 
   const handleBulkApprove = () => {
-    const pendingIds = soalList.filter((s) => s.statusReview === "MENUNGGU").map((s) => s.id);
+    const pendingIds = soalMenunggu.map((soal) => soal.id);
     if (pendingIds.length > 0) {
       bulkApproveSoal(pendingIds, user?.name || "Bu Ratna Kumalasari, S.Pd.");
       showNotification(`Berhasil menyetujui sekaligus ${pendingIds.length} butir soal AI!`);
     }
   };
 
-  const guruJenjang = ((user as any)?.jenjang === "SD" ? "SD" : "SMP") as "SD" | "SMP";
-
   // Distinct subjects in the question bank for this jenjang
   const availableMapelList = Array.from(
-    new Set(
-      soalList
-        .filter((s) => !s.tingkat || s.tingkat === guruJenjang)
-        .map((s) => s.mataPelajaran)
-    )
+    new Set(soalBinaan.map((soal) => soal.mataPelajaran))
   ).filter(Boolean);
 
   // Filtered list
-  const filteredList = soalList.filter((s) => {
-    if (s.tingkat && s.tingkat !== guruJenjang) return false;
+  const filteredList = soalBinaan.filter((s) => {
     if (s.statusReview !== activeTab) return false;
     if (filterMapel !== "SEMUA" && s.mataPelajaran !== filterMapel) return false;
     if (searchQuery.trim()) {
@@ -107,9 +101,9 @@ export const MentorReviewPage: React.FC = () => {
     return acc;
   }, {});
 
-  const pendingCount = soalList.filter((s) => s.statusReview === "MENUNGGU" && (!s.tingkat || s.tingkat === guruJenjang)).length;
-  const approvedCount = soalList.filter((s) => s.statusReview === "DISETUJUI" && (!s.tingkat || s.tingkat === guruJenjang)).length;
-  const rejectedCount = soalList.filter((s) => s.statusReview === "DITOLAK" && (!s.tingkat || s.tingkat === guruJenjang)).length;
+  const pendingCount = soalMenunggu.length;
+  const approvedCount = soalBinaan.filter((soal) => soal.statusReview === "DISETUJUI").length;
+  const rejectedCount = soalBinaan.filter((soal) => soal.statusReview === "DITOLAK").length;
 
   return (
     <div className="min-h-screen bg-transparent text-slate-800 p-4 sm:p-6 md:p-10 relative">

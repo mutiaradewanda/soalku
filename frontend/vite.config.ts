@@ -1,6 +1,10 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
+const proxy = {
+  '/api': { target: process.env.SOALKU_DEV_API_URL || 'http://127.0.0.1:8080', changeOrigin: true },
+};
+
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
@@ -18,12 +22,7 @@ export default defineConfig({
   server: {
     port: 5173,
     open: true,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
-        secure: false,
-      },
-    },
+    proxy,
   },
+  preview: { proxy },
 });

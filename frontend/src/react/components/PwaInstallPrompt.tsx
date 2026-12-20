@@ -1,218 +1,144 @@
-import React, { useState, useEffect } from "react";
-import { Download, X, Smartphone, Share2 } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
+import { Download, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
-  readonly platforms: string[];
-  readonly userChoice: Promise<{
-    outcome: "accepted" | "dismissed";
-    platform: string;
-  }>;
+  readonly userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
   prompt(): Promise<void>;
 }
 
+type PlatformGuide = "ios" | "mac" | "android";
+
+const guides: Record<PlatformGuide, { title: string; steps: string[] }> = {
+  ios: {
+    title: "Pasang di iPhone atau iPad",
+    steps: [
+      "Buka SoalKu di Safari dan ketuk Bagikan.",
+      "Pilih Tambahkan ke Layar Utama.",
+      "Aktifkan Buka sebagai App Web jika tersedia, lalu ketuk Tambah.",
+    ],
+  },
+  mac: {
+    title: "Pasang di Safari Mac",
+    steps: ["Buka menu File atau Bagikan.", "Pilih Tambahkan ke Dock jika tersedia."],
+  },
+  android: {
+    title: "Pasang di Android",
+    steps: ["Buka menu browser.", "Pilih Instal aplikasi atau Tambahkan ke layar utama jika tersedia."],
+  },
+};
+
+const dismissalKey = "soalku_pwa_dismissed_until";
+
 export const PwaInstallPrompt: React.FC = () => {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstallable, setIsInstallable] = useState<boolean>(false);
-  const [isStandalone, setIsStandalone] = useState<boolean>(false);
-  const [isIos, setIsIos] = useState<boolean>(false);
-  const [showIosGuide, setShowIosGuide] = useState<boolean>(false);
-  const [isDismissed, setIsDismissed] = useState<boolean>(false);
+  const { pathname } = useLocation();
+  const [prompt, setPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [guide, setGuide] = useState<PlatformGuide | null>(null);
+  const [standalone, setStandalone] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
 
   useEffect(() => {
-    // 1. Check if already installed & running in standalone mode
-    const inStandalone =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (window.navigator as any).standalone === true;
+    if (!window.isSecureContext) return;
+    const browser = navigator as Navigator & { standalone?: boolean };
+    const installed = window.matchMedia("(display-mode: standalone)").matches || browser.standalone === true;
+    setStandalone(installed);
+    if (installed) return;
 
-    if (inStandalone) {
-      setIsStandalone(true);
-      return;
+    try {
+      setDismissed(Date.now() < Number(localStorage.getItem(dismissalKey)));
+    } catch {
+      // The prompt remains usable when persistent storage is unavailable.
     }
 
-    // 2. Check if dismissed recently (within 24 hours)
-    const dismissedUntil = localStorage.getItem("soalku_pwa_dismissed_until");
-    if (dismissedUntil && Date.now() < Number(dismissedUntil)) {
-      setIsDismissed(true);
+    const agent = browser.userAgent;
+    const iPadDesktopAgent = /Macintosh/i.test(agent) && browser.maxTouchPoints > 1;
+    if (/iPhone|iPad|iPod/i.test(agent) || iPadDesktopAgent) {
+      setGuide("ios");
+    } else if (/Android/i.test(agent)) {
+      setGuide("android");
+    } else if (/Macintosh/i.test(agent) && /Safari/i.test(agent) && !/Chrome|Chromium|Edg|OPR|Firefox/i.test(agent)) {
+      setGuide("mac");
     }
 
-    // 3. Detect iOS device
-    const userAgent = window.navigator.userAgent.toLowerCase();
-    const isIosDevice = /iphone|ipad|ipod/.test(userAgent);
-    setIsIos(isIosDevice);
-
-    // 4. Capture beforeinstallprompt on Chromium (Android, Chrome, Edge)
-    const handleBeforeInstallPrompt = (e: Event) => {
-      e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setIsInstallable(true);
+    const onPrompt = (event: Event) => {
+      event.preventDefault();
+      setPrompt(event as BeforeInstallPromptEvent);
     };
-
-    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-
-    // 5. Handle appinstalled event
-    const handleAppInstalled = () => {
-      setIsInstallable(false);
-      setDeferredPrompt(null);
-      setIsStandalone(true);
-      console.log("[SoalKu PWA] Aplikasi berhasil di-install!");
+    const onInstalled = () => {
+      setPrompt(null);
+      setStandalone(true);
     };
-
-    window.addEventListener("appinstalled", handleAppInstalled);
-
+    window.addEventListener("beforeinstallprompt", onPrompt);
+    window.addEventListener("appinstalled", onInstalled);
     return () => {
-      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
-      window.removeEventListener("appinstalled", handleAppInstalled);
+      window.removeEventListener("beforeinstallprompt", onPrompt);
+      window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
 
-  const handleInstallClick = async () => {
-    if (!deferredPrompt) {
-      if (isIos) {
-        setShowIosGuide(true);
-      }
+  useEffect(() => {
+    setShowGuide(false);
+  }, [pathname]);
+
+  const install = async () => {
+    if (!prompt) {
+      if (guide) setShowGuide(true);
       return;
     }
-
-    // Show native browser install prompt
-    await deferredPrompt.prompt();
-
-    const choice = await deferredPrompt.userChoice;
-    if (choice.outcome === "accepted") {
-      console.log("[SoalKu PWA] User menyetujui instalasi aplikasi");
-      setIsInstallable(false);
-    } else {
-      console.log("[SoalKu PWA] User menolak prompt instalasi");
+    try {
+      await prompt.prompt();
+      const choice = await prompt.userChoice;
+      if (choice.outcome === "accepted") setStandalone(true);
+    } catch {
+      if (guide) setShowGuide(true);
+    } finally {
+      setPrompt(null);
     }
-    setDeferredPrompt(null);
   };
 
-  const handleDismiss = () => {
-    // Remember dismissal for 24 hours
-    const expiry = Date.now() + 24 * 60 * 60 * 1000;
-    localStorage.setItem("soalku_pwa_dismissed_until", String(expiry));
-    setIsDismissed(true);
+  const dismiss = () => {
+    setDismissed(true);
+    try {
+      localStorage.setItem(dismissalKey, String(Date.now() + 86400000));
+    } catch {
+      // A temporary dismissal still works.
+    }
   };
 
-  // Don't show if already running in standalone PWA or dismissed
-  if (isStandalone || isDismissed) return null;
-
-  // Show if installable or if iOS user
-  if (!isInstallable && !isIos) return null;
+  if (pathname !== "/" || standalone || dismissed || (!prompt && !guide)) return null;
+  const platform = guide ? guides[guide] : null;
 
   return (
     <>
-      {/* Floating Bottom Install Banner */}
-      <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 sm:max-w-md z-50 animate-in slide-in-from-bottom-5 duration-300">
-        <div className="bg-white border border-[#B8CFB3] rounded-3xl p-4 sm:p-5 shadow-2xl text-slate-800 space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              {/* App Icon */}
-              <div className="w-12 h-12 rounded-2xl bg-[#84A282] p-0.5 shadow-md shrink-0 flex items-center justify-center">
-                <img
-                  src="/icons/icon-192x192.png"
-                  alt="SoalKu Icon"
-                  className="w-full h-full object-cover rounded-2xl"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).src = "/favicon.svg";
-                  }}
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#F6E2E9] text-[#60795e] border border-[#B8CFB3]">
-                    Aplikasi PWA
-                  </span>
-                  <span className="text-[10px] text-[#84A282] font-semibold">
-                    Siap Dipasang
-                  </span>
-                </div>
-                <h4 className="text-sm font-bold text-slate-900 mt-0.5">Pasang Aplikasi SoalKu</h4>
-              </div>
-            </div>
-
-            <button
-              onClick={handleDismiss}
-              className="p-1 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-[#FEFAF3] transition"
-              title="Tutup banner"
-            >
-              <X className="w-4 h-4" />
+      <aside aria-label="Instalasi SoalKu" className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm z-40">
+        <div className="space-y-3 rounded-3xl bg-white border border-[#B8CFB3] p-4 shadow-2xl text-slate-800">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-bold text-sm text-slate-900">Pasang SoalKu</h2>
+            <button type="button" aria-label="Tutup panduan instalasi" onClick={dismiss} className="p-2 text-slate-500">
+              <X className="size-4" />
             </button>
           </div>
-
-          <p className="text-xs text-slate-600 leading-relaxed">
-            Install SoalKu di perangkat Anda untuk latihan CBT layar penuh, akses kilat dari beranda, dan pengalaman belajar tanpa membuka browser.
-          </p>
-
-          <div className="flex items-center gap-2 pt-1">
-            <button
-              onClick={handleDismiss}
-              className="flex-1 py-2 rounded-xl text-xs font-semibold bg-[#FEFAF3] hover:bg-[#F6E2E9] text-slate-700 border border-[#B8CFB3] transition"
-            >
-              Nanti Saja
-            </button>
-
-            <button
-              onClick={handleInstallClick}
-              className="flex-1 py-2 px-3 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>{isIos ? "Cara Install di iOS" : "Install Sekarang"}</span>
+          <p className="text-xs text-slate-600">Buka SoalKu langsung dari layar utama atau desktop.</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={dismiss} className="flex-1 rounded-xl border border-[#B8CFB3] px-3 py-2 text-xs font-semibold">Nanti Saja</button>
+            <button type="button" onClick={() => void install()} className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#60795e] px-3 py-2 text-xs font-bold text-white">
+              <Download className="size-4" />
+              {prompt ? "Pasang sekarang" : "Cara pasang"}
             </button>
           </div>
         </div>
-      </div>
+      </aside>
 
-      {/* Modal Panduan Install di iOS Safari */}
-      {showIosGuide && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="max-w-md w-full bg-white border border-[#B8CFB3] rounded-3xl p-6 shadow-2xl text-slate-800 space-y-4">
-            <div className="flex items-start justify-between border-b border-[#B8CFB3]/60 pb-3">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-2xl bg-[#B8CFB3]/30 text-[#60795e] flex items-center justify-center border border-[#B8CFB3]">
-                  <Smartphone className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-slate-900">Pasang di iPhone / iPad</h3>
-                  <p className="text-xs text-slate-500">Petunjuk instalasi PWA di Safari iOS</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setShowIosGuide(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-[#FEFAF3] transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs text-slate-700">
-              <div className="p-3 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-1">
-                <span className="font-bold text-[#60795e] block">Langkah 1:</span>
-                <p>
-                  Ketuk tombol <b>Bagikan / Share</b> (<Share2 className="w-3.5 h-3.5 inline text-[#84A282]" />) pada bilah navigasi Safari bawah.
-                </p>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-1">
-                <span className="font-bold text-[#60795e] block">Langkah 2:</span>
-                <p>
-                  Gulir ke bawah dan pilih menu <b>"Tambahkan ke Layar Utama"</b> (<i>Add to Home Screen</i>).
-                </p>
-              </div>
-
-              <div className="p-3 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-1">
-                <span className="font-bold text-[#60795e] block">Langkah 3:</span>
-                <p>
-                  Ketuk <b>"Tambah"</b> di pojok kanan atas. Ikon SoalKu akan muncul di layar utama gadget Anda!
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={() => setShowIosGuide(false)}
-              className="w-full py-2.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs transition shadow-sm"
-            >
-              Saya Mengerti
+      {showGuide && platform && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="pwa-install-title" className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+            <h2 id="pwa-install-title" className="font-bold text-slate-900">{platform.title}</h2>
+            <ol className="mt-4 list-decimal space-y-2 pl-5 text-sm text-slate-700">
+              {platform.steps.map((step) => <li key={step}>{step}</li>)}
+            </ol>
+            <button type="button" onClick={() => setShowGuide(false)} className="mt-5 w-full rounded-xl bg-[#60795e] px-4 py-2.5 text-sm font-bold text-white">
+              Tutup
             </button>
           </div>
         </div>

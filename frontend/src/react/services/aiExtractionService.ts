@@ -1,4 +1,5 @@
 import { Materi, BagianMateri, SoalMateri, TingkatMateri } from "../types/materi";
+import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import {
   getStrictMatchingQuestions,
   getStrictMatchingQuestionsAsync,
@@ -69,31 +70,25 @@ export const extractDocumentText = async (file: File): Promise<string> => {
   // 2. Ekstraksi Dokumen PDF via PDF.js (Lazy Loaded)
   if (fileName.endsWith(".pdf") || file.type === "application/pdf") {
     try {
-      const pdfjsLib = await import("pdfjs-dist");
-      if (typeof window !== "undefined" && !pdfjsLib.GlobalWorkerOptions.workerSrc) {
-        pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version || "4.10.38"}/pdf.worker.min.mjs`;
-      }
+      const pdfjsLib = await import("pdfjs-dist/legacy/build/pdf.mjs");
+      pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
       const arrayBuffer = await file.arrayBuffer();
       const loadingTask = pdfjsLib.getDocument({
         data: new Uint8Array(arrayBuffer),
         useSystemFonts: true,
       });
-      const pdfDoc = await loadingTask.promise;
-      const numPages = pdfDoc.numPages;
-      let fullText = "";
-
-      for (let pageNum = 1; pageNum <= Math.min(numPages, 30); pageNum++) {
-        const page = await pdfDoc.getPage(pageNum);
-        const textContent = await page.getTextContent();
-        const pageText = textContent.items
-          .map((item: any) => item.str || "")
-          .join(" ");
-        fullText += pageText + "\n";
-      }
-
-      if (fullText.trim().length > 20) {
-        return fullText.trim();
+      try {
+        const pdfDoc = await loadingTask.promise;
+        const pages = [];
+        for (let pageNum = 1; pageNum <= Math.min(pdfDoc.numPages, 30); pageNum++) {
+          const page = await pdfDoc.getPage(pageNum);
+          const textContent = await page.getTextContent();
+          pages.push(textContent.items.map((item) => "str" in item ? item.str : "").join(" "));
+        }
+        return pages.join("\n").trim();
+      } finally {
+        await loadingTask.destroy();
       }
     } catch (pdfErr) {
       console.warn("Ekstraksi PDF.js gagal, mencoba fallback buffer:", pdfErr);
@@ -125,12 +120,7 @@ const extractTextFromPdfBuffer = async (file: File): Promise<string> => {
       .map((m) => m.replace(/^\(/, "").replace(/\)\s*T[jd]$/i, ""))
       .join(" ");
 
-    if (extracted && extracted.trim().length > 30) {
-      return extracted.trim();
-    }
-
-    const cleaned = rawString.replace(/[^\x20-\x7E\r\n]/g, " ");
-    return cleaned.slice(0, 20000).trim();
+    return extracted.trim();
   } catch {
     return "";
   }

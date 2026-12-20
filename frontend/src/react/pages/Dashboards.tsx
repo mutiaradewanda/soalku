@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useMateri } from "../context/MateriContext";
 import { useQuiz } from "../context/QuizContext";
+import { newRequestId } from "../services/sessionId";
 import { Materi } from "../types/materi";
 import { SoalQuiz } from "../types/quiz";
 import { MateriDetailModal } from "../components/MateriDetailModal";
@@ -1362,7 +1363,7 @@ export const GuruDashboard: React.FC = () => {
 
   const handleCreateNewCode = async () => {
     if (creatingTicket) return;
-    const requestId = ticketRequest ?? crypto.randomUUID();
+    const requestId = ticketRequest ?? newRequestId();
     setTicketRequest(requestId);
     setCreatingTicket(true);
     try {
@@ -1551,8 +1552,11 @@ export const GuruDashboard: React.FC = () => {
     return mapel === target || mapel.includes(target) || target.includes(mapel);
   });
 
-  const handleCopyKode = (kode: string) => {
-    salinKodeUndangan(kode);
+  const handleCopyKode = async (kode: string) => {
+    if (!await salinKodeUndangan(kode)) {
+      showToast(`Salin kode tiket secara manual: ${kode}`);
+      return;
+    }
     setCopiedCode(kode);
     showToast(`Kode ${kode} berhasil disalin ke clipboard!`);
     setTimeout(() => setCopiedCode(null), 2000);

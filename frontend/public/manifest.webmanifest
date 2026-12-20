@@ -2,7 +2,7 @@
   "$schema": "https://json.schemastore.org/web-manifest-combined.json",
   "name": "SoalKu - Adaptive AI Learning Platform",
   "short_name": "SoalKu",
-  "description": "Platform Belajar & Latihan Soal Adaptif Berbasis AI untuk Siswa SD, Siswa SMP, dan Portal Guru.",
+  "description": "Platform belajar adaptif untuk siswa SD, SMP, SMA, dan guru.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

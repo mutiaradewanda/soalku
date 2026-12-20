@@ -45,6 +45,9 @@ export const QuizPage: React.FC = () => {
 
   // Anti-Cheat & CBT Security States
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [canUseFullscreen, setCanUseFullscreen] = useState(() =>
+    document.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === "function"
+  );
   const [showFullscreenWarning, setShowFullscreenWarning] = useState<boolean>(false);
   const [violationsCount, setViolationsCount] = useState<number>(0);
   const [showViolationModal, setShowViolationModal] = useState<boolean>(false);
@@ -129,6 +132,7 @@ export const QuizPage: React.FC = () => {
 
   // Request Fullscreen Function
   const requestFullscreenMode = async () => {
+    if (!canUseFullscreen) return;
     try {
       if (!document.fullscreenElement) {
         await document.documentElement.requestFullscreen();
@@ -137,11 +141,14 @@ export const QuizPage: React.FC = () => {
       }
     } catch (err) {
       console.warn("Fullscreen request requires user gesture or was blocked:", err);
+      setCanUseFullscreen(false);
+      setShowFullscreenWarning(false);
     }
   };
 
   // 1. Fullscreen Change Listener
   useEffect(() => {
+    if (!canUseFullscreen) return;
     const handleFullscreenChange = () => {
       const inFullscreen = !!document.fullscreenElement;
       setIsFullscreen(inFullscreen);
@@ -154,7 +161,7 @@ export const QuizPage: React.FC = () => {
 
     document.addEventListener("fullscreenchange", handleFullscreenChange);
     return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  }, [currentSession, isAutoSubmitting]);
+  }, [canUseFullscreen, currentSession, isAutoSubmitting]);
 
   // 2. Tab-Switch & Blur Detection (Page Visibility API & window.onblur)
   useEffect(() => {
@@ -185,7 +192,9 @@ export const QuizPage: React.FC = () => {
     };
 
     const handleWindowBlur = () => {
-      recordViolation("Terdeteksi kehilangan fokus jendela (membuka aplikasi lain atau Alt+Tab).");
+      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
+        recordViolation("Terdeteksi kehilangan fokus jendela (membuka aplikasi lain atau Alt+Tab).");
+      }
     };
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
@@ -317,9 +326,9 @@ export const QuizPage: React.FC = () => {
           </div>
 
           {/* Fullscreen, Streak, Timer, Selesaikan Button */}
-          <div className="flex items-center gap-2.5 self-end md:self-auto">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 self-end md:self-auto">
             {/* Fullscreen Button */}
-            <button
+            {canUseFullscreen && <button
               onClick={requestFullscreenMode}
               className={`p-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition ${
                 isFullscreen
@@ -332,7 +341,7 @@ export const QuizPage: React.FC = () => {
               <span className="hidden sm:inline text-[11px]">
                 {isFullscreen ? "Fullscreen" : "Layar Penuh"}
               </span>
-            </button>
+            </button>}
 
             {/* Timer Countdown */}
             <div
@@ -555,7 +564,7 @@ export const QuizPage: React.FC = () => {
       </main>
 
       {/* 3. MODAL: Fullscreen Warning Lock Overlay (Metode 1) */}
-      {showFullscreenWarning && !isAutoSubmitting && (
+      {canUseFullscreen && showFullscreenWarning && !isAutoSubmitting && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150">
           <div className="max-w-md w-full bg-white border border-[#B8CFB3] rounded-3xl p-6 sm:p-8 shadow-2xl text-center space-y-5">
             <div className="w-16 h-16 mx-auto rounded-3xl bg-[#B8CFB3]/30 border border-[#B8CFB3] flex items-center justify-center text-[#60795e]">

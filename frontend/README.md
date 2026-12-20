@@ -71,24 +71,26 @@ run.bat
 .\mvnw.cmd clean compile javafx:run
 ```
 
+Dengan Maven terpasang, jalankan `npm run dev:javafx` dari folder `frontend` di macOS, Windows, atau Linux.
+
 ---
 
 ## 🌐 Web Application & Progressive Web App (PWA)
 
-Aplikasi web modern berbasis **Vite + React 18 + TypeScript + TailwindCSS** yang kompatibel penuh dengan spesifikasi PRD, mode CBT anti-cheat, kurasi soal AI guru, dan installable sebagai PWA di Desktop maupun Smartphone.
+Versi web dan PWA berjalan di browser modern di macOS, Windows, Linux, Android, iOS, dan iPadOS. Untuk pengguna ponsel, buka URL HTTPS yang sama di browser.
 
 ### Menjalankan Web Secara Lokal:
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 Akses di browser pada: `http://localhost:5173/`
 
 ### Fitur PWA (Installable App):
-- **Web App Manifest**: [`public/manifest.webmanifest`](file:///c:/Users/HP%20VICTUS/Downloads/SoalKu%20frontend/public/manifest.webmanifest)
-- **Service Worker Offline**: [`public/sw.js`](file:///c:/Users/HP%20VICTUS/Downloads/SoalKu%20frontend/public/sw.js)
+- **Web App Manifest**: [`public/manifest.webmanifest`](public/manifest.webmanifest)
+- **Service Worker Offline**: [`public/sw.js`](public/sw.js) menyimpan berkas awal aplikasi dari build produksi.
 - **Icon Set**: 192x192, 512x512, maskable, apple-touch-icon, dan vector SVG
-- **Install Prompt Otomatis**: Mendeteksi perangkat Android/Desktop dan menyediakan panduan 3-langkah untuk iOS Safari.
+- **Instalasi**: Chrome dan Edge menyediakan prompt pada browser yang mendukungnya. Safari menyediakan Tambahkan ke Layar Utama pada iPhone dan iPad serta Tambahkan ke Dock pada Mac yang mendukungnya.
 
 ### Cara Deploy ke Vercel:
 Konfigurasi [`vercel.mjs`](./vercel.mjs) meneruskan rute `/api/*` ke URL backend HTTPS yang diatur di `VITE_API_BASE_URL`. Rute halaman React tetap mendukung akses langsung dari URL.

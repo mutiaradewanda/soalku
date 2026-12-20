@@ -4,6 +4,7 @@ import { useAuth } from "./AuthContext";
 import { kirimHasilTertunda } from "../services/bimbinganApi";
 import { getRemoteMathQuestions } from "../services/referenceQuestionBank";
 import { getToken } from "../services/apiClient";
+import { newRequestId } from "../services/sessionId";
 import { answersFromServer, clearDrafts, flushDrafts, pendingAnswers, queueDraft, timedCbtApi, type TimedCbt } from "../services/timedCbtApi";
 
 interface QuizContextType {
@@ -857,7 +858,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     const session: SesiLatihan = {
-      syncId: crypto.randomUUID(),
+      syncId: newRequestId(),
       ownerId: user?.id,
       idSesi: `#CBT-${tingkat}-${Math.floor(1000 + Math.random() * 9000)}`,
       mode,

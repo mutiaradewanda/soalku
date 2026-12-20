@@ -4,7 +4,7 @@ import AppRoutes from "./AppRoutes";
 import "./index.css";
 
 // Service Worker Registration for PWA Installation & Offline Support
-if ("serviceWorker" in navigator) {
+if (import.meta.env.PROD && window.isSecureContext && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker
       .register("/sw.js")
