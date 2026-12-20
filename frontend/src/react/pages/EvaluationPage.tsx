@@ -81,7 +81,11 @@ export const EvaluationPage: React.FC = () => {
       if (filterMapel !== "SEMUA" && t.mataPelajaran !== filterMapel) return false;
       return true;
     })
-    .sort((a, b) => a.persentaseAkurasi - b.persentaseAkurasi); // Terlemah di urutan paling atas
+    .sort((a, b) =>
+      user?.role === "guru"
+        ? b.persentaseAkurasi - a.persentaseAkurasi
+        : a.persentaseAkurasi - b.persentaseAkurasi
+    );
 
   const totalDikerjakan = filteredTopik.reduce((acc, t) => acc + t.totalDikerjakan, 0);
   const totalBenar = filteredTopik.reduce((acc, t) => acc + t.totalBenar, 0);
@@ -182,7 +186,8 @@ export const EvaluationPage: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#B8CFB3]/60 pb-4">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  Tingkat Penguasaan Per Bagian Materi (Diurutkan dari Terlemah)
+                  Tingkat Penguasaan Per Bagian Materi (
+                  {user?.role === "guru" ? "Diurutkan dari Tertinggi" : "Diurutkan dari Terlemah"})
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
                   Topik dengan persentase di bawah 60% ditandai merah dan direkomendasikan untuk remedial kilat
