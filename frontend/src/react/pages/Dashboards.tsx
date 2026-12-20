@@ -1338,7 +1338,7 @@ export const GuruDashboard: React.FC = () => {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const [guruJenjang, setGuruJenjang] = useState<"SD" | "SMP" | "SMA">(() => {
+  const [guruJenjang] = useState<"SD" | "SMP" | "SMA">(() => {
     const userJenjang = (user as any)?.jenjang;
     if (userJenjang === "SD" || userJenjang === "SMP" || userJenjang === "SMA") return userJenjang;
     return "SD";
@@ -1408,23 +1408,11 @@ export const GuruDashboard: React.FC = () => {
     setKelasTiketInput(guruJenjang === "SD" ? "Kelas 4" : guruJenjang === "SMP" ? "Kelas 7" : "Kelas 10");
   }, [guruJenjang]);
 
-  const pengaturanBimbingan = (
-    <div className="flex flex-wrap items-center gap-3 text-sm">
-      <label className="font-medium">
-        Jenjang bimbingan{" "}
-        <select
-          className="rounded-lg border border-slate-300 bg-white px-2 py-1"
-          value={guruJenjang}
-          onChange={(event) => setGuruJenjang(event.target.value as "SD" | "SMP" | "SMA")}
-        >
-          <option value="SD">SD</option>
-          <option value="SMP">SMP</option>
-          <option value="SMA">SMA</option>
-        </select>
-      </label>
-      {bimbinganError && <p role="alert" className="text-rose-700">{bimbinganError}</p>}
-    </div>
-  );
+  const pengaturanBimbingan = bimbinganError ? (
+    <p role="alert" className="text-xs font-semibold text-rose-700">
+      {bimbinganError}
+    </p>
+  ) : null;
 
   const [filterMapelSiswa, setFilterMapelSiswa] = useState<string>("SEMUA");
 
