@@ -300,13 +300,15 @@ export const EvaluationPage: React.FC = () => {
                       </p>
                     </div>
 
-                    <button
-                      onClick={() => handleLaunchRemedial(topik)}
-                      className="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition shadow-sm bg-[#84A282] hover:bg-[#739071] text-white"
-                    >
-                      <Play className="w-3.5 h-3.5" />
-                      <span>{isRemedial ? "Latihan Remedial" : "Latihan Penguatan"}</span>
-                    </button>
+                    {user?.role !== "guru" && (
+                      <button
+                        onClick={() => handleLaunchRemedial(topik)}
+                        className="px-3.5 py-2 rounded-xl text-xs font-bold shrink-0 flex items-center justify-center gap-1.5 transition shadow-sm bg-[#84A282] hover:bg-[#739071] text-white"
+                      >
+                        <Play className="w-3.5 h-3.5" />
+                        <span>{isRemedial ? "Latihan Remedial" : "Latihan Penguatan"}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               );
