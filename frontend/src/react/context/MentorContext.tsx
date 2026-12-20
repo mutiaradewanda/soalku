@@ -255,7 +255,27 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               try {
                 const raw = localStorage.getItem("soalku_connected_teachers");
                 const localConns: any[] = raw ? JSON.parse(raw) : [];
-                const localGuru: KodeUndangan[] = localConns.map((c, idx) => ({
+                const seenCodes = new Set<string>();
+                let hasWaliKelas = false;
+                const seenMapelGuru = new Set<string>();
+                const dedupedConns = localConns.filter((c) => {
+                  const codeKey = String(c?.kode || "").toUpperCase();
+                  if (!codeKey || seenCodes.has(codeKey)) return false;
+                  if (c.tipeTiket === "WALI_KELAS") {
+                    if (hasWaliKelas) return false;
+                    hasWaliKelas = true;
+                  } else if (c.tipeTiket === "GURU_MAPEL") {
+                    const mgKey = `${String(c.guru || "").toLowerCase().trim()}::${String(c.mapelTiket || "").toLowerCase().trim()}`;
+                    if (seenMapelGuru.has(mgKey)) return false;
+                    seenMapelGuru.add(mgKey);
+                  }
+                  seenCodes.add(codeKey);
+                  return true;
+                });
+                if (dedupedConns.length !== localConns.length) {
+                  localStorage.setItem("soalku_connected_teachers", JSON.stringify(dedupedConns));
+                }
+                const localGuru: KodeUndangan[] = dedupedConns.map((c, idx) => ({
                   id: `local-${c.kode}-${idx}`,
                   kode: c.kode,
                   dibuatOleh: c.guru || "Guru Pembimbing",
@@ -822,6 +842,11 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const redeemKodeUndangan: MentorContextType["redeemKodeUndangan"] = async (kode, tingkat) => {
     if (!user || user.role === "guru") throw new Error("Masuk sebagai siswa untuk menggunakan kode.");
+    const clean = kode.trim().toUpperCase();
+    if (guruTerhubung.some((g) => g.kode.toUpperCase() === clean)) {
+      throw new Error("Anda sudah terhubung dengan kode kelas ini.");
+    }
+
     try {
       const tiket = await bimbinganApi.hubungkan(kode, tingkat, user.grade);
       const guru = await bimbinganApi.guru();
@@ -830,13 +855,33 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return tiket;
     } catch (error) {
       if (!isBackendUnavailable(error)) throw error;
-      const clean = kode.trim().toUpperCase();
       const found = loadLocalTiketList().find((k) => k.kode.toUpperCase() === clean);
       if (!found) {
         throw new Error("Kode undangan tidak ditemukan atau belum dibuat oleh guru.");
       }
       if (tingkat && found.targetTingkat !== "SEMUA" && found.targetTingkat !== tingkat) {
         throw new Error(`Kode ini khusus untuk jenjang ${found.targetTingkat}.`);
+      }
+      if (found.tipeTiket === "WALI_KELAS") {
+        const existingWali = guruTerhubung.find((g) => g.tipeTiket === "WALI_KELAS");
+        if (existingWali) {
+          throw new Error(
+            `Anda sudah terhubung dengan Wali Kelas (${existingWali.dibuatOleh}${existingWali.kelasTiket ? ` - ${existingWali.kelasTiket}` : ""}). Satu siswa hanya dapat memiliki 1 Wali Kelas.`
+          );
+        }
+      }
+      if (found.tipeTiket === "GURU_MAPEL") {
+        const duplicateMapel = guruTerhubung.find(
+          (g) =>
+            g.tipeTiket === "GURU_MAPEL" &&
+            g.dibuatOleh.toLowerCase().trim() === found.dibuatOleh.toLowerCase().trim() &&
+            (g.mapelTiket || "").toLowerCase().trim() === (found.mapelTiket || "").toLowerCase().trim()
+        );
+        if (duplicateMapel) {
+          throw new Error(
+            `Anda sudah terhubung dengan ${found.dibuatOleh} untuk mata pelajaran ${found.mapelTiket || "ini"}.`
+          );
+        }
       }
       const nextGuru = [found, ...guruTerhubung.filter((g) => g.kode.toUpperCase() !== clean)];
       setBimbingan({ owner: user.id, kodeUndangan: [], siswa: [], guru: nextGuru, offline: true });
