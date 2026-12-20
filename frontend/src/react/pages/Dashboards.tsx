@@ -392,7 +392,7 @@ export const SdDashboard: React.FC = () => {
                 </div>
                 <div className="space-y-1 pr-6">
                   <span className="text-[11px] font-bold text-[#60795e] uppercase tracking-wider block">
-                    Pesan Bimbingan Guru ({currentSiswa.guruPembimbing || "Wali Kelas"}):
+                    Pesan Bimbingan Guru ({guruTerhubung[0]?.dibuatOleh || currentSiswa.guruPembimbing || "Wali Kelas"}):
                   </span>
                   <p className="text-xs text-slate-800 font-medium italic leading-relaxed">
                     “{currentSiswa.catatanGuru}”
@@ -1032,7 +1032,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                 </div>
                 <div className="space-y-1 pr-6">
                   <span className="text-[11px] font-bold text-[#60795e] uppercase tracking-wider block">
-                    Pesan Bimbingan Guru ({currentSiswa.guruPembimbing || "Wali Kelas"}):
+                    Pesan Bimbingan Guru ({guruTerhubung[0]?.dibuatOleh || currentSiswa.guruPembimbing || "Wali Kelas"}):
                   </span>
                   <p className="text-xs text-slate-800 font-medium italic leading-relaxed">
                     “{currentSiswa.catatanGuru}”

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { useAuth } from "./AuthContext";
 import { ApiError } from "../services/apiClient";
 import { bimbinganApi, keSiswaBinaan } from "../services/bimbinganApi";
@@ -155,16 +155,38 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     kodeUndangan: KodeUndangan[];
     siswa: SiswaBinaan[];
     guru: KodeUndangan[];
+    offline?: boolean;
   } | null>(null);
   const [bimbinganError, setBimbinganError] = useState<string | null>(null);
   const aktif = bimbingan?.owner === user?.id ? bimbingan : null;
   const kodeUndanganList = aktif?.kodeUndangan ?? [];
   const guruTerhubung = aktif?.guru ?? [];
   const [catatan, setCatatan] = useState<{ owner: string; isi: Record<string, string> } | null>(null);
-  const siswaBinaanServer = (aktif?.siswa ?? []).map((siswa) => ({
-    ...siswa,
-    catatanGuru: catatan?.owner === user?.id ? catatan?.isi[siswa.id] ?? "" : "",
-  }));
+  const siswaBinaanServer = useMemo(() => {
+    if (!user || user.role !== "guru") return [];
+    const baseList = aktif?.offline
+      ? siswaList.filter((s) => {
+          const teacherCodes = new Set(kodeUndanganList.map((k) => k.kode.toUpperCase()));
+          const studentCodes = [
+            ...(s.kodeUndanganList || []),
+            ...(s.kodeUndanganTerhubung ? [s.kodeUndanganTerhubung] : []),
+          ].map((c) => c.toUpperCase());
+          const matchesTicket = studentCodes.some((c) => teacherCodes.has(c));
+          const matchesTeacher =
+            (s.guruId && s.guruId === user.id) ||
+            (s.guruEmail && (user as any).email && s.guruEmail.toLowerCase() === (user as any).email.toLowerCase()) ||
+            (s.guruPembimbing && s.guruPembimbing.toLowerCase().trim() === user.name.toLowerCase().trim());
+          return matchesTicket || matchesTeacher;
+        })
+      : (aktif?.siswa ?? []);
+    return baseList.map((siswa) => ({
+      ...siswa,
+      catatanGuru:
+        catatan?.owner === user.id && catatan.isi[siswa.id] !== undefined
+          ? catatan.isi[siswa.id]
+          : siswa.catatanGuru ?? "",
+    }));
+  }, [aktif, user, siswaList, kodeUndanganList, catatan]);
 
   useEffect(() => {
     if (user?.role !== "guru") return;
@@ -199,9 +221,12 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             setBimbinganError(null);
             if (user.role === "guru") {
               const localTickets = loadLocalTiketList().filter(
-                (k) => !k.guruId || k.guruId === user.id || k.guruEmail === (user as any).email
+                (k) =>
+                  k.guruId === user.id ||
+                  ((user as any).email && k.guruEmail?.toLowerCase() === (user as any).email.toLowerCase()) ||
+                  k.dibuatOleh?.toLowerCase().trim() === user.name.toLowerCase().trim()
               );
-              setBimbingan({ owner: user.id, kodeUndangan: localTickets, siswa: [], guru: [] });
+              setBimbingan({ owner: user.id, kodeUndangan: localTickets, siswa: [], guru: [], offline: true });
             } else {
               try {
                 const raw = localStorage.getItem("soalku_connected_teachers");
@@ -219,11 +244,11 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   targetBab: c.targetBab,
                   status: "AKTIF",
                   totalDipakai: 1,
-                  expiredAt: c.expiredAt || "30 hari lagi",
+                  expiredAt: c.expiredAt || new Date(Date.now() + 30 * 86400 * 1000).toISOString(),
                 }));
-                setBimbingan({ owner: user.id, kodeUndangan: [], siswa: [], guru: localGuru });
+                setBimbingan({ owner: user.id, kodeUndangan: [], siswa: [], guru: localGuru, offline: true });
               } catch {
-                setBimbingan({ owner: user.id, kodeUndangan: [], siswa: [], guru: [] });
+                setBimbingan({ owner: user.id, kodeUndangan: [], siswa: [], guru: [], offline: true });
               }
             }
           } else {
@@ -709,7 +734,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         targetBab: request.targetBab,
         status: "AKTIF",
         totalDipakai: 0,
-        expiredAt: new Date(Date.now() + 30 * 86400 * 1000).toLocaleDateString("id-ID"),
+        expiredAt: new Date(Date.now() + 30 * 86400 * 1000).toISOString(),
       };
       const existing = loadLocalTiketList();
       saveLocalTiketList([tiket, ...existing]);
@@ -719,6 +744,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       kodeUndangan: [tiket, ...(prev?.owner === user.id ? prev.kodeUndangan.filter((item) => item.id !== tiket.id) : [])],
       siswa: prev?.owner === user.id ? prev.siswa : [],
       guru: [],
+      offline: prev?.owner === user.id ? prev.offline : true,
     }));
     return tiket;
   };
@@ -758,8 +784,62 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         throw new Error(`Kode ini khusus untuk jenjang ${found.targetTingkat}.`);
       }
       const nextGuru = [found, ...guruTerhubung.filter((g) => g.kode.toUpperCase() !== clean)];
-      setBimbingan({ owner: user.id, kodeUndangan: [], siswa: [], guru: nextGuru });
+      setBimbingan({ owner: user.id, kodeUndangan: [], siswa: [], guru: nextGuru, offline: true });
       simpanKoneksiLokal(nextGuru);
+
+      // Sinkronkan juga ke siswaList lokal agar guru pembimbing & tiket langsung terhubung
+      const studentLevel: "SD" | "SMP" | "SMA" =
+        tingkat || (found.targetTingkat !== "SEMUA" ? found.targetTingkat : "SD");
+      setSiswaList((prev) => {
+        let matched = false;
+        const updated = prev.map((s) => {
+          if (
+            s.nama.toLowerCase().trim() === user.name.toLowerCase().trim() ||
+            s.nama.toLowerCase().includes(user.name.toLowerCase().trim()) ||
+            user.name.toLowerCase().includes(s.nama.toLowerCase().trim())
+          ) {
+            matched = true;
+            const prevCodes = Array.isArray(s.kodeUndanganList) ? s.kodeUndanganList : [];
+            const nextCodes = prevCodes.includes(found.kode) ? prevCodes : [found.kode, ...prevCodes];
+            return {
+              ...s,
+              tingkat: studentLevel,
+              kodeUndanganTerhubung: found.kode,
+              kodeUndanganList: nextCodes,
+              guruPembimbing: found.dibuatOleh,
+              guruEmail: found.guruEmail,
+              guruId: found.guruId,
+              catatanGuru: `Terhubung ke kelas bimbingan ${found.dibuatOleh} (${found.kode}).`,
+              terakhirAktif: "Baru saja terhubung",
+            };
+          }
+          return s;
+        });
+        if (!matched) {
+          const newStudent: SiswaBinaan = {
+            id: "sis-" + Date.now(),
+            nama: user.name,
+            kelas: (user as any).grade || (studentLevel === "SD" ? "Kelas 4 SD" : studentLevel === "SMA" ? "Kelas 10 SMA" : "Kelas 8 SMP"),
+            tingkat: studentLevel,
+            avatarColor: studentLevel === "SD" ? "bg-amber-500" : "bg-[#84A282]",
+            totalLatihan: 0,
+            akurasiRataRata: 0,
+            topikKelemahan: "Belum ada riwayat",
+            statusRemedial: "Bimbingan",
+            catatanGuru: `Terhubung ke kelas bimbingan ${found.dibuatOleh} (${found.kode}).`,
+            terakhirAktif: "Baru saja terhubung",
+            kodeUndanganTerhubung: found.kode,
+            kodeUndanganList: [found.kode],
+            guruPembimbing: found.dibuatOleh,
+            guruEmail: found.guruEmail,
+            guruId: found.guruId,
+            riwayatPengerjaan: [],
+          };
+          return [newStudent, ...updated];
+        }
+        return updated;
+      });
+
       return found;
     }
   };
