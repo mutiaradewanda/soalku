@@ -430,7 +430,7 @@ export const SdDashboard: React.FC = () => {
               </div>
             )}
 
-            <div className="flex-1 bg-white rounded-3xl p-5 border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex flex-col justify-between gap-3">
+            <div className="flex-1 bg-white rounded-3xl p-5 border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex flex-col gap-3.5">
               <div>
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-bold text-slate-800">Akses Cepat Latihan</h4>
@@ -443,7 +443,7 @@ export const SdDashboard: React.FC = () => {
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 flex-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -454,10 +454,15 @@ export const SdDashboard: React.FC = () => {
                     }
                     navigate("/latihan/pilih?mode=ACAK");
                   }}
-                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                  className="p-3 rounded-2xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] border-b-2 border-b-[#9BB699] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
-                  <Shuffle className="w-4 h-4 text-[#60795e] shrink-0" />
-                  <span className="text-xs font-bold text-slate-800">Mode Acak</span>
+                  <div className="w-7 h-7 rounded-lg bg-[#84A282]/15 text-[#60795e] flex items-center justify-center">
+                    <Shuffle className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block leading-tight">Mode Acak</span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Uji semua topik</span>
+                  </div>
                 </button>
                 <button
                   type="button"
@@ -469,10 +474,15 @@ export const SdDashboard: React.FC = () => {
                     }
                     navigate("/latihan/pilih?mode=BERWAKTU");
                   }}
-                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                  className="p-3 rounded-2xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] border-b-2 border-b-[#9BB699] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
-                  <Clock className="w-4 h-4 text-[#60795e] shrink-0" />
-                  <span className="text-xs font-bold text-slate-800">Berwaktu</span>
+                  <div className="w-7 h-7 rounded-lg bg-[#84A282]/15 text-[#60795e] flex items-center justify-center">
+                    <Clock className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block leading-tight">Berwaktu</span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Simulasi timer</span>
+                  </div>
                 </button>
                 <button
                   type="button"
@@ -484,17 +494,27 @@ export const SdDashboard: React.FC = () => {
                     }
                     navigate("/latihan/pilih?mode=KELEMAHAN");
                   }}
-                  className="p-2.5 rounded-xl bg-[#F6E2E9]/50 hover:bg-[#F6E2E9] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                  className="p-3 rounded-2xl bg-[#F6E2E9]/50 hover:bg-[#F6E2E9] border border-[#B8CFB3] border-b-2 border-b-[#D99BB2] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
-                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
-                  <span className="text-xs font-bold text-slate-800">Fokus Kelemahan</span>
+                  <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center">
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block leading-tight">Fokus Kelemahan</span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Latihan remedial</span>
+                  </div>
                 </button>
                 <Link
                   to="/evaluasi"
-                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                  className="p-3 rounded-2xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] border-b-2 border-b-[#9BB699] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
-                  <Target className="w-4 h-4 text-[#84A282] shrink-0" />
-                  <span className="text-xs font-bold text-slate-800">Rapor Nilai</span>
+                  <div className="w-7 h-7 rounded-lg bg-[#84A282]/15 text-[#60795e] flex items-center justify-center">
+                    <Target className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block leading-tight">Rapor Nilai</span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Cek hasil belajar</span>
+                  </div>
                 </Link>
               </div>
             </div>
@@ -1071,7 +1091,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               </div>
             )}
 
-            <div className="flex-1 bg-white rounded-3xl p-5 border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex flex-col justify-between gap-3">
+            <div className="flex-1 bg-white rounded-3xl p-5 border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm flex flex-col gap-3.5">
               <div>
                 <div className="flex items-center justify-between">
                   <h4 className="text-sm font-bold text-slate-900">Akses Cepat Latihan CBT</h4>
@@ -1084,7 +1104,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5 flex-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -1095,10 +1115,15 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                     }
                     navigate("/latihan/pilih?mode=ACAK");
                   }}
-                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                  className="p-3 rounded-2xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] border-b-2 border-b-[#9BB699] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
-                  <Shuffle className="w-4 h-4 text-[#60795e] shrink-0" />
-                  <span className="text-xs font-bold text-slate-800">Mode Acak</span>
+                  <div className="w-7 h-7 rounded-lg bg-[#84A282]/15 text-[#60795e] flex items-center justify-center">
+                    <Shuffle className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block leading-tight">Mode Acak</span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Uji semua topik</span>
+                  </div>
                 </button>
                 <button
                   type="button"
@@ -1110,10 +1135,15 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                     }
                     navigate("/latihan/pilih?mode=BERWAKTU");
                   }}
-                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                  className="p-3 rounded-2xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] border-b-2 border-b-[#9BB699] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
-                  <Clock className="w-4 h-4 text-[#60795e] shrink-0" />
-                  <span className="text-xs font-bold text-slate-800">Berwaktu</span>
+                  <div className="w-7 h-7 rounded-lg bg-[#84A282]/15 text-[#60795e] flex items-center justify-center">
+                    <Clock className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block leading-tight">Berwaktu</span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Simulasi timer</span>
+                  </div>
                 </button>
                 <button
                   type="button"
@@ -1125,17 +1155,27 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                     }
                     navigate("/latihan/pilih?mode=KELEMAHAN");
                   }}
-                  className="p-2.5 rounded-xl bg-[#F6E2E9]/50 hover:bg-[#F6E2E9] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                  className="p-3 rounded-2xl bg-[#F6E2E9]/50 hover:bg-[#F6E2E9] border border-[#B8CFB3] border-b-2 border-b-[#D99BB2] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
-                  <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
-                  <span className="text-xs font-bold text-slate-800">Fokus Kelemahan</span>
+                  <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center">
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block leading-tight">Fokus Kelemahan</span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Latihan remedial</span>
+                  </div>
                 </button>
                 <Link
                   to="/evaluasi"
-                  className="p-2.5 rounded-xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] text-left transition flex items-center gap-2"
+                  className="p-3 rounded-2xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] border-b-2 border-b-[#9BB699] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
-                  <Target className="w-4 h-4 text-[#84A282] shrink-0" />
-                  <span className="text-xs font-bold text-slate-800">Rapor Nilai</span>
+                  <div className="w-7 h-7 rounded-lg bg-[#84A282]/15 text-[#60795e] flex items-center justify-center">
+                    <Target className="w-3.5 h-3.5" />
+                  </div>
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 block leading-tight">Rapor Nilai</span>
+                    <span className="text-[10px] text-slate-500 block mt-0.5">Cek hasil belajar</span>
+                  </div>
                 </Link>
               </div>
             </div>
