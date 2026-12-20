@@ -15,7 +15,14 @@ const LOCAL_TIKET_KEY = "soalku_local_tiket_guru";
 const loadLocalTiketList = (): KodeUndangan[] => {
   try {
     const raw = localStorage.getItem(LOCAL_TIKET_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const list: KodeUndangan[] = raw ? JSON.parse(raw) : [];
+    return list.map((t) => ({
+      ...t,
+      expiredAt:
+        t.expiredAt && !Number.isNaN(Date.parse(t.expiredAt))
+          ? t.expiredAt
+          : new Date(Date.now() + 30 * 86400 * 1000).toISOString(),
+    }));
   } catch {
     return [];
   }
@@ -176,7 +183,24 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             (s.guruId && s.guruId === user.id) ||
             (s.guruEmail && (user as any).email && s.guruEmail.toLowerCase() === (user as any).email.toLowerCase()) ||
             (s.guruPembimbing && s.guruPembimbing.toLowerCase().trim() === user.name.toLowerCase().trim());
-          return matchesTicket || matchesTeacher;
+          let matchesLocalConn = false;
+          try {
+            const raw = localStorage.getItem("soalku_connected_teachers");
+            if (raw) {
+              const conns: any[] = JSON.parse(raw);
+              matchesLocalConn = conns.some((c) => {
+                if (!c?.kode || !teacherCodes.has(String(c.kode).toUpperCase())) return false;
+                if (c.studentName) {
+                  return (
+                    s.nama.toLowerCase().trim() === String(c.studentName).toLowerCase().trim() ||
+                    s.nama.toLowerCase().includes(String(c.studentName).toLowerCase().trim())
+                  );
+                }
+                return !c.targetTingkat || c.targetTingkat === "SEMUA" || c.targetTingkat === s.tingkat;
+              });
+            }
+          } catch {}
+          return matchesTicket || matchesTeacher || matchesLocalConn;
         })
       : (aktif?.siswa ?? []);
     return baseList.map((siswa) => ({
@@ -577,6 +601,32 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             catatanOtomatis = `Perlu penguatan materi pada topik ${topikTitle}. Nilai latihan: ${sesi.skor}. Diwajibkan mengikuti latihan remedial.`;
           }
 
+          let connectedCode = siswa.kodeUndanganTerhubung;
+          let connectedCodes = Array.isArray(siswa.kodeUndanganList) ? [...siswa.kodeUndanganList] : [];
+          let connectedGuru = siswa.guruPembimbing;
+          let connectedGuruEmail = siswa.guruEmail;
+          let connectedGuruId = siswa.guruId;
+          try {
+            const rawList = localStorage.getItem("soalku_connected_teachers");
+            if (rawList) {
+              const parsedList = JSON.parse(rawList) as any[];
+              const matching = parsedList.filter(
+                (c) => !c.targetTingkat || c.targetTingkat === "SEMUA" || c.targetTingkat === sesi.tingkat
+              );
+              if (matching.length > 0) {
+                const merged = new Set<string>(connectedCodes);
+                matching.forEach((c) => {
+                  if (c.kode) merged.add(c.kode);
+                });
+                connectedCodes = Array.from(merged);
+                connectedCode = matching[0].kode || connectedCode;
+                connectedGuru = matching[0].guru || connectedGuru;
+                connectedGuruEmail = matching[0].guruEmail || connectedGuruEmail;
+                connectedGuruId = matching[0].guruId || connectedGuruId;
+              }
+            }
+          } catch {}
+
           return {
             ...siswa,
             totalLatihan: totalLatihanBaru,
@@ -585,6 +635,11 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             topikKelemahan: newTopikKelemahan,
             terakhirAktif: nowTime,
             catatanGuru: catatanOtomatis,
+            kodeUndanganTerhubung: connectedCode,
+            kodeUndanganList: connectedCodes,
+            guruPembimbing: connectedGuru,
+            guruEmail: connectedGuruEmail,
+            guruId: connectedGuruId,
             riwayatPengerjaan: updatedRiwayat,
           };
         }
