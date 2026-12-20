@@ -1680,6 +1680,9 @@ export const GuruDashboard: React.FC = () => {
                   >
                     {guruJenjang === "SD" ? (
                       <>
+                        <option value="Kelas 1">Kelas 1 SD</option>
+                        <option value="Kelas 2">Kelas 2 SD</option>
+                        <option value="Kelas 3">Kelas 3 SD</option>
                         <option value="Kelas 4">Kelas 4 SD</option>
                         <option value="Kelas 5">Kelas 5 SD</option>
                         <option value="Kelas 6">Kelas 6 SD</option>
@@ -2293,6 +2296,9 @@ export const GuruDashboard: React.FC = () => {
                     >
                       {guruJenjang === "SD" ? (
                         <>
+                          <option value="Kelas 1">Kelas 1 SD</option>
+                          <option value="Kelas 2">Kelas 2 SD</option>
+                          <option value="Kelas 3">Kelas 3 SD</option>
                           <option value="Kelas 4">Kelas 4 SD</option>
                           <option value="Kelas 5">Kelas 5 SD</option>
                           <option value="Kelas 6">Kelas 6 SD</option>
