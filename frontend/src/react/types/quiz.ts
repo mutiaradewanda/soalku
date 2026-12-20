@@ -49,6 +49,8 @@ export interface SesiLatihan {
   streakBenar: number;
   xpDidapat: number;
   waktuMulai: number;
+  waktuBerakhir?: number;
+  selisihWaktuServer?: number;
   waktuSelesai?: number;
   totalPelanggaran?: number;
   isAutoSubmitPelanggaran?: boolean;

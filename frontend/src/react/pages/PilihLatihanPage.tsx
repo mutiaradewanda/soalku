@@ -28,7 +28,7 @@ export const PilihLatihanPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, getDashboardRoute } = useAuth();
-  const { startSession } = useQuiz();
+  const { currentSession, startSession, startTimedSession, isRestoringSession } = useQuiz();
 
   const modeParam = searchParams.get("mode");
   const normalizedMode = modeParam === "KELEMAHAN" ? "FOKUS_KELEMAHAN" : modeParam;
@@ -40,10 +40,25 @@ export const PilihLatihanPage: React.FC = () => {
   const [selectedMode, setSelectedMode] = useState<ModeLatihan>(initialMode);
   const tingkat = user?.role === "sd" ? "SD" : user?.role === "sma" ? "SMA" : "SMP";
   const [selectedJumlah, setSelectedJumlah] = useState(tingkat === "SD" ? 10 : tingkat === "SMA" ? 25 : 20);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const resumeTimed = selectedMode === "BERWAKTU" && currentSession?.mode === "BERWAKTU"
+    && currentSession.status === "BERLANGSUNG";
 
-  const handleStartExam = () => {
-    startSession(selectedMode, selectedJumlah, tingkat);
-    navigate("/latihan/quiz");
+  const handleStartExam = async () => {
+    setStartError(null);
+    setStarting(true);
+    try {
+      if (!resumeTimed) {
+        if (selectedMode === "BERWAKTU") await startTimedSession(selectedJumlah, tingkat);
+        else startSession(selectedMode, selectedJumlah, tingkat);
+      }
+      navigate("/latihan/quiz");
+    } catch (error) {
+      setStartError(error instanceof Error ? error.message : "Sesi tidak dapat dimulai. Coba lagi.");
+    } finally {
+      setStarting(false);
+    }
   };
 
   return (
@@ -226,7 +241,7 @@ export const PilihLatihanPage: React.FC = () => {
             <div className="space-y-2 pr-6">
               <span className="text-xs font-bold text-[#60795e] flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-[#84A282] shrink-0" />
-                <span>Pool Soal Siap Digunakan</span>
+                <span>Ringkasan sesi</span>
               </span>
               <div className="flex flex-wrap gap-1.5 pt-1">
                 <span className="px-2.5 py-1 rounded-full bg-white border border-[#B8CFB3] text-[10px] font-bold text-slate-700">
@@ -241,11 +256,13 @@ export const PilihLatihanPage: React.FC = () => {
               </div>
             </div>
 
+            {startError && <p role="alert" className="text-sm font-medium text-rose-700">{startError}</p>}
             <button
+              disabled={starting || isRestoringSession}
               onClick={handleStartExam}
               className="w-full px-6 py-3.5 rounded-2xl bg-[#84A282] hover:bg-[#739071] border-b-[3px] border-b-[#4e634d] text-white font-bold text-sm shadow-md shadow-[#84A282]/20 flex items-center justify-center gap-2.5 transition active:translate-y-0.5"
             >
-              <span>Mulai Sesi Ujian Latihan</span>
+              <span>{starting || isRestoringSession ? "Memuat sesi…" : resumeTimed ? "Lanjutkan CBT Berwaktu" : "Mulai Sesi Ujian Latihan"}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>

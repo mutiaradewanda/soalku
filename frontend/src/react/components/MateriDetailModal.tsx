@@ -20,6 +20,7 @@ export const MateriDetailModal: React.FC<MateriDetailModalProps> = ({
   onStartPractice,
 }) => {
   if (!isOpen || !materi) return null;
+  const hasQuestions = materi.bagianMateri.some((bagian) => (bagian.generatedSoal?.length ?? 0) > 0);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-200">
@@ -83,7 +84,8 @@ export const MateriDetailModal: React.FC<MateriDetailModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="p-4 px-6 bg-white border-t border-[#B8CFB3] flex items-center justify-end shrink-0">
+        <div className="p-4 px-6 bg-white border-t border-[#B8CFB3] flex flex-wrap items-center justify-end gap-3 shrink-0">
+          {!hasQuestions && <p className="mr-auto text-xs text-slate-600">Modul ini belum berisi soal latihan.</p>}
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}
@@ -92,11 +94,12 @@ export const MateriDetailModal: React.FC<MateriDetailModalProps> = ({
               Tutup
             </button>
             <button
+              disabled={!hasQuestions}
               onClick={() => {
                 if (onStartPractice) onStartPractice(materi);
                 onClose();
               }}
-              className="px-5 py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition"
+              className="px-5 py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs shadow-sm flex items-center gap-1.5 transition disabled:opacity-50"
             >
               <span>Mulai Latihan dari Modul Ini</span>
               <ArrowRight className="w-3.5 h-3.5" />

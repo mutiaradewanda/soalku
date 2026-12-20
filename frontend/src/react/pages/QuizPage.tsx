@@ -24,17 +24,24 @@ import { useQuiz } from "../context/QuizContext";
 import { useAuth } from "../context/AuthContext";
 import { useMentor } from "../context/MentorContext";
 import { DigestiveDiagram } from "../components/DigestiveDiagram";
+import { getToken } from "../services/apiClient";
 
 const MAX_VIOLATIONS = 3;
 
 export const QuizPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { catatAktivitasSiswa } = useMentor();
-  const { currentSession, answerQuestion, toggleRaguRagu, decrementTimer, finishSession } = useQuiz();
+  const { currentSession, answerQuestion, toggleRaguRagu, decrementTimer, finishSession,
+    isRestoringSession, draftError, syncDraft } = useQuiz();
 
   const [currentIndex, setCurrentIndex] = useState<number>(0);
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [needsSignIn, setNeedsSignIn] = useState(false);
+  const submitting = useRef(false);
+  const autoFinishAttempted = useRef(false);
 
   // Anti-Cheat & CBT Security States
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
@@ -45,24 +52,74 @@ export const QuizPage: React.FC = () => {
   const [isAutoSubmitting, setIsAutoSubmitting] = useState<boolean>(false);
 
   const lastViolationTimeRef = useRef<number>(0);
+  const violations = useRef(0);
+
+  const submitSession = async (violation = false, count = violations.current) => {
+    if (submitting.current) return;
+    submitting.current = true;
+    setIsSubmitting(true);
+    setShowConfirmModal(false);
+    setSubmissionError(null);
+    setNeedsSignIn(false);
+    try {
+      const finished = await finishSession(violation, count);
+      if (finished.waktuBerakhir === undefined) {
+        catatAktivitasSiswa(user?.name || "Siswa", {
+          idSesi: finished.idSesi,
+          tingkat: finished.tingkat,
+          mapel: finished.mapel,
+          mode: finished.mode,
+          skor: finished.skor,
+          totalBenar: finished.totalBenar,
+          totalSalah: finished.totalSalah,
+          totalSoal: finished.daftarSoal.length,
+          topik: finished.daftarSoal[0]?.topik || finished.mapel,
+        });
+      }
+      navigate("/latihan/hasil", { replace: true });
+    } catch (error) {
+      if (!getToken()) {
+        setNeedsSignIn(true);
+        setSubmissionError("Sesi masuk telah berakhir. Masuk kembali, lalu lanjutkan CBT Berwaktu untuk mengumpulkan jawaban.");
+      } else {
+        setSubmissionError(error instanceof Error ? error.message : "CBT belum terkumpul. Coba lagi.");
+      }
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const retrySubmission = () => {
+    if (needsSignIn) {
+      logout();
+      navigate("/auth", { replace: true });
+    } else {
+      void submitSession(isAutoSubmitting);
+    }
+  };
 
   // If no session exists, redirect to /latihan
   useEffect(() => {
-    if (!currentSession) {
+    if (!currentSession && !isRestoringSession) {
       navigate("/latihan");
     }
-  }, [currentSession, navigate]);
+  }, [currentSession, isRestoringSession, navigate]);
 
   // Live Timer Countdown
+  const running = currentSession?.status === "BERLANGSUNG";
   useEffect(() => {
-    if (!currentSession || currentSession.status === "SELESAI") return;
-
-    const interval = setInterval(() => {
-      decrementTimer();
-    }, 1000);
-
+    if (!running) return;
+    const interval = setInterval(decrementTimer, 1000);
     return () => clearInterval(interval);
-  }, [currentSession, decrementTimer]);
+  }, [running, decrementTimer]);
+
+  useEffect(() => {
+    if (running && currentSession.waktuDetikSisa === 0 && !autoFinishAttempted.current && !isAutoSubmitting) {
+      autoFinishAttempted.current = true;
+      void submitSession();
+    }
+  }, [running, currentSession?.waktuDetikSisa, isAutoSubmitting, submitSession]);
 
   useEffect(() => {
     if (currentSession?.status === "SELESAI" && !isAutoSubmitting) {
@@ -102,41 +159,23 @@ export const QuizPage: React.FC = () => {
   // 2. Tab-Switch & Blur Detection (Page Visibility API & window.onblur)
   useEffect(() => {
     const recordViolation = (reason: string) => {
-      if (!currentSession || currentSession.status !== "BERLANGSUNG" || isAutoSubmitting) return;
+      if (!currentSession || currentSession.status !== "BERLANGSUNG" || isAutoSubmitting || submitting.current) return;
 
       const now = Date.now();
       // Debounce 2 seconds so blur + visibilitychange don't trigger dual count
       if (now - lastViolationTimeRef.current < 2000) return;
       lastViolationTimeRef.current = now;
 
-      setViolationsCount((prev) => {
-        const next = prev + 1;
-        setLatestViolationReason(reason);
-
-        if (next >= MAX_VIOLATIONS) {
-          setIsAutoSubmitting(true);
-          setTimeout(() => {
-            const finished = finishSession(true, next);
-            const studentName = user?.name || "Siswa";
-            catatAktivitasSiswa(studentName, {
-              idSesi: finished.idSesi,
-              tingkat: finished.tingkat,
-              mapel: finished.mapel,
-              mode: finished.mode,
-              skor: finished.skor,
-              totalBenar: finished.totalBenar,
-              totalSalah: finished.totalSalah,
-              totalSoal: finished.daftarSoal.length,
-              topik: finished.daftarSoal[0]?.topik || finished.mapel,
-            });
-            navigate("/latihan/hasil");
-          }, 2000);
-        } else {
-          setShowViolationModal(true);
-        }
-
-        return next;
-      });
+      const next = ++violations.current;
+      setViolationsCount(next);
+      setLatestViolationReason(reason);
+      if (next >= MAX_VIOLATIONS) {
+        setShowViolationModal(false);
+        setIsAutoSubmitting(true);
+        void submitSession(true, next);
+      } else {
+        setShowViolationModal(true);
+      }
     };
 
     const handleVisibilityChange = () => {
@@ -156,7 +195,7 @@ export const QuizPage: React.FC = () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("blur", handleWindowBlur);
     };
-  }, [currentSession, isAutoSubmitting, finishSession, navigate]);
+  }, [currentSession, isAutoSubmitting, submitSession]);
 
   // 3. Prevent Copy-Paste, Context Menu & DevTools Shortcuts (Anti Copy-Cheat)
   useEffect(() => {
@@ -237,7 +276,7 @@ export const QuizPage: React.FC = () => {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [currentIndex, currentSession, answerQuestion, showFullscreenWarning, showViolationModal]);
 
-  if (!currentSession) return null;
+  if (!currentSession) return isRestoringSession ? <p role="status">Memuat sesi CBT…</p> : null;
 
   const totalSoal = currentSession.daftarSoal.length;
   const currentSoal = currentSession.daftarSoal[currentIndex];
@@ -254,23 +293,6 @@ export const QuizPage: React.FC = () => {
   ).length;
   const raguCount = Object.values(currentSession.jawabanMap).filter((j) => j.isRaguRagu).length;
   const belumCount = totalSoal - (dijawabCount + raguCount);
-
-  const handleFinish = () => {
-    const finished = finishSession(false, violationsCount);
-    const studentName = user?.name || "Siswa";
-    catatAktivitasSiswa(studentName, {
-      idSesi: finished.idSesi,
-      tingkat: finished.tingkat,
-      mapel: finished.mapel,
-      mode: finished.mode,
-      skor: finished.skor,
-      totalBenar: finished.totalBenar,
-      totalSalah: finished.totalSalah,
-      totalSoal: finished.daftarSoal.length,
-      topik: finished.daftarSoal[0]?.topik || finished.mapel,
-    });
-    navigate("/latihan/hasil");
-  };
 
   return (
     <div className="min-h-screen bg-transparent text-slate-800 flex flex-col justify-between select-none relative overflow-x-hidden">
@@ -336,6 +358,15 @@ export const QuizPage: React.FC = () => {
       </header>
 
       {/* 2. Main CBT Exam Body */}
+      {(draftError || (submissionError && !isAutoSubmitting)) && (
+        <div role="alert" className="max-w-7xl mx-auto w-full px-4 pt-4 text-sm font-medium text-rose-700">
+          {submissionError ?? draftError}{" "}
+          <button type="button" disabled={isSubmitting} className="underline" onClick={() => {
+            if (submissionError) retrySubmission();
+            else void syncDraft().catch(() => {});
+          }}>{needsSignIn ? "Masuk kembali" : "Coba lagi"}</button>
+        </div>
+      )}
       <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex-1 grid lg:grid-cols-12 gap-6 items-start">
         {/* Kolom Kiri: Kartu Soal Utama & Anatomi */}
         <div className="lg:col-span-8 space-y-5">
@@ -605,8 +636,14 @@ export const QuizPage: React.FC = () => {
             </p>
 
             <div className="pt-2">
-              <div className="w-8 h-8 border-2 border-rose-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
-              <p className="text-[11px] text-slate-500 mt-2">Menyimpan dan mengalihkan ke lembar evaluasi...</p>
+              {submissionError ? (
+                <p role="alert" className="text-xs text-rose-700">
+                  {submissionError}{" "}
+                  <button type="button" className="underline" onClick={retrySubmission}>
+                    {needsSignIn ? "Masuk kembali" : "Coba lagi"}
+                  </button>
+                </p>
+              ) : <p role="status" className="text-xs text-slate-500">Mengumpulkan jawaban…</p>}
             </div>
           </div>
         </div>
@@ -636,7 +673,8 @@ export const QuizPage: React.FC = () => {
                 Periksa Kembali
               </button>
               <button
-                onClick={handleFinish}
+                onClick={() => void submitSession()}
+                disabled={isSubmitting}
                 className="flex-1 py-2.5 rounded-xl text-xs font-bold bg-[#84A282] hover:bg-[#739071] text-white shadow-sm transition"
               >
                 Ya, Selesaikan

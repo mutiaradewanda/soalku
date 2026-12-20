@@ -1,11 +1,17 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useCallback, useContext, useState, useEffect, useRef } from "react";
 import { ModeLatihan, SesiLatihan, SoalQuiz, JawabanUser } from "../types/quiz";
 import { useAuth } from "./AuthContext";
 import { kirimHasilTertunda } from "../services/bimbinganApi";
 import { getRemoteMathQuestions } from "../services/referenceQuestionBank";
+import { getToken } from "../services/apiClient";
+import { answersFromServer, clearDrafts, flushDrafts, pendingAnswers, queueDraft, timedCbtApi, type TimedCbt } from "../services/timedCbtApi";
 
 interface QuizContextType {
   currentSession: SesiLatihan | null;
+  isRestoringSession: boolean;
+  draftError: string | null;
+  syncDraft: () => Promise<void>;
+  startTimedSession: (jumlahSoal: number, tingkat: SesiLatihan["tingkat"], source?: SesiLatihan) => Promise<SesiLatihan>;
   startSession: (
     mode: ModeLatihan,
     jumlahSoal?: number,
@@ -18,8 +24,8 @@ interface QuizContextType {
   answerQuestion: (soalId: number, opsiIndex: number) => void;
   toggleRaguRagu: (soalId: number) => void;
   decrementTimer: () => void;
-  finishSession: (isViolationAutoSubmit?: boolean, totalPelanggaran?: number) => SesiLatihan;
-  restartSession: () => SesiLatihan;
+  finishSession: (isViolationAutoSubmit?: boolean, totalPelanggaran?: number) => Promise<SesiLatihan>;
+  restartSession: () => Promise<SesiLatihan>;
   clearSession: () => void;
 }
 
@@ -552,6 +558,52 @@ const INITIAL_MISTAKE_MAP: Record<number, { countSalah: number; lastSalahAt: num
 
 const QuizContext = createContext<QuizContextType | undefined>(undefined);
 
+function timedOwner(session: SesiLatihan | null) {
+  return session?.waktuBerakhir !== undefined && session.ownerId && session.syncId
+    ? { ownerId: session.ownerId, syncId: session.syncId }
+    : null;
+}
+
+function secondsLeft(session: SesiLatihan) {
+  const deadline = session.waktuBerakhir ?? (session.waktuMulai + session.totalDetik * 1000);
+  return Math.max(0, Math.ceil((deadline - Date.now() - (session.selisihWaktuServer ?? 0)) / 1000));
+}
+
+function fromTimedServer(data: TimedCbt, ownerId: string): SesiLatihan {
+  const { id, tingkat, mapel, subjek, daftarSoal } = data;
+  const owner = { ownerId, syncId: id };
+  if (data.selesaiAt) clearDrafts(owner);
+  const jawabanMap = answersFromServer(daftarSoal, data.jawaban, data.selesaiAt ? {} : pendingAnswers(owner));
+  const started = Date.parse(data.mulaiAt);
+  const deadline = Date.parse(data.berakhirAt);
+  const offset = Date.parse(data.serverTime) - Date.now();
+  const totalBenar = data.selesaiAt ? daftarSoal.filter(({ id, kunciJawabanIndex }) =>
+    jawabanMap[id].selectedOpsiIndex === kunciJawabanIndex).length : 0;
+
+  return {
+    ...owner,
+    idSesi: `#CBT-${tingkat}-${id.slice(0, 8)}`,
+    mode: "BERWAKTU",
+    tingkat, mapel, subjek, daftarSoal, jawabanMap,
+    waktuMulai: started,
+    waktuBerakhir: deadline,
+    selisihWaktuServer: offset,
+    waktuDetikSisa: Math.max(0, Math.ceil((deadline - Date.now() - offset) / 1000)),
+    totalDetik: (deadline - started) / 1000,
+    waktuSelesai: data.selesaiAt ? Date.parse(data.selesaiAt) : undefined,
+    status: data.selesaiAt ? "SELESAI" : "BERLANGSUNG",
+    totalDijawab: Object.values(jawabanMap).filter((answer) => answer.selectedOpsiIndex !== null).length,
+    totalRagu: Object.values(jawabanMap).filter((answer) => answer.isRaguRagu).length,
+    totalBenar,
+    totalSalah: data.selesaiAt ? daftarSoal.length - totalBenar : 0,
+    skor: Math.round((totalBenar / daftarSoal.length) * 100),
+    streakBenar: 4,
+    xpDidapat: data.selesaiAt && !data.isAutoSubmitPelanggaran ? 50 + totalBenar * 30 : 0,
+    totalPelanggaran: data.totalPelanggaran,
+    isAutoSubmitPelanggaran: data.isAutoSubmitPelanggaran,
+  };
+}
+
 export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user } = useAuth();
   const siswaId = user && user.role !== "guru" ? user.id : undefined;
@@ -576,6 +628,66 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const currentSession = user && (!storedSession?.ownerId || storedSession.ownerId === user.id)
     ? storedSession : null;
 
+  const sessionRef = useRef(currentSession);
+  sessionRef.current = currentSession;
+  const studentRef = useRef(siswaId);
+  studentRef.current = siswaId;
+  const [restoredFor, setRestoredFor] = useState<string>();
+  const [draftError, setDraftError] = useState<string | null>(null);
+  const isRestoringSession = Boolean(siswaId && restoredFor !== siswaId);
+
+  const syncDraft = useCallback(async () => {
+    const key = timedOwner(sessionRef.current);
+    if (!key || key.ownerId !== studentRef.current) return;
+    try {
+      await flushDrafts(key);
+      if (sessionRef.current?.syncId === key.syncId) setDraftError(null);
+    } catch (error) {
+      if (sessionRef.current?.syncId === key.syncId) {
+        setDraftError("Draf belum tersinkron. Coba lagi saat koneksi tersedia.");
+      }
+      throw error;
+    }
+  }, []);
+
+  useEffect(() => {
+    setDraftError(null);
+    if (!siswaId || getToken()?.startsWith("local_token_")) {
+      setRestoredFor(siswaId);
+      return;
+    }
+    let active = true;
+    const resume = async () => {
+      try {
+        const saved = sessionRef.current;
+        if (saved && saved.mode !== "BERWAKTU") return;
+        let remote = await timedCbtApi.active();
+        const key = timedOwner(saved);
+        if (!remote && key && saved?.status === "BERLANGSUNG") remote = await timedCbtApi.get(key.syncId);
+        if (remote && active) {
+          setCurrentSession(fromTimedServer(remote, siswaId));
+          if (!remote.selesaiAt) {
+            await flushDrafts({ ownerId: siswaId, syncId: remote.id }).catch((error) => {
+              console.warn("Draf CBT tersimpan lokal tetapi belum tersinkron.", error);
+              if (active) setDraftError("Draf belum tersinkron. Coba lagi saat koneksi tersedia.");
+            });
+          }
+        }
+      } catch (error) {
+        console.warn("Sesi CBT Berwaktu belum dapat dimuat dari server.", error);
+      } finally {
+        if (active) setRestoredFor(siswaId);
+      }
+    };
+    void resume();
+    const syncOnConnect = () => void syncDraft().catch(() => {});
+    window.addEventListener("online", syncOnConnect);
+    return () => {
+      active = false;
+      window.removeEventListener("online", syncOnConnect);
+    };
+  }, [siswaId, syncDraft]);
+
   useEffect(() => {
     if (currentSession) {
       try {
@@ -588,7 +700,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, [currentSession]);
 
-  const startSession = (
+  const prepareSession = (
     mode: ModeLatihan,
     jumlahSoal?: number,
     tingkat: "SD" | "SMP" | "SMA" = "SMP",
@@ -727,21 +839,10 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       });
     }
 
-    // Pastikan jumlah butir soal selalu persis memenuhi targetCount (5, 10, 15, 20)
-    let selectedQuestions = [...pool];
-    if (selectedQuestions.length > targetCount) {
-      selectedQuestions = selectedQuestions.slice(0, targetCount);
-    } else if (selectedQuestions.length < targetCount) {
-      // Lengkapi dari pool agar mencapai targetCount persis
-      while (selectedQuestions.length < targetCount) {
-        const remaining = targetCount - selectedQuestions.length;
-        const slice = pool.slice(0, remaining).map((q, idx) => ({
-          ...q,
-          id: q.id + 1000 * (Math.floor(selectedQuestions.length / (pool.length || 1)) + 1) + idx,
-        }));
-        selectedQuestions = [...selectedQuestions, ...slice];
-      }
+    if (pool.length === 0) {
+      throw new Error("Belum ada soal untuk sesi ini. Muat modul yang berisi soal, lalu coba lagi.");
     }
+    const selectedQuestions = pool.slice(0, targetCount);
 
     // Waktu: Mode Berwaktu = 15 Menit (900s), Mode lain = 25 Menit (1500s)
     const totalWaktu = mode === "BERWAKTU" ? 900 : 1500;
@@ -781,11 +882,49 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       waktuMulai: Date.now(),
     };
 
+    return session;
+  };
+
+  const startSession: QuizContextType["startSession"] = (...args) => {
+    const session = prepareSession(...args);
     setCurrentSession(session);
     return session;
   };
 
+  const startTimedSession: QuizContextType["startTimedSession"] = async (jumlahSoal, tingkat, source) => {
+    const token = getToken();
+    const args = ["BERWAKTU", jumlahSoal, tingkat, source?.daftarSoal, source?.mapel, source?.subjek] as const;
+    if (token?.startsWith("local_token_")) return startSession(...args);
+    if (!siswaId || !token) throw new Error("Masuk sebagai siswa untuk memulai CBT Berwaktu.");
+    // A browser with no local question bank must still be able to resume a server session.
+    let remote = await timedCbtApi.active();
+    if (!remote) {
+      const session = prepareSession(...args);
+      remote = await timedCbtApi.start(session.syncId!, session);
+    }
+    if (siswaId !== studentRef.current) throw new Error("Akun siswa telah berubah.");
+    const session = fromTimedServer(remote, siswaId);
+    setCurrentSession(session);
+    const key = timedOwner(session);
+    if (key && Object.keys(pendingAnswers(key)).length > 0) {
+      void flushDrafts(key).catch((error) => {
+        console.warn("Gagal menyinkronkan draf CBT.", error);
+        if (studentRef.current === key.ownerId) setDraftError("Draf belum tersinkron. Coba lagi saat koneksi tersedia.");
+      });
+    } else {
+      setDraftError(null);
+    }
+    return session;
+  };
+
   const answerQuestion = (soalId: number, opsiIndex: number) => {
+    const session = sessionRef.current;
+    if (!session || session.status === "SELESAI" || (session.mode === "BERWAKTU" && secondsLeft(session) === 0)) return;
+    const owner = timedOwner(session);
+    if (owner) {
+      queueDraft(owner, soalId, { selectedOpsiIndex: opsiIndex });
+      void syncDraft().catch(() => {});
+    }
     setCurrentSession((prev) => {
       if (!prev || prev.status === "SELESAI") return prev;
 
@@ -816,6 +955,14 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const toggleRaguRagu = (soalId: number) => {
+    const session = sessionRef.current;
+    if (!session || session.status === "SELESAI" || (session.mode === "BERWAKTU" && secondsLeft(session) === 0)) return;
+    const owner = timedOwner(session);
+    const isRaguRagu = !session.jawabanMap[soalId]?.isRaguRagu;
+    if (owner) {
+      queueDraft(owner, soalId, { isRaguRagu });
+      void syncDraft().catch(() => {});
+    }
     setCurrentSession((prev) => {
       if (!prev || prev.status === "SELESAI") return prev;
 
@@ -827,7 +974,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const updated = {
         ...current,
-        isRaguRagu: !current.isRaguRagu,
+        isRaguRagu,
       };
 
       const updatedMap = {
@@ -845,18 +992,13 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   };
 
-  const decrementTimer = () => {
+  const decrementTimer = useCallback(() => {
     setCurrentSession((prev) => {
       if (!prev || prev.status === "SELESAI") return prev;
-      if (prev.waktuDetikSisa <= 1) {
-        return finishSessionInternal(prev);
-      }
-      return {
-        ...prev,
-        waktuDetikSisa: prev.waktuDetikSisa - 1,
-      };
+      const remaining = prev.mode === "BERWAKTU" ? secondsLeft(prev) : Math.max(0, prev.waktuDetikSisa - 1);
+      return remaining === prev.waktuDetikSisa ? prev : { ...prev, waktuDetikSisa: remaining };
     });
-  };
+  }, []);
 
   const finishSessionInternal = (
     session: SesiLatihan,
@@ -922,15 +1064,35 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return completedSession;
   };
 
-  const finishSession = (isViolationAutoSubmit?: boolean, totalPelanggaran?: number): SesiLatihan => {
-    if (!currentSession) throw new Error("Tidak ada sesi ujian aktif");
-    const finished = finishSessionInternal(currentSession, isViolationAutoSubmit, totalPelanggaran);
+  const finishSession: QuizContextType["finishSession"] = async (isViolationAutoSubmit = false, totalPelanggaran = 0) => {
+    const session = sessionRef.current;
+    if (!session) throw new Error("Tidak ada sesi ujian aktif");
+    if (session.status === "SELESAI") return session;
+    const owner = timedOwner(session);
+    let finished: SesiLatihan;
+    if (owner) {
+      const token = getToken();
+      await syncDraft();
+      if (!token || token !== getToken() || owner.ownerId !== studentRef.current) {
+        throw new Error("Masuk kembali untuk mengumpulkan CBT.");
+      }
+      const remote = await timedCbtApi.finish(owner.syncId, isViolationAutoSubmit, totalPelanggaran);
+      if (owner.ownerId !== studentRef.current) throw new Error("Akun siswa telah berubah.");
+      finished = fromTimedServer(remote, owner.ownerId);
+      // Record weakness history from the answers the server accepted.
+      finishSessionInternal(finished, finished.isAutoSubmitPelanggaran, finished.totalPelanggaran);
+    } else {
+      finished = finishSessionInternal(session, isViolationAutoSubmit, totalPelanggaran);
+    }
     setCurrentSession(finished);
     return finished;
   };
 
-  const restartSession = (): SesiLatihan => {
+  const restartSession = async (): Promise<SesiLatihan> => {
     if (!currentSession) throw new Error("Tidak ada sesi untuk diulang");
+    if (currentSession.mode === "BERWAKTU") {
+      return startTimedSession(currentSession.daftarSoal.length, currentSession.tingkat, currentSession);
+    }
     return startSession(
       currentSession.mode,
       currentSession.daftarSoal.length,
@@ -1032,6 +1194,10 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     <QuizContext.Provider
       value={{
         currentSession,
+        isRestoringSession,
+        draftError,
+        syncDraft,
+        startTimedSession,
         startSession,
         startRemedialSession,
         answerQuestion,

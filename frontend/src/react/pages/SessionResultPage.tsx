@@ -33,13 +33,16 @@ export const SessionResultPage: React.FC = () => {
   const [hasRecordedRemedial, setHasRecordedRemedial] = useState(false);
   const [retry, setRetry] = useState(0);
   const [syncStatus, setSyncStatus] = useState<"saving" | "saved" | "failed">("saving");
+  const [restartError, setRestartError] = useState<string | null>(null);
+  const [restarting, setRestarting] = useState(false);
 
   const ownerId = user && user.role !== "guru" && currentSession?.ownerId === user.id ? user.id : undefined;
   const syncId = currentSession?.status === "SELESAI" ? currentSession.syncId : undefined;
   const canSync = Boolean(ownerId && syncId);
+  const alreadySaved = currentSession?.waktuBerakhir !== undefined && currentSession.status === "SELESAI";
 
   useEffect(() => {
-    if (!ownerId || !syncId || !currentSession) return;
+    if (!ownerId || !syncId || !currentSession || alreadySaved) return;
     let active = true;
     setSyncStatus("saving");
     bimbinganApi.hasil(syncId, ownerId, currentSession).then(() => {
@@ -49,7 +52,7 @@ export const SessionResultPage: React.FC = () => {
       if (active) setSyncStatus("failed");
     });
     return () => { active = false; };
-  }, [ownerId, syncId, currentSession, retry]);
+  }, [ownerId, syncId, currentSession, retry, alreadySaved]);
 
   // Standar KKM 70: Nilai 70 ke atas dinyatakan tuntas / lulus remedial
   const skor = currentSession?.skor || 0;
@@ -103,9 +106,17 @@ export const SessionResultPage: React.FC = () => {
     return true;
   });
 
-  const handleRestart = () => {
-    restartSession();
-    navigate("/latihan/quiz");
+  const handleRestart = async () => {
+    setRestarting(true);
+    setRestartError(null);
+    try {
+      await restartSession();
+      navigate("/latihan/quiz");
+    } catch (error) {
+      setRestartError(error instanceof Error ? error.message : "Sesi tidak dapat diulang. Coba lagi.");
+    } finally {
+      setRestarting(false);
+    }
   };
 
   const handleBackToDashboard = () => {
@@ -115,7 +126,8 @@ export const SessionResultPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-transparent text-slate-800 p-4 sm:p-6 md:p-10 relative overflow-hidden">
-      {canSync && (
+      {alreadySaved && <div role="status" className="rounded-xl bg-white px-4 py-3 text-sm text-slate-700">Hasil tersimpan di SoalKu.</div>}
+      {canSync && !alreadySaved && (
         <div role="status" className="rounded-xl bg-white px-4 py-3 text-sm text-slate-700">
           {syncStatus === "saving" && "Menyimpan hasil ke SoalKu…"}
           {syncStatus === "saved" && "Hasil tersimpan di SoalKu."}
@@ -401,6 +413,7 @@ export const SessionResultPage: React.FC = () => {
         </div>
 
         {/* 4. Bottom Action Bar */}
+        {restartError && <p role="alert" className="text-sm text-rose-700">{restartError}</p>}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
           <button
             onClick={handleBackToDashboard}
@@ -426,6 +439,7 @@ export const SessionResultPage: React.FC = () => {
           ) : (
             <button
               onClick={handleRestart}
+              disabled={restarting}
               className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-[#84A282]/20 transition"
             >
               <span>Ulangi Latihan</span>

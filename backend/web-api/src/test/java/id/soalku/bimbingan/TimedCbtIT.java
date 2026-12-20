@@ -1,0 +1,165 @@
+package id.soalku.bimbingan;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import id.soalku.auth.JwtService;
+import id.soalku.core.Role;
+import java.security.SecureRandom;
+import java.sql.DriverManager;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+class TimedCbtIT {
+    private static final String PATH = "/api/latihan/cbt-berwaktu";
+    private static final String SCHEMA = "soalku_it_cbt_" + UUID.randomUUID().toString().replace("-", "");
+    private static final String QUESTIONS = """
+            {
+              "tingkat":"SMA","mapel":"Matematika","subjek":"Penjumlahan",
+              "daftarSoal":[{
+                "id":11,"tingkat":"SMA","bagianMateriId":2,"topik":"Penjumlahan","pertanyaan":"1+1?",
+                "opsi":[{"label":"A","teks":"2"},{"label":"B","teks":"3"}],
+                "kunciJawabanIndex":0,"pembahasan":"Dua","kesulitan":"MUDAH"
+              }]
+            }
+            """;
+
+    @Autowired MockMvc http;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired JwtService jwt;
+    @Autowired ObjectMapper json;
+    @MockitoBean Clock clock;
+    private long studentId;
+    private String student;
+    private String otherStudent;
+    private String mentor;
+    private Instant start;
+
+    @DynamicPropertySource
+    static void properties(DynamicPropertyRegistry registry) {
+        byte[] secret = new byte[32];
+        new SecureRandom().nextBytes(secret);
+        registry.add("spring.datasource.url", TimedCbtIT::database);
+        registry.add("spring.datasource.username", () -> System.getenv("SOALKU_TEST_DATABASE_USERNAME"));
+        registry.add("spring.datasource.password", () -> System.getenv("SOALKU_TEST_DATABASE_PASSWORD"));
+        registry.add("spring.datasource.hikari.schema", () -> SCHEMA);
+        registry.add("spring.flyway.default-schema", () -> SCHEMA);
+        registry.add("spring.jpa.properties.hibernate.default_schema", () -> SCHEMA);
+        registry.add("soalku.jwt.secret", () -> Base64.getEncoder().encodeToString(secret));
+    }
+
+    private static String database() {
+        String url = System.getenv("SOALKU_TEST_DATABASE_URL");
+        if (url == null || !url.matches("jdbc:postgresql://(127\\.0\\.0\\.1|localhost):[0-9]+/[a-z0-9_]+_test")) {
+            throw new IllegalStateException("Set SOALKU_TEST_DATABASE_URL to an isolated local test database.");
+        }
+        return url;
+    }
+
+    @AfterAll
+    static void cleanup() throws Exception {
+        try (var connection = DriverManager.getConnection(database(),
+                System.getenv("SOALKU_TEST_DATABASE_USERNAME"), System.getenv("SOALKU_TEST_DATABASE_PASSWORD"));
+             var statement = connection.createStatement()) {
+            statement.execute("DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
+        }
+    }
+
+    @BeforeEach
+    void accounts() {
+        start = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        when(clock.instant()).thenReturn(start);
+        studentId = account(Role.SISWA);
+        student = jwt.issue(studentId, Role.SISWA).accessToken();
+        otherStudent = jwt.issue(account(Role.SISWA), Role.SISWA).accessToken();
+        mentor = jwt.issue(account(Role.MENTOR), Role.MENTOR).accessToken();
+    }
+
+    @Test
+    void draftAndDeadlineResumeAcrossLoginsAndCompletionIsIdempotent() throws Exception {
+        UUID id = UUID.randomUUID();
+        JsonNode created = body(write("/" + id, student, QUESTIONS, 200));
+        assertEquals(start.plusSeconds(900), Instant.parse(created.path("berakhirAt").asText()));
+        write("/" + id + "/jawaban/11", student, "{\"selectedOpsiIndex\":1}", 204);
+        write("/" + id + "/jawaban/11", student, "{\"isRaguRagu\":true}", 204);
+        write("/" + id + "/jawaban/11", student, "{\"selectedOpsiIndex\":0}", 204);
+        when(clock.instant()).thenReturn(start.plusSeconds(40));
+        String otherLogin = jwt.issue(studentId, Role.SISWA).accessToken();
+        JsonNode resumed = body(read("/aktif", otherLogin, 200));
+        assertEquals(id.toString(), resumed.path("id").asText());
+        assertEquals(created.path("berakhirAt"), resumed.path("berakhirAt"));
+        assertEquals(0, resumed.at("/jawaban/11/selectedOpsiIndex").asInt(-1));
+        assertEquals(true, resumed.at("/jawaban/11/isRaguRagu").asBoolean());
+        assertEquals(id.toString(), body(write("/" + UUID.randomUUID(), otherLogin, QUESTIONS, 200)).path("id").asText());
+
+        JsonNode finished = body(write("/" + id + "/selesai", otherLogin, "{}", 200));
+        assertEquals(start.plusSeconds(40), Instant.parse(finished.path("selesaiAt").asText()));
+        assertEquals(finished, body(write("/" + id + "/selesai", student, "{}", 200)));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM hasil_cbt_browser WHERE siswa_id=? AND id_sesi=? AND total_benar=1",
+                Integer.class, studentId, id.toString()));
+        read("/aktif", student, 204);
+    }
+
+    @Test
+    void emptySessionAndUnauthorizedOrExpiredDraftAreRejected() throws Exception {
+        UUID id = UUID.randomUUID();
+        write("/" + id, student, "{\"tingkat\":\"SMA\",\"mapel\":\"MTK\",\"subjek\":\"SMA\",\"daftarSoal\":[]}", 400);
+        write("/" + id, mentor, QUESTIONS, 403);
+        write("/" + id, student, QUESTIONS, 200);
+        read("/" + id, otherStudent, 404);
+        write("/" + id + "/jawaban/11", otherStudent, "{\"selectedOpsiIndex\":0}", 404);
+        write("/" + id + "/jawaban/11", student, "{\"selectedOpsiIndex\":4}", 400);
+        write("/" + id + "/jawaban/999", student, "{\"selectedOpsiIndex\":0}", 400);
+        write("/" + id + "/jawaban/11", student, "{\"selectedOpsiIndex\":0}", 204);
+        when(clock.instant()).thenReturn(start.plusSeconds(900));
+        assertEquals("CBT_EXPIRED", body(write("/" + id + "/jawaban/11", student,
+                "{\"selectedOpsiIndex\":1}", 409)).path("code").asText());
+        JsonNode finished = body(write("/" + id + "/selesai", student, "{}", 200));
+        assertEquals(0, finished.at("/jawaban/11/selectedOpsiIndex").asInt(-1));
+    }
+
+    private long account(Role role) {
+        return jdbc.queryForObject(
+                "INSERT INTO pengguna(nama,email,password_hash,role) VALUES ('CBT test',?,'fixture',?) RETURNING id",
+                Long.class, UUID.randomUUID() + "@example.test", role.name());
+    }
+
+    private MvcResult write(String path, String token, String payload, int code) throws Exception {
+        return http.perform(put(PATH + path).header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().is(code)).andReturn();
+    }
+
+    private MvcResult read(String path, String token, int code) throws Exception {
+        return http.perform(get(PATH + path).header("Authorization", "Bearer " + token))
+                .andExpect(status().is(code)).andReturn();
+    }
+
+    private JsonNode body(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsString());
+    }
+}
