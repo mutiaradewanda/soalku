@@ -2125,7 +2125,7 @@ export const GuruDashboard: React.FC = () => {
 
           {/* RIGHT COLUMN (5/12): Manajemen Kode Undangan */}
           <div className="lg:col-span-5 flex">
-            <div className="w-full bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-6 shadow-sm space-y-4 flex flex-col justify-between">
+            <div className="w-full bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-6 shadow-sm flex flex-col gap-4">
               <div className="flex items-center justify-between border-b border-[#B8CFB3]/60 pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Manajemen Kode Undangan</h3>
@@ -2170,18 +2170,18 @@ export const GuruDashboard: React.FC = () => {
                 </div>
                 {ticketType === "GURU_MAPEL" ? (
                   <div className="flex items-center gap-2 text-[11px]">
-                    <span className="text-slate-600 font-medium">Mapel:</span>
-                    <span className="px-2.5 py-0.5 bg-white border border-[#B8CFB3] rounded-lg font-bold text-[#60795e]">
+                    <span className="text-slate-600 font-medium w-20 shrink-0">Mapel:</span>
+                    <span className="px-2.5 py-1 bg-white border border-[#B8CFB3] rounded-lg font-bold text-[#60795e]">
                       {teacherSubject}
                     </span>
                   </div>
                 ) : (
                   <div className="flex items-center gap-2 text-[11px]">
-                    <span className="text-slate-600 font-medium">Kelas:</span>
+                    <span className="text-slate-600 font-medium w-20 shrink-0">Kelas:</span>
                     <select
                       value={kelasTiketInput}
                       onChange={(e) => setKelasTiketInput(e.target.value)}
-                      className="bg-white border border-[#B8CFB3] text-xs font-bold rounded-lg px-2 py-1 focus:outline-none"
+                      className="flex-1 bg-white border border-[#B8CFB3] text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#84A282]"
                     >
                       {guruJenjang === "SD" ? (
                         <>
@@ -2209,13 +2209,13 @@ export const GuruDashboard: React.FC = () => {
                   </div>
                 )}
                 <div className="pt-1 flex items-center gap-2 text-[11px]">
-                  <span className="text-slate-600 font-medium whitespace-nowrap">Batasan Bab:</span>
+                  <span className="text-slate-600 font-medium w-20 shrink-0 whitespace-nowrap">Batasan Bab:</span>
                   <input
                     type="text"
                     value={targetBabInput}
                     onChange={(e) => setTargetBabInput(e.target.value)}
                     placeholder="Contoh: Bab 1 (opsional)"
-                    className="flex-1 bg-white border border-[#B8CFB3] text-xs rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-[#84A282]"
+                    className="flex-1 bg-white border border-[#B8CFB3] text-xs rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#84A282]"
                   />
                 </div>
               </div>
