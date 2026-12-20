@@ -87,6 +87,7 @@ interface MentorContextType {
   deleteKodeUndangan: (id: string) => Promise<void>;
   salinKodeUndangan: (kode: string) => void;
   redeemKodeUndangan: (kode: string, tingkat: SiswaBinaan["tingkat"]) => Promise<KodeUndangan>;
+  removeConnectedGuru: (kode: string) => void;
 
   // Helper getters
   getPendingCount: () => number;
@@ -107,8 +108,11 @@ const MentorContext = createContext<MentorContextType | undefined>(undefined);
 function simpanKoneksiLokal(tiket: KodeUndangan[]) {
   const koneksi = tiket.map((item) => ({ ...item, guru: item.dibuatOleh }));
   localStorage.setItem("soalku_connected_teachers", JSON.stringify(koneksi));
-  if (koneksi.length) localStorage.setItem("soalku_connected_teacher", JSON.stringify(koneksi[0]));
-  else localStorage.removeItem("soalku_connected_teacher");
+  if (koneksi.length) {
+    localStorage.setItem("soalku_connected_teacher", JSON.stringify(koneksi[0]));
+  } else {
+    localStorage.removeItem("soalku_connected_teacher");
+  }
 }
 
 export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -944,6 +948,42 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   };
 
+  const removeConnectedGuru = (kode: string) => {
+    if (!user || user.role === "guru") return;
+    const clean = kode.trim().toUpperCase();
+    const nextGuru = guruTerhubung.filter((g) => g.kode.toUpperCase() !== clean);
+    setBimbingan((prev) => ({
+      owner: user.id,
+      kodeUndangan: prev?.kodeUndangan ?? [],
+      siswa: prev?.siswa ?? [],
+      guru: nextGuru,
+      offline: prev?.offline ?? true,
+    }));
+    simpanKoneksiLokal(nextGuru);
+
+    setSiswaList((prev) =>
+      prev.map((s) => {
+        const isMe =
+          s.nama.toLowerCase().trim() === user.name.toLowerCase().trim() ||
+          s.nama.toLowerCase().includes(user.name.toLowerCase().trim()) ||
+          user.name.toLowerCase().includes(s.nama.toLowerCase().trim());
+        if (!isMe) return s;
+
+        const nextCodes = (s.kodeUndanganList || []).filter((c) => c.toUpperCase() !== clean);
+        const nextPrimary = nextGuru[0];
+        return {
+          ...s,
+          kodeUndanganList: nextCodes,
+          kodeUndanganTerhubung: nextPrimary?.kode,
+          guruPembimbing: nextPrimary?.dibuatOleh,
+          guruEmail: nextPrimary?.guruEmail,
+          guruId: nextPrimary?.guruId,
+          catatanGuru: nextPrimary ? s.catatanGuru : "",
+        };
+      })
+    );
+  };
+
   const getPendingCount = () => soalList.filter((s) => s.statusReview === "MENUNGGU").length;
   const getApprovedCount = () => soalList.filter((s) => s.statusReview === "DISETUJUI").length;
   const getRejectedCount = () => soalList.filter((s) => s.statusReview === "DITOLAK").length;
@@ -973,6 +1013,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         deleteKodeUndangan,
         salinKodeUndangan,
         redeemKodeUndangan,
+        removeConnectedGuru,
         getPendingCount,
         getApprovedCount,
         getRejectedCount,

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { KeyRound, X, Check, CheckCircle2, AlertCircle, ArrowRight, School } from "lucide-react";
+import { KeyRound, X, Check, CheckCircle2, AlertCircle, ArrowRight, School, Trash2 } from "lucide-react";
 import { useMentor } from "../context/MentorContext";
 
 interface KodeUndanganModalProps {
@@ -15,7 +15,7 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
   studentTingkat,
   onSuccess,
 }) => {
-  const { redeemKodeUndangan, guruTerhubung, bimbinganError } = useMentor();
+  const { redeemKodeUndangan, removeConnectedGuru, guruTerhubung, bimbinganError } = useMentor();
   const [submitting, setSubmitting] = useState(false);
   const [kodeInput, setKodeInput] = useState("");
   const [feedback, setFeedback] = useState<{
@@ -123,9 +123,25 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
                     )}
                   </div>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0">
-                  Aktif
-                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                    Aktif
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      removeConnectedGuru(conn.kode);
+                      setFeedback({
+                        type: "success",
+                        message: `Tiket ${conn.kode} (${conn.dibuatOleh}) berhasil dihapus.`,
+                      });
+                    }}
+                    title="Hapus koneksi tiket ini"
+                    className="p-1.5 rounded-lg text-rose-500 hover:text-white hover:bg-rose-500 border border-rose-200 hover:border-rose-500 transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>
