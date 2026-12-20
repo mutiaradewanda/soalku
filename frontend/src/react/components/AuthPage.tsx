@@ -131,7 +131,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       accentButton: "bg-[#84A282] hover:bg-[#739071] text-white shadow-[#84A282]/25",
       activeTab: "bg-[#84A282] text-white shadow-md shadow-[#84A282]/30",
       focusRing: "focus:ring-[#84A282]",
-      badge: "Siswa SD (Kelas 1 - 6)",
+      badge: "Siswa SD (Kelas 4 - 6)",
       icon: <School className="w-5 h-5 text-[#FEFAF3]" />,
       subtext: "Portal Belajar Ceria & Latihan Adaptif",
     },
@@ -521,14 +521,14 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-medium text-slate-700 mb-1">Kelas (1 - 6)</label>
+                          <label className="block text-xs font-medium text-slate-700 mb-1">Kelas (4 - 6)</label>
                           <select
                             name="sdGrade"
                             value={form.sdGrade}
                             onChange={handleInputChange}
                             className={`w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
                           >
-                            {[1, 2, 3, 4, 5, 6].map((k) => (
+                            {[4, 5, 6].map((k) => (
                               <option key={k} value={`Kelas ${k} SD`}>
                                 Kelas {k} SD
                               </option>
@@ -732,9 +732,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                               >
                                 {form.guruJenjang === "SD" ? (
                                   <>
-                                    <option value="Kelas 1">Kelas 1 SD</option>
-                                    <option value="Kelas 2">Kelas 2 SD</option>
-                                    <option value="Kelas 3">Kelas 3 SD</option>
                                     <option value="Kelas 4">Kelas 4 SD</option>
                                     <option value="Kelas 5">Kelas 5 SD</option>
                                     <option value="Kelas 6">Kelas 6 SD</option>
