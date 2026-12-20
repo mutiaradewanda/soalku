@@ -1908,32 +1908,32 @@ export const GuruDashboard: React.FC = () => {
                 </p>
               </div>
 
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-4 shrink-0">
                 <BannerMiniBook3D badge="Panel Guru" />
-                <div className="flex items-center gap-3">
-                <div className="p-3.5 rounded-2xl bg-white/20 border border-white/30 text-center min-w-[95px] backdrop-blur-md">
-                  <span className="text-2xl font-black text-emerald-300 block">{activeStudents.length}</span>
-                  <span className="text-[10px] font-bold text-emerald-100 uppercase">Siswa Binaan</span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-white/20 border border-white/30 text-center min-w-[95px] backdrop-blur-md">
-                  <span className="text-2xl font-black text-emerald-200 block">{avgAkurasi}</span>
-                  <span className="text-[10px] font-bold text-emerald-100 uppercase">Akurasi Kelas</span>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-white/20 border border-white/30 text-center min-w-[95px] backdrop-blur-md">
-                  <span className="text-2xl font-black text-amber-300 block">{pendingCount}</span>
-                  <span className="text-[10px] font-bold text-amber-100 uppercase">Menunggu Review</span>
-                </div>
+                <div className="flex items-center gap-2.5">
+                  <div className="p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-[100px] backdrop-blur-md">
+                    <span className="text-2xl font-black text-emerald-300 block">{activeStudents.length}</span>
+                    <span className="text-[9.5px] font-bold text-emerald-100 uppercase whitespace-nowrap">Siswa Binaan</span>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-[100px] backdrop-blur-md">
+                    <span className="text-2xl font-black text-emerald-200 block">{avgAkurasi}</span>
+                    <span className="text-[9.5px] font-bold text-emerald-100 uppercase whitespace-nowrap">Akurasi Kelas</span>
+                  </div>
+                  <div className="p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-[108px] backdrop-blur-md">
+                    <span className="text-2xl font-black text-amber-300 block">{pendingCount}</span>
+                    <span className="text-[9.5px] font-bold text-amber-100 uppercase whitespace-nowrap">Menunggu Review</span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Main 2-Column Grid */}
-        <div className="grid lg:grid-cols-12 gap-6 items-start">
-          {/* LEFT COLUMN: Ringkasan Progres Seluruh Siswa Binaan (Use Case 7) */}
-          <div className="lg:col-span-7 space-y-4">
-            <div className="bg-white border border-[#B8CFB3] rounded-3xl p-6 shadow-sm space-y-4">
+        {/* Row 1 Bento Grid 7:5 — Progres Siswa Binaan + Manajemen Kode Undangan */}
+        <div className="grid lg:grid-cols-12 gap-6 items-stretch">
+          {/* LEFT COLUMN (7/12): Ringkasan Progres Seluruh Siswa Binaan */}
+          <div className="lg:col-span-7 flex">
+            <div className="w-full bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-6 shadow-sm space-y-4 flex flex-col">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#B8CFB3]/60 pb-3.5">
                 <div>
                   <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -2123,120 +2123,9 @@ export const GuruDashboard: React.FC = () => {
             </div>
           </div>
 
-          {/* RIGHT COLUMN: Antrean Review Soal Cepat & Kode Undangan */}
-          <div className="lg:col-span-5 space-y-6">
-            {/* 1. Antrean Review Cepat (Use Case 5) */}
-            <div className="bg-white border border-[#B8CFB3] rounded-3xl p-6 shadow-sm space-y-4">
-              <div className="flex items-center justify-between border-b border-[#B8CFB3]/60 pb-3">
-                <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-bold text-slate-900">
-                    Antrean Review Soal AI ({pendingQuestions.length})
-                  </h3>
-                </div>
-                <Link
-                  to="/mentor/review"
-                  className="text-xs font-bold text-[#60795e] hover:text-[#4e634d] flex items-center gap-1 transition"
-                >
-                  <span>Buka Bank Soal</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-
-              {/* Subject Category Dropdown Filter */}
-              <div className="flex items-center gap-2 pb-1">
-                <div className="relative flex-1">
-                  <select
-                    value={roleMode === "GURU_MAPEL" ? teacherSubject : dashboardFilterMapel}
-                    onChange={(e) => setDashboardFilterMapel(e.target.value)}
-                    className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-semibold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
-                  >
-                    {roleMode === "WALI_KELAS" && (
-                      <option value="SEMUA">
-                        Semua Mata Pelajaran ({pendingQuestions.length})
-                      </option>
-                    )}
-                    {availablePendingMapel.map((mapel) => {
-                      const count = pendingQuestions.filter((s) => s.mataPelajaran === mapel).length;
-                      return (
-                        <option key={mapel} value={mapel}>
-                          {mapel} ({count})
-                        </option>
-                      );
-                    })}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-              </div>
-
-              {filteredPendingQuestions.length === 0 ? (
-                <div className="p-6 text-center rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-2">
-                  <CheckCircle2 className="w-8 h-8 text-[#60795e] mx-auto" />
-                  <p className="text-xs text-slate-700 font-semibold">
-                    {dashboardFilterMapel === "SEMUA"
-                      ? "Semua butir soal AI telah ditinjau!"
-                      : `Semua soal untuk mapel ${dashboardFilterMapel} telah ditinjau!`}
-                  </p>
-                  <p className="text-[11px] text-slate-500">
-                    Bank soal aktif untuk siswa telah termutakhirkan secara lengkap.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {filteredPendingQuestions.slice(0, 3).map((soal) => (
-                    <div
-                      key={soal.id}
-                      className="p-4 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] hover:border-[#84A282] space-y-3 text-xs shadow-sm transition"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-bold text-[#60795e] bg-[#F6E2E9] px-2.5 py-0.5 rounded-full border border-[#B8CFB3]">
-                          {soal.tingkat} • {soal.mataPelajaran}
-                        </span>
-                        <span className="text-[10px] text-[#739071] font-bold bg-white px-2 py-0.5 rounded-full border border-[#B8CFB3]">
-                          AI: {soal.aiConfidence}%
-                        </span>
-                      </div>
-
-                      <p className="text-xs font-medium text-slate-800 line-clamp-2 leading-relaxed">
-                        {soal.pertanyaan}
-                      </p>
-
-                      <div className="flex items-center justify-end gap-2 pt-2.5 border-t border-[#B8CFB3]/60">
-                        <button
-                          onClick={() => setEditingSoal(soal)}
-                          className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#FEFAF3] text-slate-700 text-xs font-semibold border border-[#B8CFB3] transition shadow-sm"
-                        >
-                          Edit
-                        </button>
-                        <button
-                          onClick={() => setRejectingSoal(soal)}
-                          className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold border border-rose-200 transition shadow-sm"
-                        >
-                          Tolak
-                        </button>
-                        <button
-                          onClick={() => handleQuickApprove(soal.id)}
-                          className="px-3.5 py-1.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold shadow-sm transition"
-                        >
-                          Setujui
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-
-                  {filteredPendingQuestions.length > 3 && (
-                    <Link
-                      to="/mentor/review"
-                      className="block text-center text-xs font-bold text-[#84A282] hover:text-[#60795e] pt-1"
-                    >
-                      +{filteredPendingQuestions.length - 3} soal lainnya menunggu kurasi di Bank Soal →
-                    </Link>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* 2. Manajemen Kode Undangan (Use Case 6) */}
-            <div className="bg-white border border-[#B8CFB3] rounded-3xl p-6 shadow-sm space-y-4">
+          {/* RIGHT COLUMN (5/12): Manajemen Kode Undangan */}
+          <div className="lg:col-span-5 flex">
+            <div className="w-full bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-6 shadow-sm space-y-4 flex flex-col justify-between">
               <div className="flex items-center justify-between border-b border-[#B8CFB3]/60 pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900">Manajemen Kode Undangan</h3>
@@ -2252,7 +2141,7 @@ export const GuruDashboard: React.FC = () => {
               </div>
 
               <p className="text-[11px] text-slate-500 leading-relaxed">
-                Sesuai PRD Asumsi A3: Kode sekali pakai berlaku 7 hari untuk mengundang siswa ke bimbingan.
+                Buat kode undangan kelas untuk menghubungkan siswa ke bimbingan Anda (berlaku 30 hari).
               </p>
 
               {/* Pilihan Tipe Tiket (Wali Kelas vs Guru Mapel) */}
@@ -2395,6 +2284,133 @@ export const GuruDashboard: React.FC = () => {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Row 2: Antrean Review Soal AI (Full Width) */}
+        <div className="bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-6 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#B8CFB3]/60 pb-3.5">
+            <div>
+              <h3 className="text-base font-bold text-slate-900">
+                Antrean Review Soal AI ({pendingQuestions.length})
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Tinjau dan setujui butir soal hasil ekstraksi AI sebelum masuk ke Bank Soal aktif siswa
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="relative min-w-[210px]">
+                <select
+                  value={roleMode === "GURU_MAPEL" ? teacherSubject : dashboardFilterMapel}
+                  onChange={(e) => setDashboardFilterMapel(e.target.value)}
+                  className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-semibold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
+                >
+                  {roleMode === "WALI_KELAS" && (
+                    <option value="SEMUA">
+                      Semua Mata Pelajaran ({pendingQuestions.length})
+                    </option>
+                  )}
+                  {availablePendingMapel.map((mapel) => {
+                    const count = pendingQuestions.filter((s) => s.mataPelajaran === mapel).length;
+                    return (
+                      <option key={mapel} value={mapel}>
+                        {mapel} ({count})
+                      </option>
+                    );
+                  })}
+                </select>
+                <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+
+              <Link
+                to="/mentor/review"
+                className="text-xs font-bold text-[#60795e] hover:text-[#4e634d] flex items-center gap-1 transition shrink-0 px-3 py-2 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3]"
+              >
+                <span>Buka Bank Soal</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          </div>
+
+          {filteredPendingQuestions.length === 0 ? (
+            <div className="p-5 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] flex flex-col sm:flex-row items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#E8F0E8] text-[#60795e] flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="text-xs text-slate-800 font-bold">
+                    {dashboardFilterMapel === "SEMUA"
+                      ? "Semua butir soal AI telah ditinjau!"
+                      : `Semua soal untuk mapel ${dashboardFilterMapel} telah ditinjau!`}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Bank soal aktif untuk siswa telah termutakhirkan secara lengkap.
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/mentor/review"
+                className="px-4 py-2 rounded-xl bg-white hover:bg-[#E8F0E8] border border-[#B8CFB3] text-xs font-bold text-[#60795e] transition shrink-0"
+              >
+                Lihat Semua Bank Soal →
+              </Link>
+            </div>
+          ) : (
+            <div className="grid md:grid-cols-3 gap-4">
+              {filteredPendingQuestions.slice(0, 3).map((soal) => (
+                <div
+                  key={soal.id}
+                  className="p-4 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] hover:border-[#84A282] space-y-3 text-xs shadow-sm transition flex flex-col justify-between"
+                >
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold text-[#60795e] bg-[#F6E2E9] px-2.5 py-0.5 rounded-full border border-[#B8CFB3]">
+                        {soal.tingkat} • {soal.mataPelajaran}
+                      </span>
+                      <span className="text-[10px] text-[#739071] font-bold bg-white px-2 py-0.5 rounded-full border border-[#B8CFB3]">
+                        AI: {soal.aiConfidence}%
+                      </span>
+                    </div>
+
+                    <p className="text-xs font-medium text-slate-800 line-clamp-2 leading-relaxed">
+                      {soal.pertanyaan}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-2.5 border-t border-[#B8CFB3]/60">
+                    <button
+                      onClick={() => setEditingSoal(soal)}
+                      className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#FEFAF3] text-slate-700 text-xs font-semibold border border-[#B8CFB3] transition shadow-sm"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => setRejectingSoal(soal)}
+                      className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold border border-rose-200 transition shadow-sm"
+                    >
+                      Tolak
+                    </button>
+                    <button
+                      onClick={() => handleQuickApprove(soal.id)}
+                      className="px-3.5 py-1.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold shadow-sm transition"
+                    >
+                      Setujui
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {filteredPendingQuestions.length > 3 && (
+            <Link
+              to="/mentor/review"
+              className="block text-center text-xs font-bold text-[#84A282] hover:text-[#60795e] pt-1"
+            >
+              +{filteredPendingQuestions.length - 3} soal lainnya menunggu kurasi di Bank Soal →
+            </Link>
+          )}
         </div>
       </div>
 
