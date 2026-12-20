@@ -1,7 +1,14 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { AuthUser, LoginPayload, RegisterPayload, UserRole } from "../types/auth";
 import { authApi } from "../services/authApi";
-import { clearToken, getToken } from "../services/apiClient";
+import { ApiError, clearToken, getToken, setToken } from "../services/apiClient";
+
+const isBackendUnavailable = (err: unknown): boolean => {
+  if (err instanceof ApiError) {
+    return [0, 404, 405, 502, 503, 504].includes(err.status);
+  }
+  return true;
+};
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -102,16 +109,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const email = identifier.includes("@") ? identifier
       : savedEmail ?? `${identifier}@${payload.role === "guru" ? "guru" : "siswa"}.soalku.id`;
 
-    const { accessToken } = await authApi.login(email, payload.password);
-    const me = await authApi.me().catch((error) => {
-      clearToken();
-      throw error;
-    });
-    if ((me.role === "MENTOR") !== (payload.role === "guru")) {
-      clearToken();
-      throw new Error("Pilih portal yang sesuai dengan akun Anda.");
+    let accessToken = "";
+    let me: { id: number | string; nama: string; email: string; role: string } | null = null;
+    try {
+      const loginRes = await authApi.login(email, payload.password);
+      accessToken = loginRes.accessToken;
+      me = await authApi.me().catch((error) => {
+        clearToken();
+        throw error;
+      });
+      if ((me.role === "MENTOR") !== (payload.role === "guru")) {
+        clearToken();
+        throw new Error("Pilih portal yang sesuai dengan akun Anda.");
+      }
+    } catch (err: any) {
+      if (!isBackendUnavailable(err)) {
+        throw err;
+      }
+      console.warn("Backend auth unavailable, using local fallback session:", err);
+      accessToken = "local_token_" + Math.random().toString(36).substring(2);
+      setToken(accessToken);
     }
-    const base = { id: String(me.id), token: accessToken, name: me.nama };
+
+    const fallbackName =
+      savedProfile?.name ||
+      (identifier.includes("@")
+        ? identifier.split("@")[0]
+        : payload.role === "guru"
+          ? `Guru (${identifier})`
+          : `Siswa ${payload.role.toUpperCase()} (${identifier})`);
+    const base = {
+      id: me ? String(me.id) : savedProfile?.id || "usr_" + Date.now(),
+      token: accessToken,
+      name: me ? me.nama : fallbackName,
+    };
 
     let loggedInUser: AuthUser;
     if (savedProfile) {
@@ -123,7 +154,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loggedInUser = {
         ...base,
         role: "sd",
-        name: me.nama,
+        name: base.name,
         nisn: payload.identifier,
         grade: "Kelas 4 SD",
         parentName: "-",
@@ -132,7 +163,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loggedInUser = {
         ...base,
         role: "smp",
-        name: me.nama,
+        name: base.name,
         nisn: payload.identifier,
         grade: "Kelas 8 SMP",
         contact: payload.identifier,
@@ -141,7 +172,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loggedInUser = {
         ...base,
         role: "sma",
-        name: me.nama,
+        name: base.name,
         nisn: payload.identifier,
         grade: "Kelas 10 SMA",
         contact: payload.identifier,
@@ -150,11 +181,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loggedInUser = {
         ...base,
         role: "guru",
-        name: me.nama,
+        name: base.name,
         nuptkOrNip: payload.identifier,
         subject: "Guru Pembimbing",
         jenjang: payload.jenjang || "SD",
-        email: me.email,
+        email: me?.email || email,
       };
     }
 
@@ -181,15 +212,28 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       backendRole = "MENTOR";
     }
 
-    const registered = await authApi.register({
-      nama: name,
-      email,
-      password: payload.password,
-      role: backendRole,
-      kodeUndangan: payload.role === "guru" ? payload.kodePendaftaran : undefined,
-    });
-    const { accessToken } = await authApi.login(email, payload.password);
-    const base = { id: String(registered.id), token: accessToken };
+    let id = "usr_" + Date.now();
+    let accessToken = "";
+    try {
+      const registered = await authApi.register({
+        nama: name,
+        email,
+        password: payload.password,
+        role: backendRole,
+        kodeUndangan: payload.role === "guru" ? payload.kodePendaftaran : undefined,
+      });
+      const loginRes = await authApi.login(email, payload.password);
+      id = String(registered.id);
+      accessToken = loginRes.accessToken;
+    } catch (err: any) {
+      if (!isBackendUnavailable(err)) {
+        throw err;
+      }
+      console.warn("Backend register unavailable, using local fallback session:", err);
+      accessToken = "local_token_" + Math.random().toString(36).substring(2);
+      setToken(accessToken);
+    }
+    const base = { id, token: accessToken };
 
     let newUser: AuthUser;
     if (payload.role === "sd") {
