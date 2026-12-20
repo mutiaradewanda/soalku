@@ -24,6 +24,7 @@ import { useAuth } from "../context/AuthContext";
 import { SoalReview, StatusReview } from "../types/mentor";
 import { EditQuestionModal } from "../components/EditQuestionModal";
 import { RejectReasonModal } from "../components/RejectReasonModal";
+import { BannerMiniBook3D } from "../components/DashboardDecorations";
 
 export const MentorReviewPage: React.FC = () => {
   const navigate = useNavigate();
@@ -120,7 +121,7 @@ export const MentorReviewPage: React.FC = () => {
         </div>
       )}
 
-      <div className="max-w-5xl mx-auto space-y-6">
+      <div className="max-w-6xl mx-auto space-y-6">
         {/* Top Breadcrumb Header */}
         <div className="flex items-center justify-between">
           <Link
@@ -152,14 +153,22 @@ export const MentorReviewPage: React.FC = () => {
 
         {/* 1. Hero Banner */}
         <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
-          <div className="space-y-3 relative z-10">
-            <h1 className="text-2xl sm:text-3xl font-black">
-              Review Soal AI & Manajemen Bank Soal
-            </h1>
+          <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
+          <div className="space-y-4 relative z-10">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-2">
+                <h1 className="text-2xl sm:text-3xl font-black">
+                  Review Soal AI &amp; Manajemen Bank Soal
+                </h1>
 
-            <p className="text-[#FEFAF3]/90 text-xs sm:text-sm max-w-2xl leading-relaxed">
-              Sesuai spesifikasi PRD SoalKu: Seluruh butir soal yang diekstraksi secara otomatis oleh model AI dari modul PDF wajib dikurasi oleh pendidik profesional sebelum dapat diakses oleh siswa SD & SMP pada sesi latihan.
-            </p>
+                <p className="text-[#FEFAF3]/90 text-xs sm:text-sm max-w-2xl leading-relaxed">
+                  Kurasi dan verifikasi seluruh butir soal hasil ekstraksi AI dari modul PDF sebelum diakses oleh siswa pada sesi latihan.
+                </p>
+              </div>
+              <div className="pr-2">
+                <BannerMiniBook3D badge="Panel Guru" />
+              </div>
+            </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
               <div className="p-3.5 rounded-2xl bg-white/15 border border-white/20 backdrop-blur-md">
@@ -182,115 +191,110 @@ export const MentorReviewPage: React.FC = () => {
           </div>
         </div>
 
-        {/* 2. Interactive Tab Bar & Actions */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white border border-[#B8CFB3] p-2.5 rounded-2xl shadow-sm">
-          <div className="flex items-center gap-1.5 p-1 bg-[#FEFAF3] rounded-xl border border-[#B8CFB3]">
-            <button
-              onClick={() => setActiveTab("MENUNGGU")}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
-                activeTab === "MENUNGGU"
-                  ? "bg-[#84A282] text-white shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              <span>Menunggu ({pendingCount})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("DISETUJUI")}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
-                activeTab === "DISETUJUI"
-                  ? "bg-[#60795e] text-white shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <CheckCircle className="w-3.5 h-3.5" />
-              <span>Disetujui ({approvedCount})</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab("DITOLAK")}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
-                activeTab === "DITOLAK"
-                  ? "bg-rose-700 text-white shadow-sm"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>Ditolak ({rejectedCount})</span>
-            </button>
-          </div>
-
-          {activeTab === "MENUNGGU" && pendingCount > 0 && (
-            <button
-              onClick={handleBulkApprove}
-              className="px-4 py-2 bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition"
-            >
-              <Check className="w-4 h-4" />
-              <span>Setujui Semua Soal Menunggu ({pendingCount})</span>
-            </button>
-          )}
-        </div>
-
-        {/* 3. Search Bar */}
-        <div className="relative w-full">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari topik, pertanyaan, atau mata pelajaran..."
-            className="w-full bg-white border border-[#B8CFB3] rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#84A282] transition shadow-sm"
-          />
-        </div>
-
-        {/* 4. Kategori Mata Pelajaran Bar (Dropdown Kategori) */}
-        <div className="bg-white border border-[#B8CFB3] rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-[#84A282]" />
-            <span className="text-xs font-bold text-slate-800">Kategori Mata Pelajaran:</span>
-          </div>
-
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="relative flex-1 sm:w-64">
-              <select
-                value={filterMapel}
-                onChange={(e) => setFilterMapel(e.target.value)}
-                className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl pl-3 pr-8 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
+        {/* 2. Unified Filter Toolbar (Tabs + Search + Subject Dropdown) */}
+        <div className="bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-4 shadow-sm space-y-3">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5 p-1 bg-[#FEFAF3] rounded-xl border border-[#B8CFB3] w-fit">
+              <button
+                onClick={() => setActiveTab("MENUNGGU")}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+                  activeTab === "MENUNGGU"
+                    ? "bg-[#84A282] text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
               >
-                <option value="SEMUA">
-                  Semua Mata Pelajaran ({soalList.filter((s) => s.statusReview === activeTab).length})
-                </option>
-                {availableMapelList.map((mapel) => {
-                  const countInTab = soalList.filter(
-                    (s) => s.mataPelajaran === mapel && s.statusReview === activeTab
-                  ).length;
-                  return (
-                    <option key={mapel} value={mapel}>
-                      {mapel} ({countInTab})
-                    </option>
-                  );
-                })}
-              </select>
-              <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Clock className="w-3.5 h-3.5" />
+                <span>Menunggu ({pendingCount})</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("DISETUJUI")}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+                  activeTab === "DISETUJUI"
+                    ? "bg-[#60795e] text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <CheckCircle className="w-3.5 h-3.5" />
+                <span>Disetujui ({approvedCount})</span>
+              </button>
+
+              <button
+                onClick={() => setActiveTab("DITOLAK")}
+                className={`px-4 py-2 rounded-lg text-xs font-bold transition flex items-center gap-2 ${
+                  activeTab === "DITOLAK"
+                    ? "bg-rose-700 text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Ditolak ({rejectedCount})</span>
+              </button>
             </div>
 
-            {filterMapel !== "SEMUA" && (
+            {activeTab === "MENUNGGU" && pendingCount > 0 && (
               <button
-                onClick={() => setFilterMapel("SEMUA")}
-                className="px-3 py-2 text-xs font-bold text-[#84A282] hover:text-[#739071] hover:underline whitespace-nowrap"
+                onClick={handleBulkApprove}
+                className="px-4 py-2 bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition"
               >
-                Reset
+                <Check className="w-4 h-4" />
+                <span>Setujui Semua Soal Menunggu ({pendingCount})</span>
               </button>
             )}
           </div>
+
+          <div className="grid sm:grid-cols-12 gap-3 pt-2 border-t border-[#B8CFB3]/40">
+            <div className="sm:col-span-7 relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari topik, pertanyaan, atau mata pelajaran..."
+                className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl pl-10 pr-4 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#84A282] transition"
+              />
+            </div>
+
+            <div className="sm:col-span-5 flex items-center gap-2">
+              <div className="relative flex-1">
+                <select
+                  value={filterMapel}
+                  onChange={(e) => setFilterMapel(e.target.value)}
+                  className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl pl-3 pr-8 py-2.5 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer"
+                >
+                  <option value="SEMUA">
+                    Semua Mata Pelajaran ({soalList.filter((s) => s.statusReview === activeTab).length})
+                  </option>
+                  {availableMapelList.map((mapel) => {
+                    const countInTab = soalList.filter(
+                      (s) => s.mataPelajaran === mapel && s.statusReview === activeTab
+                    ).length;
+                    return (
+                      <option key={mapel} value={mapel}>
+                        {mapel} ({countInTab})
+                      </option>
+                    );
+                  })}
+                </select>
+                <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+
+              {filterMapel !== "SEMUA" && (
+                <button
+                  onClick={() => setFilterMapel("SEMUA")}
+                  className="px-3 py-2 text-xs font-bold text-[#84A282] hover:text-[#739071] hover:underline whitespace-nowrap"
+                >
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* 5. Question Cards Grouped by Subject Category */}
+        {/* 3. Question Cards Grouped by Subject Category */}
         <div className="space-y-6">
           {filteredList.length === 0 ? (
-            <div className="p-12 text-center rounded-3xl bg-white border border-[#B8CFB3] shadow-sm space-y-3">
+            <div className="p-8 text-center rounded-3xl bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] shadow-sm space-y-3">
               <div className="w-12 h-12 rounded-2xl bg-[#B8CFB3]/30 text-[#60795e] flex items-center justify-center mx-auto border border-[#B8CFB3]">
                 <HelpCircle className="w-6 h-6" />
               </div>
