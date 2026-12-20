@@ -30,10 +30,11 @@ export const PilihLatihanPage: React.FC = () => {
   const { user, getDashboardRoute } = useAuth();
   const { startSession } = useQuiz();
 
-  const modeParam = searchParams.get("mode") as ModeLatihan | null;
+  const modeParam = searchParams.get("mode");
+  const normalizedMode = modeParam === "KELEMAHAN" ? "FOKUS_KELEMAHAN" : modeParam;
   const initialMode: ModeLatihan =
-    modeParam && ["ACAK", "BERWAKTU", "FOKUS_KELEMAHAN"].includes(modeParam)
-      ? modeParam
+    normalizedMode && ["ACAK", "BERWAKTU", "FOKUS_KELEMAHAN"].includes(normalizedMode)
+      ? (normalizedMode as ModeLatihan)
       : "FOKUS_KELEMAHAN";
 
   const [selectedMode, setSelectedMode] = useState<ModeLatihan>(initialMode);

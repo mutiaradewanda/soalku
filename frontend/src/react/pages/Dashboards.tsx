@@ -446,14 +446,7 @@ export const SdDashboard: React.FC = () => {
               <div className="grid grid-cols-2 gap-2.5 flex-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (sdMateriList.length === 0) {
-                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
-                      fileInputRef.current?.click();
-                      return;
-                    }
-                    navigate("/latihan/pilih?mode=ACAK");
-                  }}
+                  onClick={() => navigate("/latihan/pilih?mode=ACAK")}
                   className="p-3 rounded-2xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] border-b-2 border-b-[#9BB699] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
                   <div className="w-7 h-7 rounded-lg bg-[#84A282]/15 text-[#60795e] flex items-center justify-center">
@@ -466,14 +459,7 @@ export const SdDashboard: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (sdMateriList.length === 0) {
-                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
-                      fileInputRef.current?.click();
-                      return;
-                    }
-                    navigate("/latihan/pilih?mode=BERWAKTU");
-                  }}
+                  onClick={() => navigate("/latihan/pilih?mode=BERWAKTU")}
                   className="p-3 rounded-2xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] border-b-2 border-b-[#9BB699] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
                   <div className="w-7 h-7 rounded-lg bg-[#84A282]/15 text-[#60795e] flex items-center justify-center">
@@ -486,14 +472,7 @@ export const SdDashboard: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (sdMateriList.length === 0) {
-                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
-                      fileInputRef.current?.click();
-                      return;
-                    }
-                    navigate("/latihan/pilih?mode=KELEMAHAN");
-                  }}
+                  onClick={() => navigate("/latihan/pilih?mode=FOKUS_KELEMAHAN")}
                   className="p-3 rounded-2xl bg-[#F6E2E9]/50 hover:bg-[#F6E2E9] border border-[#B8CFB3] border-b-2 border-b-[#D99BB2] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
                   <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center">
@@ -1107,14 +1086,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               <div className="grid grid-cols-2 gap-2.5 flex-1">
                 <button
                   type="button"
-                  onClick={() => {
-                    if (smpMateriList.length === 0) {
-                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
-                      fileInputRef.current?.click();
-                      return;
-                    }
-                    navigate("/latihan/pilih?mode=ACAK");
-                  }}
+                  onClick={() => navigate("/latihan/pilih?mode=ACAK")}
                   className="p-3 rounded-2xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] border-b-2 border-b-[#9BB699] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
                   <div className="w-7 h-7 rounded-lg bg-[#84A282]/15 text-[#60795e] flex items-center justify-center">
@@ -1127,14 +1099,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (smpMateriList.length === 0) {
-                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
-                      fileInputRef.current?.click();
-                      return;
-                    }
-                    navigate("/latihan/pilih?mode=BERWAKTU");
-                  }}
+                  onClick={() => navigate("/latihan/pilih?mode=BERWAKTU")}
                   className="p-3 rounded-2xl bg-[#FEFAF3] hover:bg-[#E8F0E8] border border-[#B8CFB3] border-b-2 border-b-[#9BB699] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
                   <div className="w-7 h-7 rounded-lg bg-[#84A282]/15 text-[#60795e] flex items-center justify-center">
@@ -1147,14 +1112,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (smpMateriList.length === 0) {
-                      setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
-                      fileInputRef.current?.click();
-                      return;
-                    }
-                    navigate("/latihan/pilih?mode=KELEMAHAN");
-                  }}
+                  onClick={() => navigate("/latihan/pilih?mode=FOKUS_KELEMAHAN")}
                   className="p-3 rounded-2xl bg-[#F6E2E9]/50 hover:bg-[#F6E2E9] border border-[#B8CFB3] border-b-2 border-b-[#D99BB2] text-left transition flex flex-col justify-between gap-2 hover:-translate-y-0.5"
                 >
                   <div className="w-7 h-7 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center">
