@@ -31,7 +31,7 @@ const loadLocalTiketList = (): KodeUndangan[] => {
 const saveLocalTiketList = (list: KodeUndangan[]) => {
   try {
     localStorage.setItem(LOCAL_TIKET_KEY, JSON.stringify(list));
-  } catch {}
+  } catch { }
 };
 import {
   SoalReview,
@@ -177,35 +177,35 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     if (!user || user.role !== "guru") return [];
     const baseList = aktif?.offline
       ? siswaList.filter((s) => {
-          const teacherCodes = new Set(kodeUndanganList.map((k) => k.kode.toUpperCase()));
-          const studentCodes = [
-            ...(s.kodeUndanganList || []),
-            ...(s.kodeUndanganTerhubung ? [s.kodeUndanganTerhubung] : []),
-          ].map((c) => c.toUpperCase());
-          const matchesTicket = studentCodes.some((c) => teacherCodes.has(c));
-          const matchesTeacher =
-            (s.guruId && s.guruId === user.id) ||
-            (s.guruEmail && (user as any).email && s.guruEmail.toLowerCase() === (user as any).email.toLowerCase()) ||
-            (s.guruPembimbing && s.guruPembimbing.toLowerCase().trim() === user.name.toLowerCase().trim());
-          let matchesLocalConn = false;
-          try {
-            const raw = localStorage.getItem("soalku_connected_teachers");
-            if (raw) {
-              const conns: any[] = JSON.parse(raw);
-              matchesLocalConn = conns.some((c) => {
-                if (!c?.kode || !teacherCodes.has(String(c.kode).toUpperCase())) return false;
-                if (c.studentName) {
-                  return (
-                    s.nama.toLowerCase().trim() === String(c.studentName).toLowerCase().trim() ||
-                    s.nama.toLowerCase().includes(String(c.studentName).toLowerCase().trim())
-                  );
-                }
-                return !c.targetTingkat || c.targetTingkat === "SEMUA" || c.targetTingkat === s.tingkat;
-              });
-            }
-          } catch {}
-          return matchesTicket || matchesTeacher || matchesLocalConn;
-        })
+        const teacherCodes = new Set(kodeUndanganList.map((k) => k.kode.toUpperCase()));
+        const studentCodes = [
+          ...(s.kodeUndanganList || []),
+          ...(s.kodeUndanganTerhubung ? [s.kodeUndanganTerhubung] : []),
+        ].map((c) => c.toUpperCase());
+        const matchesTicket = studentCodes.some((c) => teacherCodes.has(c));
+        const matchesTeacher =
+          (s.guruId && s.guruId === user.id) ||
+          (s.guruEmail && (user as any).email && s.guruEmail.toLowerCase() === (user as any).email.toLowerCase()) ||
+          (s.guruPembimbing && s.guruPembimbing.toLowerCase().trim() === user.name.toLowerCase().trim());
+        let matchesLocalConn = false;
+        try {
+          const raw = localStorage.getItem("soalku_connected_teachers");
+          if (raw) {
+            const conns: any[] = JSON.parse(raw);
+            matchesLocalConn = conns.some((c) => {
+              if (!c?.kode || !teacherCodes.has(String(c.kode).toUpperCase())) return false;
+              if (c.studentName) {
+                return (
+                  s.nama.toLowerCase().trim() === String(c.studentName).toLowerCase().trim() ||
+                  s.nama.toLowerCase().includes(String(c.studentName).toLowerCase().trim())
+                );
+              }
+              return !c.targetTingkat || c.targetTingkat === "SEMUA" || c.targetTingkat === s.tingkat;
+            });
+          }
+        } catch { }
+        return matchesTicket || matchesTeacher || matchesLocalConn;
+      })
       : (aktif?.siswa ?? []);
     return baseList.map((siswa) => ({
       ...siswa,
@@ -345,10 +345,10 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       prev.map((s) =>
         s.id === soalId
           ? {
-              ...s,
-              statusReview: "DISETUJUI",
-              reviewer,
-            }
+            ...s,
+            statusReview: "DISETUJUI",
+            reviewer,
+          }
           : s
       )
     );
@@ -363,11 +363,11 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       prev.map((s) =>
         s.id === soalId
           ? {
-              ...s,
-              statusReview: "DITOLAK",
-              catatanReviewer: alasan,
-              reviewer,
-            }
+            ...s,
+            statusReview: "DITOLAK",
+            catatanReviewer: alasan,
+            reviewer,
+          }
           : s
       )
     );
@@ -520,10 +520,10 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           mataPelajaran: topikNama.toLowerCase().includes("inggris")
             ? "Bahasa Inggris"
             : topikNama.toLowerCase().includes("matematika")
-            ? "Matematika"
-            : topikNama.toLowerCase().includes("ipa") || topikNama.toLowerCase().includes("darah")
-            ? "IPA Terpadu"
-            : "Latihan Adaptif",
+              ? "Matematika"
+              : topikNama.toLowerCase().includes("ipa") || topikNama.toLowerCase().includes("darah")
+                ? "IPA Terpadu"
+                : "Latihan Adaptif",
           tingkat: "SMP",
           totalDikerjakan: 20,
           totalBenar: Math.round((skor / 100) * 20),
@@ -649,7 +649,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                 connectedGuruId = matching[0].guruId || connectedGuruId;
               }
             }
-          } catch {}
+          } catch { }
 
           return {
             ...siswa,
@@ -702,7 +702,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
               connectedGuruId = parsed.guruId;
             }
           }
-        } catch {}
+        } catch { }
 
         const newSiswaObj: SiswaBinaan = {
           id: "sis-" + Date.now(),
@@ -719,9 +719,8 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           akurasiRataRata: sesi.skor,
           topikKelemahan: isLulus ? "Tidak ada (Tuntas)" : `${topikTitle} (${sesi.skor}%)`,
           statusRemedial: isLulus ? ("Tuntas" as const) : ("Perlu Remedial" as const),
-          catatanGuru: `Siswa mengerjakan modul ${topikTitle} dengan nilai ${sesi.skor}. ${
-            isLulus ? "Capaian tuntas." : "Diwajibkan mengikuti remedial adaptif."
-          }`,
+          catatanGuru: `Siswa mengerjakan modul ${topikTitle} dengan nilai ${sesi.skor}. ${isLulus ? "Capaian tuntas." : "Diwajibkan mengikuti remedial adaptif."
+            }`,
           terakhirAktif: nowTime,
           kodeUndanganTerhubung: connectedCode,
           kodeUndanganList: connectedCodes,
