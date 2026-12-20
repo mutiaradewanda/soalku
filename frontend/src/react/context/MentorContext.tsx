@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
+import { useAuth } from "./AuthContext";
+import { bimbinganApi, keSiswaBinaan } from "../services/bimbinganApi";
 import {
   SoalReview,
   SiswaBinaan,
@@ -11,6 +13,9 @@ interface MentorContextType {
   soalList: SoalReview[];
   siswaList: SiswaBinaan[];
   kodeUndanganList: KodeUndangan[];
+  siswaBinaanServer: SiswaBinaan[];
+  guruTerhubung: KodeUndangan[];
+  bimbinganError: string | null;
   topikEvaluasiList: TopikEvaluasi[];
 
   // Soal Review Actions
@@ -46,24 +51,10 @@ interface MentorContextType {
   getSiswaByNama: (nama: string) => SiswaBinaan | undefined;
 
   // Kode Undangan Actions
-  createKodeUndangan: (
-    targetTingkat?: "SD" | "SMP" | "SMA" | "SEMUA",
-    customPrefix?: string,
-    dibuatOleh?: string,
-    guruEmail?: string,
-    guruId?: string,
-    tipeTiket?: "WALI_KELAS" | "GURU_MAPEL",
-    mapelTiket?: string,
-    kelasTiket?: string,
-    targetBab?: string
-  ) => KodeUndangan;
-  deleteKodeUndangan: (idOrKode: string) => void;
+  createKodeUndangan: (request: Parameters<typeof bimbinganApi.buat>[0]) => Promise<KodeUndangan>;
+  deleteKodeUndangan: (id: string) => Promise<void>;
   salinKodeUndangan: (kode: string) => void;
-  redeemKodeUndangan: (
-    kode: string,
-    studentTingkat?: "SD" | "SMP" | "SMA",
-    studentNama?: string
-  ) => { success: boolean; message: string; kodeObj?: KodeUndangan };
+  redeemKodeUndangan: (kode: string, tingkat: SiswaBinaan["tingkat"]) => Promise<KodeUndangan>;
 
   // Helper getters
   getPendingCount: () => number;
@@ -73,15 +64,20 @@ interface MentorContextType {
 
 const STORAGE_KEY_SOAL = "soalku_bank_soal_review";
 const STORAGE_KEY_SISWA = "soalku_siswa_binaan";
-const STORAGE_KEY_KODE = "soalku_kode_undangan";
 const STORAGE_KEY_TOPIK = "soalku_mentor_topik_evaluasi";
 
 const INITIAL_SOAL_LIST: SoalReview[] = [];
 const INITIAL_SISWA_LIST: SiswaBinaan[] = [];
-const INITIAL_KODE_UNDANGAN: KodeUndangan[] = [];
 const INITIAL_TOPIK_EVALUASI: TopikEvaluasi[] = [];
 
 const MentorContext = createContext<MentorContextType | undefined>(undefined);
+
+function simpanKoneksiLokal(tiket: KodeUndangan[]) {
+  const koneksi = tiket.map((item) => ({ ...item, guru: item.dibuatOleh }));
+  localStorage.setItem("soalku_connected_teachers", JSON.stringify(koneksi));
+  if (koneksi.length) localStorage.setItem("soalku_connected_teacher", JSON.stringify(koneksi[0]));
+  else localStorage.removeItem("soalku_connected_teacher");
+}
 
 export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [soalList, setSoalList] = useState<SoalReview[]>(() => {
@@ -128,21 +124,65 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   });
 
-  const [kodeUndanganList, setKodeUndanganList] = useState<KodeUndangan[]>(() => {
+  const { user } = useAuth();
+  const [bimbingan, setBimbingan] = useState<{
+    owner: string;
+    kodeUndangan: KodeUndangan[];
+    siswa: SiswaBinaan[];
+    guru: KodeUndangan[];
+  } | null>(null);
+  const [bimbinganError, setBimbinganError] = useState<string | null>(null);
+  const aktif = bimbingan?.owner === user?.id ? bimbingan : null;
+  const kodeUndanganList = aktif?.kodeUndangan ?? [];
+  const guruTerhubung = aktif?.guru ?? [];
+  const [catatan, setCatatan] = useState<{ owner: string; isi: Record<string, string> } | null>(null);
+  const siswaBinaanServer = (aktif?.siswa ?? []).map((siswa) => ({
+    ...siswa,
+    catatanGuru: catatan?.owner === user?.id ? catatan?.isi[siswa.id] ?? "" : "",
+  }));
+
+  useEffect(() => {
+    if (user?.role !== "guru") return;
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_KODE);
-      if (saved) {
-        const parsed: KodeUndangan[] = JSON.parse(saved);
-        // Purge legacy mock codes
-        return parsed.filter(
-          (k) => !["kod-1", "kod-2", "kod-3"].includes(k.id)
-        );
-      }
-      return INITIAL_KODE_UNDANGAN;
-    } catch {
-      return INITIAL_KODE_UNDANGAN;
+      const saved = localStorage.getItem(`soalku_catatan_guru_${user.id}`);
+      setCatatan({ owner: user.id, isi: saved ? JSON.parse(saved) : {} });
+    } catch (error) {
+      console.warn("Gagal memuat catatan guru di browser.", error);
     }
-  });
+  }, [user?.id, user?.role]);
+
+  useEffect(() => {
+    let active = true;
+    let sequence = 0;
+    setBimbinganError(null);
+    localStorage.removeItem("soalku_connected_teacher");
+    localStorage.removeItem("soalku_connected_teachers");
+
+    if (!user) return;
+    const refresh = async () => {
+      const request = ++sequence;
+      try {
+        const [kodeUndangan, siswa, guru] = user.role === "guru"
+          ? await Promise.all([bimbinganApi.undangan(), bimbinganApi.siswa(), Promise.resolve([])])
+          : [[], [], await bimbinganApi.guru()];
+        if (active && request === sequence) {
+          setBimbingan({ owner: user.id, kodeUndangan, siswa: siswa.map(keSiswaBinaan), guru });
+          simpanKoneksiLokal(guru);
+          setBimbinganError(null);
+        }
+      } catch (error) {
+        if (active && request === sequence) {
+          setBimbinganError(error instanceof Error ? error.message : "Gagal memuat data bimbingan.");
+        }
+      }
+    };
+    void refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [user]);
 
   const [topikEvaluasiList, setTopikEvaluasiList] = useState<TopikEvaluasi[]>(() => {
     try {
@@ -165,10 +205,6 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_SISWA, JSON.stringify(siswaList));
   }, [siswaList]);
-
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_KODE, JSON.stringify(kodeUndanganList));
-  }, [kodeUndanganList]);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY_TOPIK, JSON.stringify(topikEvaluasiList));
@@ -241,15 +277,19 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const resetBankSoal = () => {
     setSoalList(INITIAL_SOAL_LIST);
     setSiswaList(INITIAL_SISWA_LIST);
-    setKodeUndanganList(INITIAL_KODE_UNDANGAN);
     localStorage.removeItem(STORAGE_KEY_SOAL);
     localStorage.removeItem(STORAGE_KEY_SISWA);
-    localStorage.removeItem(STORAGE_KEY_KODE);
   };
 
-  const updateCatatanSiswa = (siswaId: string, catatan: string) => {
+  const updateCatatanSiswa = (siswaId: string, isiCatatan: string) => {
+    if (user?.role === "guru" && siswaBinaanServer.some((siswa) => siswa.id === siswaId)) {
+      const isi = { ...(catatan?.owner === user.id ? catatan.isi : {}), [siswaId]: isiCatatan };
+      localStorage.setItem(`soalku_catatan_guru_${user.id}`, JSON.stringify(isi));
+      setCatatan({ owner: user.id, isi });
+      return;
+    }
     setSiswaList((prev) =>
-      prev.map((sis) => (sis.id === siswaId ? { ...sis, catatanGuru: catatan } : sis))
+      prev.map((sis) => (sis.id === siswaId ? { ...sis, catatanGuru: isiCatatan } : sis))
     );
   };
 
@@ -591,187 +631,36 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   };
 
-  const createKodeUndangan = (
-    targetTingkat: "SD" | "SMP" | "SMA" | "SEMUA" = "SMP",
-    customPrefix: string = "GURU",
-    dibuatOleh: string = "Guru Pembimbing",
-    guruEmail?: string,
-    guruId?: string,
-    tipeTiket: "WALI_KELAS" | "GURU_MAPEL" = "WALI_KELAS",
-    mapelTiket?: string,
-    kelasTiket?: string,
-    targetBab?: string
-  ): KodeUndangan => {
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    const prefix = tipeTiket === "GURU_MAPEL" ? (mapelTiket ? mapelTiket.substring(0, 3).toUpperCase() : "MAPEL") : customPrefix;
-    const newKode: KodeUndangan = {
-      id: `kod-${Date.now()}`,
-      kode: `${prefix}-${targetTingkat}-${randomSuffix}`,
-      status: "AKTIF",
-      expiredAt: "7 Hari (Sekali Pakai)",
-      dibuatOleh,
-      guruEmail,
-      guruId,
-      targetTingkat,
-      tipeTiket,
-      mapelTiket,
-      kelasTiket,
-      targetBab: targetBab?.trim() || undefined,
-      totalDipakai: 0,
-    };
-
-    setKodeUndanganList((prev) => [newKode, ...prev]);
-    return newKode;
+  const createKodeUndangan: MentorContextType["createKodeUndangan"] = async (request) => {
+    if (!user) throw new Error("Masuk sebagai guru untuk menerbitkan kode.");
+    const tiket = await bimbinganApi.buat(request);
+    setBimbingan((prev) => ({
+      owner: user.id,
+      kodeUndangan: [tiket, ...(prev?.owner === user.id ? prev.kodeUndangan.filter((item) => item.id !== tiket.id) : [])],
+      siswa: prev?.owner === user.id ? prev.siswa : [],
+      guru: [],
+    }));
+    return tiket;
   };
 
-  const deleteKodeUndangan = (idOrKode: string) => {
-    setKodeUndanganList((prev) =>
-      prev.filter((k) => k.id !== idOrKode && k.kode !== idOrKode)
-    );
+  const deleteKodeUndangan = async (id: string) => {
+    await bimbinganApi.cabut(id);
+    setBimbingan((prev) => prev && prev.owner === user?.id
+      ? { ...prev, kodeUndangan: prev.kodeUndangan.filter((tiket) => tiket.id !== id) }
+      : prev);
   };
 
   const salinKodeUndangan = (kode: string) => {
     navigator.clipboard?.writeText(kode);
   };
 
-  const redeemKodeUndangan = (
-    kodeInput: string,
-    studentTingkat?: "SD" | "SMP" | "SMA",
-    studentNama?: string
-  ): { success: boolean; message: string; kodeObj?: KodeUndangan } => {
-    const clean = kodeInput.trim().toUpperCase();
-    if (!clean) {
-      return { success: false, message: "Silakan masukkan kode undangan." };
-    }
-
-    const found = kodeUndanganList.find((k) => k.kode.toUpperCase() === clean);
-    if (!found) {
-      return {
-        success: false,
-        message: "Kode undangan tidak ditemukan atau belum didaftarkan guru.",
-      };
-    }
-
-    if (found.status !== "AKTIF") {
-      return {
-        success: false,
-        message: "Kode undangan ini sudah tidak aktif.",
-      };
-    }
-
-    if (studentTingkat && found.targetTingkat !== "SEMUA" && found.targetTingkat !== studentTingkat) {
-      return {
-        success: false,
-        message: `Kode ini khusus untuk jenjang ${found.targetTingkat}. Akun Anda terdaftar di jenjang ${studentTingkat}.`,
-      };
-    }
-
-    // Increment usage
-    setKodeUndanganList((prev) =>
-      prev.map((k) => (k.id === found.id ? { ...k, totalDipakai: (k.totalDipakai || 0) + 1 } : k))
-    );
-
-    // Hubungkan siswa ke profil guru
-    const targetName =
-      studentNama ||
-      (studentTingkat === "SD"
-        ? "Siswa SD"
-        : studentTingkat === "SMA"
-          ? "Siswa SMA"
-          : "Siswa SMP");
-    const targetTingkat = studentTingkat || (found.targetTingkat !== "SEMUA" ? found.targetTingkat : "SMP");
-
-    setSiswaList((prev) => {
-      let foundStudent = false;
-      const updated = prev.map((s) => {
-        if (
-          s.nama.toLowerCase().trim() === targetName.toLowerCase().trim() ||
-          s.nama.toLowerCase().includes(targetName.toLowerCase()) ||
-          targetName.toLowerCase().includes(s.nama.toLowerCase())
-        ) {
-          foundStudent = true;
-          const existingCodes = Array.isArray(s.kodeUndanganList) ? s.kodeUndanganList : [];
-          const updatedCodes = existingCodes.includes(found.kode)
-            ? existingCodes
-            : [...existingCodes, found.kode];
-          return {
-            ...s,
-            tingkat: targetTingkat,
-            kodeUndanganTerhubung: found.kode,
-            kodeUndanganList: updatedCodes,
-            guruPembimbing: found.dibuatOleh,
-            guruEmail: found.guruEmail,
-            guruId: found.guruId,
-            terakhirAktif: "Baru saja terhubung",
-          };
-        }
-        return s;
-      });
-
-      if (!foundStudent) {
-        const newStudent: SiswaBinaan = {
-          id: "sis-" + Date.now(),
-          nama: targetName,
-          kelas:
-            targetTingkat === "SD"
-              ? "Kelas 4 SD"
-              : targetTingkat === "SMA"
-                ? "Kelas 10 SMA"
-                : "Kelas 8-A SMP",
-          tingkat: targetTingkat,
-          avatarColor: targetTingkat === "SD" ? "bg-amber-500" : "bg-[#84A282]",
-          totalLatihan: 0,
-          akurasiRataRata: 0,
-          topikKelemahan: "Belum ada riwayat",
-          statusRemedial: "Bimbingan",
-          catatanGuru: `Siswa baru terhubung melalui kode undangan ${found.kode}.`,
-          terakhirAktif: "Baru saja terhubung",
-          kodeUndanganTerhubung: found.kode,
-          kodeUndanganList: [found.kode],
-          guruPembimbing: found.dibuatOleh,
-          guruEmail: found.guruEmail,
-          guruId: found.guruId,
-          riwayatPengerjaan: [],
-        };
-        return [newStudent, ...prev];
-      }
-      return updated;
-    });
-
-    try {
-      const newConn = {
-        kode: found.kode,
-        guru: found.dibuatOleh,
-        guruEmail: found.guruEmail,
-        guruId: found.guruId,
-        targetTingkat: found.targetTingkat,
-        tipeTiket: found.tipeTiket,
-        mapelTiket: found.mapelTiket,
-        kelasTiket: found.kelasTiket,
-        targetBab: found.targetBab,
-        studentName: targetName,
-        connectedAt: new Date().toISOString(),
-      };
-      localStorage.setItem("soalku_connected_teacher", JSON.stringify(newConn));
-
-      const rawList = localStorage.getItem("soalku_connected_teachers");
-      const existingList: any[] = rawList ? JSON.parse(rawList) : [];
-      const filteredList = existingList.filter(
-        (c) => c.kode?.toUpperCase() !== found.kode.toUpperCase()
-      );
-      localStorage.setItem(
-        "soalku_connected_teachers",
-        JSON.stringify([newConn, ...filteredList])
-      );
-    } catch (e) {
-      console.error("Gagal menyimpan koneksi guru ke localStorage", e);
-    }
-
-    return {
-      success: true,
-      message: `Selamat! Kamu berhasil terhubung ke kelas bimbingan ${found.dibuatOleh}! Nilai modul akan otomatis masuk ke laporan guru.`,
-      kodeObj: found,
-    };
+  const redeemKodeUndangan: MentorContextType["redeemKodeUndangan"] = async (kode, tingkat) => {
+    if (!user || user.role === "guru") throw new Error("Masuk sebagai siswa untuk menggunakan kode.");
+    const tiket = await bimbinganApi.hubungkan(kode, tingkat, user.grade);
+    const guru = await bimbinganApi.guru();
+    setBimbingan({ owner: user.id, kodeUndangan: [], siswa: [], guru });
+    simpanKoneksiLokal(guru);
+    return tiket;
   };
 
   const getPendingCount = () => soalList.filter((s) => s.statusReview === "MENUNGGU").length;
@@ -784,6 +673,9 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         soalList,
         siswaList,
         kodeUndanganList,
+        siswaBinaanServer,
+        guruTerhubung,
+        bimbinganError,
         topikEvaluasiList,
         approveSoal,
         rejectSoal,

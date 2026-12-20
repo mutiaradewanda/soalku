@@ -64,6 +64,12 @@ export const QuizPage: React.FC = () => {
     return () => clearInterval(interval);
   }, [currentSession, decrementTimer]);
 
+  useEffect(() => {
+    if (currentSession?.status === "SELESAI" && !isAutoSubmitting) {
+      navigate("/latihan/hasil", { replace: true });
+    }
+  }, [currentSession?.status, isAutoSubmitting, navigate]);
+
   // Request Fullscreen Function
   const requestFullscreenMode = async () => {
     try {
@@ -215,14 +221,9 @@ export const QuizPage: React.FC = () => {
       if (!currentSoal) return;
 
       const key = e.key.toUpperCase();
-      if (key === "A" && currentSoal.opsi.length >= 1) {
-        answerQuestion(currentSoal.id, 0);
-      } else if (key === "B" && currentSoal.opsi.length >= 2) {
-        answerQuestion(currentSoal.id, 1);
-      } else if (key === "C" && currentSoal.opsi.length >= 3) {
-        answerQuestion(currentSoal.id, 2);
-      } else if (key === "D" && currentSoal.opsi.length >= 4) {
-        answerQuestion(currentSoal.id, 3);
+      const opsiIndex = currentSoal.opsi.findIndex((opsi) => opsi.label === key);
+      if (opsiIndex !== -1) {
+        answerQuestion(currentSoal.id, opsiIndex);
       } else if (key === "ENTER") {
         if (currentIndex < currentSession.daftarSoal.length - 1) {
           setCurrentIndex((prev) => prev + 1);

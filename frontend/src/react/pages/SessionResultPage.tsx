@@ -1,3 +1,4 @@
+import { bimbinganApi } from "../services/bimbinganApi";
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
@@ -30,13 +31,32 @@ export const SessionResultPage: React.FC = () => {
   const [filterMode, setFilterMode] = useState<"ALL" | "SALAH" | "BENAR">("ALL");
   const [expandedSoalId, setExpandedSoalId] = useState<number | null>(null);
   const [hasRecordedRemedial, setHasRecordedRemedial] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [syncStatus, setSyncStatus] = useState<"saving" | "saved" | "failed">("saving");
+
+  const ownerId = user && user.role !== "guru" && currentSession?.ownerId === user.id ? user.id : undefined;
+  const syncId = currentSession?.status === "SELESAI" ? currentSession.syncId : undefined;
+  const canSync = Boolean(ownerId && syncId);
+
+  useEffect(() => {
+    if (!ownerId || !syncId || !currentSession) return;
+    let active = true;
+    setSyncStatus("saving");
+    bimbinganApi.hasil(syncId, ownerId, currentSession).then(() => {
+      if (active) setSyncStatus("saved");
+    }).catch((error) => {
+      console.warn("Gagal menyimpan hasil CBT ke backend.", error);
+      if (active) setSyncStatus("failed");
+    });
+    return () => { active = false; };
+  }, [ownerId, syncId, currentSession, retry]);
 
   // Standar KKM 70: Nilai 70 ke atas dinyatakan tuntas / lulus remedial
   const skor = currentSession?.skor || 0;
   const isLulus = skor >= 70;
 
   useEffect(() => {
-    if (currentSession && !hasRecordedRemedial) {
+    if (currentSession?.status === "SELESAI" && !hasRecordedRemedial) {
       const studentName = user?.name || "Siswa";
       const topic =
         currentSession.daftarSoal[0]?.topik || currentSession.subjek || "Modul Belajar";
@@ -95,6 +115,20 @@ export const SessionResultPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-transparent text-slate-800 p-4 sm:p-6 md:p-10 relative overflow-hidden">
+      {canSync && (
+        <div role="status" className="rounded-xl bg-white px-4 py-3 text-sm text-slate-700">
+          {syncStatus === "saving" && "Menyimpan hasil ke SoalKu…"}
+          {syncStatus === "saved" && "Hasil tersimpan di SoalKu."}
+          {syncStatus === "failed" && (
+            <>
+              Sinkronisasi tertunda. Jika sesi masuk kedaluwarsa, masuk lagi dengan akun yang sama.{" "}
+              <button type="button" className="font-semibold underline" onClick={() => setRetry((value) => value + 1)}>
+                Coba sinkronkan lagi
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {/* Background Glow */}
       <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#B8CFB3]/30 rounded-full blur-3xl pointer-events-none"></div>
 

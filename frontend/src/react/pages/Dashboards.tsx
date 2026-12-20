@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from "react";
+import React, { useState, useRef, useMemo, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useMateri } from "../context/MateriContext";
@@ -62,26 +62,12 @@ export const SdDashboard: React.FC = () => {
   const { user, logout } = useAuth();
   const { materiList, deleteMateri, uploadMateri, addDefaultMathModule } = useMateri();
   const { startSession } = useQuiz();
-  const { getSiswaByNama } = useMentor();
-
+  const { getSiswaByNama, guruTerhubung } = useMentor();
   const currentSiswa = user?.name ? getSiswaByNama(user.name) : undefined;
-  const connectedCode = currentSiswa?.kodeUndanganTerhubung;
-  const connectedCodes = useMemo(() => {
-    const list = new Set<string>(currentSiswa?.kodeUndanganList || []);
-    if (connectedCode) list.add(connectedCode);
-    try {
-      const raw = localStorage.getItem("soalku_connected_teachers");
-      if (raw) {
-        const parsed: any[] = JSON.parse(raw);
-        parsed.forEach((c) => {
-          if (c?.kode && (!c.targetTingkat || c.targetTingkat === "SEMUA" || c.targetTingkat === "SD")) {
-            list.add(c.kode);
-          }
-        });
-      }
-    } catch {}
-    return Array.from(list);
-  }, [currentSiswa, connectedCode]);
+
+  const connectedCodes = guruTerhubung
+    .filter((tiket) => tiket.targetTingkat === "SEMUA" || tiket.targetTingkat === "SD")
+    .map((tiket) => tiket.kode);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -593,26 +579,12 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
   const { user, logout } = useAuth();
   const { materiList, deleteMateri, uploadMateri, addDefaultMathModule } = useMateri();
   const { startSession, startRemedialSession } = useQuiz();
-  const { topikEvaluasiList, getSiswaByNama } = useMentor();
-
+  const { topikEvaluasiList, getSiswaByNama, guruTerhubung } = useMentor();
   const currentSiswa = user?.name ? getSiswaByNama(user.name) : undefined;
-  const connectedCode = currentSiswa?.kodeUndanganTerhubung;
-  const connectedCodes = useMemo(() => {
-    const list = new Set<string>(currentSiswa?.kodeUndanganList || []);
-    if (connectedCode) list.add(connectedCode);
-    try {
-      const raw = localStorage.getItem("soalku_connected_teachers");
-      if (raw) {
-        const parsed: any[] = JSON.parse(raw);
-        parsed.forEach((c) => {
-          if (c?.kode && (!c.targetTingkat || c.targetTingkat === "SEMUA" || c.targetTingkat === level)) {
-            list.add(c.kode);
-          }
-        });
-      }
-    } catch {}
-    return Array.from(list);
-  }, [currentSiswa, connectedCode, level]);
+
+  const connectedCodes = guruTerhubung
+    .filter((tiket) => tiket.targetTingkat === "SEMUA" || tiket.targetTingkat === level)
+    .map((tiket) => tiket.kode);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -1342,7 +1314,8 @@ export const GuruDashboard: React.FC = () => {
   const { user, logout } = useAuth();
   const {
     soalList,
-    siswaList,
+    siswaBinaanServer,
+    bimbinganError,
     kodeUndanganList,
     approveSoal,
     rejectSoal,
@@ -1377,39 +1350,48 @@ export const GuruDashboard: React.FC = () => {
   const [roleMode, setRoleMode] = useState<"WALI_KELAS" | "GURU_MAPEL">("WALI_KELAS");
 
   // Mapel tetap milik guru dari profil register
-  const teacherSubject = (user as any)?.mapelAjar || (user as any)?.subject || "Matematika";
+  const teacherSubject = user?.role === "guru" ? user.mapelAjar || user.subject || "Matematika" : "Matematika";
 
   // State untuk form pembuatan tiket baru
   const [ticketType, setTicketType] = useState<"WALI_KELAS" | "GURU_MAPEL">("WALI_KELAS");
-  const [kelasTiketInput, setKelasTiketInput] = useState<string>("Kelas 4");
+  const [kelasTiketInput, setKelasTiketInput] = useState<string>(
+    guruJenjang === "SD" ? "Kelas 4" : guruJenjang === "SMP" ? "Kelas 7" : "Kelas 10"
+  );
   const [targetBabInput, setTargetBabInput] = useState<string>("");
 
-  const handleCreateNewCode = () => {
-    const creator = user?.name || "Guru Pembimbing";
-    const userEmail = (user as any)?.email;
-    const userId = user?.id;
-    const prefix = ticketType === "WALI_KELAS" ? "WALI" : "MAPEL";
-    const mapel = ticketType === "GURU_MAPEL" ? teacherSubject : undefined;
-    const kelas = ticketType === "WALI_KELAS" ? kelasTiketInput : undefined;
+  const [ticketRequest, setTicketRequest] = useState<string | null>(null);
+  const [creatingTicket, setCreatingTicket] = useState(false);
 
-    const newCode = createKodeUndangan(
-      guruJenjang,
-      prefix,
-      creator,
-      userEmail,
-      userId,
-      ticketType,
-      mapel,
-      kelas,
-      targetBabInput
-    );
-    showToast(`Kode Tiket ${newCode.kode} (${ticketType === "WALI_KELAS" ? "Wali Kelas" : `Mapel ${mapel}`}) berhasil diterbitkan!`);
+  const handleCreateNewCode = async () => {
+    if (creatingTicket) return;
+    const requestId = ticketRequest ?? crypto.randomUUID();
+    setTicketRequest(requestId);
+    setCreatingTicket(true);
+    try {
+      const newCode = await createKodeUndangan({
+        requestId,
+        targetTingkat: guruJenjang,
+        tipeTiket: ticketType,
+        mapelTiket: ticketType === "GURU_MAPEL" ? teacherSubject : undefined,
+        kelasTiket: ticketType === "WALI_KELAS" ? kelasTiketInput : undefined,
+        targetBab: targetBabInput.trim() || undefined,
+      });
+      setTicketRequest(null);
+      showToast(`Kode Tiket ${newCode.kode} berhasil diterbitkan.`);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Gagal menerbitkan kode tiket.");
+    } finally {
+      setCreatingTicket(false);
+    }
   };
 
-  const handleDeleteCode = (idOrKode: string) => {
-    if (window.confirm("Apakah Anda yakin ingin menghapus kode tiket ini?")) {
-      deleteKodeUndangan(idOrKode);
-      showToast("Kode tiket berhasil dihapus.");
+  const handleDeleteCode = async (id: string) => {
+    if (!window.confirm("Cabut kode tiket ini?")) return;
+    try {
+      await deleteKodeUndangan(id);
+      showToast("Kode tiket berhasil dicabut.");
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Gagal mencabut kode tiket.");
     }
   };
 
@@ -1418,55 +1400,33 @@ export const GuruDashboard: React.FC = () => {
     showToast("Soal berhasil disetujui masuk ke Bank Soal Siswa!");
   };
 
-  // 1. Filter kode tiket yang HANYA milik guru ini dan HANYA untuk jenjang guru ini (SD atau SMP)
-  const myKodeList = useMemo(() => {
-    return kodeUndanganList.filter((k) => {
-      // Jenjang tiket harus cocok dengan jenjang guru saat ini (atau SEMUA)
-      if (k.targetTingkat !== "SEMUA" && k.targetTingkat !== guruJenjang) return false;
+  const myKodeList = kodeUndanganList.filter((tiket) => tiket.targetTingkat === "SEMUA" || tiket.targetTingkat === guruJenjang);
+  const activeStudents = useMemo(
+    () => siswaBinaanServer.filter((siswa) => siswa.tingkat === guruJenjang && siswa.totalLatihan > 0),
+    [siswaBinaanServer, guruJenjang]
+  );
 
-      // Tiket harus dibuat oleh guru yang sedang login
-      const uEmail = (user as any)?.email?.toLowerCase().trim();
-      const uName = user?.name?.toLowerCase().trim();
-      const uId = user?.id;
+  useEffect(() => {
+    setKelasTiketInput(guruJenjang === "SD" ? "Kelas 4" : guruJenjang === "SMP" ? "Kelas 7" : "Kelas 10");
+  }, [guruJenjang]);
 
-      const matchId = Boolean(uId && k.guruId && k.guruId === uId);
-      const matchEmail = Boolean(uEmail && k.guruEmail && k.guruEmail.toLowerCase().trim() === uEmail);
-      const matchName = Boolean(uName && k.dibuatOleh && k.dibuatOleh.toLowerCase().trim() === uName);
-
-      return matchId || matchEmail || matchName;
-    });
-  }, [kodeUndanganList, guruJenjang, user]);
-
-  // 2. Filter siswa aktif:
-  // - Jenjang siswa HARUS sama dengan jenjang guru saat ini (SD vs SMP)
-  // - Siswa harus sudah menyelesaikan kuis/latihan (riwayat > 0)
-  // - Siswa harus terhubung ke kode tiket milik guru ini atau ke akun guru ini
-  const activeStudents = useMemo(() => {
-    return siswaList.filter((s) => {
-      if (s.tingkat !== guruJenjang) return false;
-
-      const hasWorked = (s.riwayatPengerjaan && s.riwayatPengerjaan.length > 0) || (s.totalLatihan || 0) > 0;
-      if (!hasWorked) return false;
-
-      const uEmail = (user as any)?.email?.toLowerCase().trim();
-      const uName = user?.name?.toLowerCase().trim();
-      const uId = user?.id;
-
-      const matchKode = Boolean(
-        (s.kodeUndanganTerhubung &&
-          myKodeList.some((k) => k.kode.toUpperCase() === s.kodeUndanganTerhubung?.toUpperCase())) ||
-        (s.kodeUndanganList &&
-          s.kodeUndanganList.some((code) =>
-            myKodeList.some((k) => k.kode.toUpperCase() === code.toUpperCase())
-          ))
-      );
-      const matchEmail = Boolean(uEmail && s.guruEmail && s.guruEmail.toLowerCase().trim() === uEmail);
-      const matchName = Boolean(uName && s.guruPembimbing && s.guruPembimbing.toLowerCase().trim() === uName);
-      const matchId = Boolean(uId && s.guruId && s.guruId === uId);
-
-      return matchKode || matchEmail || matchName || matchId;
-    });
-  }, [siswaList, guruJenjang, myKodeList, user]);
+  const pengaturanBimbingan = (
+    <div className="flex flex-wrap items-center gap-3 text-sm">
+      <label className="font-medium">
+        Jenjang bimbingan{" "}
+        <select
+          className="rounded-lg border border-slate-300 bg-white px-2 py-1"
+          value={guruJenjang}
+          onChange={(event) => setGuruJenjang(event.target.value as "SD" | "SMP" | "SMA")}
+        >
+          <option value="SD">SD</option>
+          <option value="SMP">SMP</option>
+          <option value="SMA">SMA</option>
+        </select>
+      </label>
+      {bimbinganError && <p role="alert" className="text-rose-700">{bimbinganError}</p>}
+    </div>
+  );
 
   const [filterMapelSiswa, setFilterMapelSiswa] = useState<string>("SEMUA");
 
@@ -1618,7 +1578,8 @@ export const GuruDashboard: React.FC = () => {
     return (
       <div className="min-h-screen bg-transparent text-slate-800 p-4 sm:p-6 md:p-10 relative">
         {/* Toast */}
-        {toastMessage && (
+        {pengaturanBimbingan}
+      {toastMessage && (
           <div className="fixed top-6 right-6 z-50 bg-[#84A282] text-white px-5 py-3 rounded-2xl shadow-xl font-bold text-xs flex items-center gap-2 border border-[#B8CFB3] animate-in slide-in-from-top duration-200">
             <CheckCircle2 className="w-4 h-4" />
             <span>{toastMessage}</span>
@@ -1673,6 +1634,7 @@ export const GuruDashboard: React.FC = () => {
 
               <button
                 onClick={handleCreateNewCode}
+                disabled={creatingTicket}
                 className="px-4 py-2.5 bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 shadow-md shadow-[#84A282]/20 active:translate-y-0.5"
               >
                 <Plus className="w-4 h-4" />
@@ -1786,6 +1748,7 @@ export const GuruDashboard: React.FC = () => {
                   </div>
                   <button
                     onClick={handleCreateNewCode}
+                    disabled={creatingTicket}
                     className="px-4 py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1810,7 +1773,7 @@ export const GuruDashboard: React.FC = () => {
 
                       <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-[#B8CFB3]/40">
                         <span>Jenjang: {k.targetTingkat}</span>
-                        <span>Berlaku: {k.expiredAt}</span>
+                        <span>Berlaku: {new Date(k.expiredAt).toLocaleDateString("id-ID")}</span>
                       </div>
 
                       <div className="flex items-center gap-2 pt-1">
@@ -1856,6 +1819,7 @@ export const GuruDashboard: React.FC = () => {
   return (
     <div className="min-h-screen bg-transparent text-slate-800 p-4 sm:p-6 md:p-10 relative">
       {/* Toast */}
+      {pengaturanBimbingan}
       {toastMessage && (
         <div className="fixed top-6 right-6 z-50 bg-[#84A282] text-white px-5 py-3 rounded-2xl shadow-xl font-bold text-xs flex items-center gap-2 border border-[#B8CFB3] animate-in slide-in-from-top duration-200">
           <CheckCircle2 className="w-4 h-4" />
@@ -2039,6 +2003,7 @@ export const GuruDashboard: React.FC = () => {
                       ) : (
                         <button
                           onClick={handleCreateNewCode}
+                          disabled={creatingTicket}
                           className="px-4 py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold transition inline-flex items-center gap-2 shadow-sm active:translate-y-0.5"
                         >
                           <Plus className="w-3.5 h-3.5" />
@@ -2289,6 +2254,7 @@ export const GuruDashboard: React.FC = () => {
                 </div>
                 <button
                   onClick={handleCreateNewCode}
+                  disabled={creatingTicket}
                   className="px-3 py-1 bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold rounded-xl transition flex items-center gap-1 shadow-sm"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -2345,11 +2311,17 @@ export const GuruDashboard: React.FC = () => {
                           <option value="Kelas 5">Kelas 5 SD</option>
                           <option value="Kelas 6">Kelas 6 SD</option>
                         </>
-                      ) : (
+                      ) : guruJenjang === "SMP" ? (
                         <>
                           <option value="Kelas 7">Kelas 7 SMP</option>
                           <option value="Kelas 8">Kelas 8 SMP</option>
                           <option value="Kelas 9">Kelas 9 SMP</option>
+                        </>
+                      ) : (
+                        <>
+                          <option value="Kelas 10">Kelas 10 SMA</option>
+                          <option value="Kelas 11">Kelas 11 SMA</option>
+                          <option value="Kelas 12">Kelas 12 SMA</option>
                         </>
                       )}
                     </select>
@@ -2389,7 +2361,7 @@ export const GuruDashboard: React.FC = () => {
                           {k.kode}
                         </span>
                         <span className="text-[11px] text-slate-500">
-                          {k.targetTingkat} • Berlaku: {k.expiredAt}
+                          {k.targetTingkat} • Berlaku: {new Date(k.expiredAt).toLocaleDateString("id-ID")}
                         </span>
                       </div>
 

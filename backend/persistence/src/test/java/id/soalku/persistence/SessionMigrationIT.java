@@ -21,7 +21,7 @@ class SessionMigrationIT {
                 execute(c,"INSERT INTO pengguna(id,nama,email,password_hash,role) VALUES (1,'A','a@example.test','hash','SISWA')");
                 execute(c,"INSERT INTO sesi_latihan(siswa_id,mode) VALUES (1,'ACAK')"); // Legacy sessions remain valid.
                 var latest=Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration")
-                        .configuration(Map.of("flyway.postgresql.transactional.lock","false")).load();
+                        .configuration(Map.of("flyway.postgresql.transactional.lock","false")).target("4").load();
                 assertEquals(1,latest.migrate().migrationsExecuted);assertEquals(0,latest.migrate().migrationsExecuted);
                 execute(c,"DELETE FROM flyway_schema_history WHERE version='4'");assertEquals(1,latest.migrate().migrationsExecuted);
                 String rollback;
@@ -40,6 +40,23 @@ class SessionMigrationIT {
                 rejected(c,"23514",base+"(1,'ACAK',NULL,2,'[{}]',NULL)");
                 assertThrows(SQLException.class,()->execute(c,rollback.split("\\n(?=ALTER TABLE|DROP INDEX|DELETE FROM|RESET)")[0]));
                 try(var st=c.createStatement();var rs=st.executeQuery("SELECT count(*) FROM sesi_latihan")) { assertTrue(rs.next());assertEquals(2,rs.getInt(1)); }
+                var bimbingan = Flyway.configure().dataSource(url, user, password).defaultSchema(schema)
+                        .locations("classpath:db/migration")
+                        .configuration(Map.of("flyway.postgresql.transactional.lock", "false")).target("5").load();
+                assertEquals(1, bimbingan.migrate().migrationsExecuted);
+                assertEquals(0, bimbingan.migrate().migrationsExecuted);
+                try (var in = getClass().getResourceAsStream("/db/rollback/U5__bimbingan_sync.sql")) {
+                    assertNotNull(in);
+                    String undo = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                    execute(c, undo);
+                    execute(c, undo);
+                }
+                execute(c, "DELETE FROM flyway_schema_history WHERE version='5'");
+                assertEquals(1, bimbingan.migrate().migrationsExecuted);
+                try (var st = c.createStatement(); var rs = st.executeQuery("SELECT count(*) FROM sesi_latihan")) {
+                    assertTrue(rs.next());
+                    assertEquals(2, rs.getInt(1));
+                }
             } finally { execute(c,"ROLLBACK");execute(c,"DROP SCHEMA "+schema+" CASCADE"); }
         }
     }

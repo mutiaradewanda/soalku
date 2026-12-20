@@ -108,6 +108,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     // Guru
     guruNameWithTitle: "",
     guruNip: "",
+    kodePendaftaranGuru: "",
     guruSubject: "Matematika",
     guruEmail: "",
     guruJenjang: "SD" as "SD" | "SMP" | "SMA",
@@ -231,14 +232,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({
             !form.guruNip.trim() ||
             !form.guruSubject.trim() ||
             !form.guruEmail.trim() ||
+            !form.kodePendaftaranGuru.trim() ||
             !form.password
           ) {
-            throw new Error("Nama beserta gelar, NIP/NUPTK, Mata Pelajaran, dan Email wajib diisi.");
+            throw new Error("Isi profil dan kode pendaftaran guru dari pengelola sekolah.");
           }
           const newUser = await register({
             role: "guru",
             fullNameWithTitle: form.guruNameWithTitle,
             nipOrNuptk: form.guruNip,
+            kodePendaftaran: form.kodePendaftaranGuru.trim(),
             subject: form.guruSubject,
             email: form.guruEmail,
             jenjang: form.guruJenjang,
@@ -785,6 +788,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           />
                         </div>
                       </div>
+                      <label className="block text-xs font-medium text-slate-700">
+                        Kode pendaftaran guru
+                        <input
+                          name="kodePendaftaranGuru"
+                          value={form.kodePendaftaranGuru}
+                          onChange={handleInputChange}
+                          autoComplete="off"
+                          required
+                          className={`mt-1 w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
+                        />
+                      </label>
                     </>
                   )}
 

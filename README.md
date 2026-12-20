@@ -95,7 +95,7 @@ mvn clean install -DskipTests
 java -jar web-api/target/web-api-0.0.1-SNAPSHOT.jar
 ```
 
-Flyway akan otomatis membuat schema `soalku` dan menjalankan seluruh migrasi (`V1`–`V4`) saat backend pertama kali menyala.
+Flyway akan otomatis membuat schema `soalku` dan menjalankan seluruh migrasi (`V1`–`V5`) saat backend pertama kali menyala.
 
 Verifikasi healthcheck backend:
 ```bash
@@ -111,6 +111,14 @@ npm run dev
 ```
 
 Akses aplikasi di browser melalui: `http://localhost:5173/`
+
+---
+
+## Sinkronisasi bimbingan dan hasil CBT
+
+Undangan kelas, hubungan guru dan siswa, dan ringkasan hasil CBT disimpan di PostgreSQL. Guru menerbitkan kode kelas dari dashboard. Siswa memakai kode tersebut sebelum mengerjakan CBT agar hasil berikutnya tampil di dashboard guru. Tiket berlaku tujuh hari dan dapat dipakai satu siswa.
+
+Untuk frontend di Vercel, atur `VITE_API_BASE_URL` ke URL HTTPS backend, lalu build ulang frontend setelah backend menjalankan migrasi V5. Gunakan akun backend. Pendaftaran akun guru memakai kode pendaftaran mentor yang dikelola sekolah. Guru menerbitkan kode kelas baru untuk menggantikan kode yang sebelumnya dibuat di browser.
 
 ---
 

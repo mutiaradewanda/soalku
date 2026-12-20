@@ -65,7 +65,7 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
     clearTimeout(timeoutId);
 
     // If unauthorized, clean up token (except when attempting login)
-    if (response.status === 401 && !endpoint.includes("/api/auth/login")) {
+    if (response.status === 401 && token && getToken() === token && !endpoint.includes("/api/auth/login")) {
       clearToken();
     }
 
@@ -78,8 +78,9 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
         data = null;
       }
     } else {
-      const text = await response.text();
-      data = text ? { message: text } : null;
+      if (response.ok && response.status !== 204) {
+        throw new ApiError("Respons API tidak valid. Periksa konfigurasi alamat backend SoalKu.", 502, "INVALID_API_RESPONSE");
+      }
     }
 
     if (!response.ok) {

@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { AuthUser, LoginPayload, RegisterPayload, UserRole } from "../types/auth";
 import { authApi } from "../services/authApi";
-import { ApiError, clearToken, getToken, setToken } from "../services/apiClient";
+import { clearToken, getToken } from "../services/apiClient";
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -20,7 +20,7 @@ const saveRegisteredProfile = (identifier: string, user: AuthUser) => {
   try {
     const raw = localStorage.getItem(USERS_STORAGE_KEY);
     const map = raw ? JSON.parse(raw) : {};
-    map[identifier.toLowerCase().trim()] = user;
+    map[identifier.toLowerCase().trim()] = { ...user, token: "" };
     localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(map));
   } catch {
     // Ignore storage errors
@@ -41,7 +41,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<AuthUser | null>(() => {
     try {
       const saved = localStorage.getItem("soalku_auth_user");
-      return saved ? JSON.parse(saved) : null;
+      return saved && getToken() ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
@@ -63,8 +63,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         if (me?.nama) {
           setUser((prev) => (prev ? { ...prev, name: me.nama } : null));
         }
-      }).catch(() => {
-        clearToken();
+      }).catch((error) => {
+        if (error?.status === 401 || error?.status === 403) {
+          clearToken();
+          setUser(null);
+        } else {
+          console.warn("Gagal memeriksa sesi akun.", error);
+        }
       });
     }
   }, []);
@@ -83,58 +88,30 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const login = async (payload: LoginPayload): Promise<AuthUser> => {
-    let email = payload.identifier.trim();
-    if (!email.includes("@")) {
-      email = `${email}@${payload.role === "guru" ? "guru" : "siswa"}.soalku.id`;
-    }
-
-    let token = "";
-    try {
-      const tokenRes = await authApi.login(email, payload.password);
-      token = tokenRes.accessToken;
-    } catch (err: any) {
-      if (err instanceof ApiError && err.status === 401) {
-        throw new Error("Kredensial atau kata sandi tidak sesuai.");
-      }
-      console.warn("Backend auth notice, proceeding with local fallback session:", err);
-    }
-
-    const base = {
-      id: "usr_" + Date.now(),
-      token: token || "jwt_token_" + Math.random().toString(36).substring(2),
-    };
-
-    const savedProfile =
-      getRegisteredProfile(payload.identifier) || getRegisteredProfile(email);
-
+    const identifier = payload.identifier.trim();
+    const savedProfile = getRegisteredProfile(identifier);
     if (savedProfile && savedProfile.role !== payload.role) {
-      const roleLabel =
-        savedProfile.role === "guru"
-          ? "Guru"
-          : `Siswa ${savedProfile.role.toUpperCase()}`;
-      throw new Error(
-        `Akun ini terdaftar sebagai ${roleLabel}. Silakan masuk melalui portal ${roleLabel}.`
-      );
+      throw new Error("Pilih portal yang sesuai dengan akun Anda.");
     }
 
-    if (token) {
-      try {
-        const me = await authApi.me();
-        const isBackendMentor = me.role === "MENTOR";
-        if (isBackendMentor && payload.role !== "guru") {
-          clearToken();
-          throw new Error("Akun ini terdaftar sebagai Guru. Silakan masuk melalui portal Guru.");
-        }
-        if (!isBackendMentor && payload.role === "guru") {
-          clearToken();
-          throw new Error("Akun ini terdaftar sebagai Siswa. Silakan masuk melalui portal Siswa.");
-        }
-      } catch (meErr: any) {
-        if (meErr?.message?.includes("terdaftar sebagai")) {
-          throw meErr;
-        }
-      }
+    const savedEmail = savedProfile?.role === "guru"
+      ? savedProfile.email
+      : savedProfile && savedProfile.role !== "sd" && savedProfile.contact.includes("@")
+        ? savedProfile.contact
+        : undefined;
+    const email = identifier.includes("@") ? identifier
+      : savedEmail ?? `${identifier}@${payload.role === "guru" ? "guru" : "siswa"}.soalku.id`;
+
+    const { accessToken } = await authApi.login(email, payload.password);
+    const me = await authApi.me().catch((error) => {
+      clearToken();
+      throw error;
+    });
+    if ((me.role === "MENTOR") !== (payload.role === "guru")) {
+      clearToken();
+      throw new Error("Pilih portal yang sesuai dengan akun Anda.");
     }
+    const base = { id: String(me.id), token: accessToken, name: me.nama };
 
     let loggedInUser: AuthUser;
     if (savedProfile) {
@@ -143,53 +120,41 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ...base,
       };
     } else if (payload.role === "sd") {
-      const derivedName = payload.identifier.includes("@")
-        ? payload.identifier.split("@")[0]
-        : `Siswa SD (${payload.identifier})`;
       loggedInUser = {
         ...base,
         role: "sd",
-        name: derivedName,
+        name: me.nama,
         nisn: payload.identifier,
         grade: "Kelas 4 SD",
         parentName: "-",
       };
     } else if (payload.role === "smp") {
-      const derivedName = payload.identifier.includes("@")
-        ? payload.identifier.split("@")[0]
-        : `Siswa SMP (${payload.identifier})`;
       loggedInUser = {
         ...base,
         role: "smp",
-        name: derivedName,
+        name: me.nama,
         nisn: payload.identifier,
         grade: "Kelas 8 SMP",
         contact: payload.identifier,
       };
     } else if (payload.role === "sma") {
-      const derivedName = payload.identifier.includes("@")
-        ? payload.identifier.split("@")[0]
-        : `Siswa SMA (${payload.identifier})`;
       loggedInUser = {
         ...base,
         role: "sma",
-        name: derivedName,
+        name: me.nama,
         nisn: payload.identifier,
         grade: "Kelas 10 SMA",
         contact: payload.identifier,
       };
     } else {
-      const derivedName = payload.identifier.includes("@")
-        ? payload.identifier.split("@")[0]
-        : `Guru (${payload.identifier})`;
       loggedInUser = {
         ...base,
         role: "guru",
-        name: derivedName,
+        name: me.nama,
         nuptkOrNip: payload.identifier,
         subject: "Guru Pembimbing",
         jenjang: payload.jenjang || "SD",
-        email: payload.identifier.includes("@") ? payload.identifier : `${payload.identifier}@sekolah.sch.id`,
+        email: me.email,
       };
     }
 
@@ -216,28 +181,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       backendRole = "MENTOR";
     }
 
-    let token = "";
-    try {
-      await authApi.register({
-        nama: name,
-        email,
-        password: payload.password,
-        role: backendRole,
-      });
-      const tokenRes = await authApi.login(email, payload.password);
-      token = tokenRes.accessToken;
-      setToken(token);
-    } catch (err: any) {
-      if (err instanceof ApiError && err.status === 409) {
-        throw new Error("Akun dengan email / NISN ini sudah terdaftar.");
-      }
-      console.warn("Backend register notice, proceeding with local fallback session:", err);
-    }
-
-    const base = {
-      id: "usr_" + Date.now(),
-      token: token || "jwt_token_" + Math.random().toString(36).substring(2),
-    };
+    const registered = await authApi.register({
+      nama: name,
+      email,
+      password: payload.password,
+      role: backendRole,
+      kodeUndangan: payload.role === "guru" ? payload.kodePendaftaran : undefined,
+    });
+    const { accessToken } = await authApi.login(email, payload.password);
+    const base = { id: String(registered.id), token: accessToken };
 
     let newUser: AuthUser;
     if (payload.role === "sd") {

@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { ModeLatihan, SesiLatihan, SoalQuiz, JawabanUser } from "../types/quiz";
+import { useAuth } from "./AuthContext";
+import { kirimHasilTertunda } from "../services/bimbinganApi";
 import { getRemoteMathQuestions } from "../services/referenceQuestionBank";
 
 interface QuizContextType {
@@ -551,7 +553,18 @@ const INITIAL_MISTAKE_MAP: Record<number, { countSalah: number; lastSalahAt: num
 const QuizContext = createContext<QuizContextType | undefined>(undefined);
 
 export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [currentSession, setCurrentSession] = useState<SesiLatihan | null>(() => {
+  const { user } = useAuth();
+  const siswaId = user && user.role !== "guru" ? user.id : undefined;
+
+  useEffect(() => {
+    if (!siswaId) return;
+    const sync = () => { void kirimHasilTertunda(siswaId); };
+    sync();
+    window.addEventListener("online", sync);
+    return () => window.removeEventListener("online", sync);
+  }, [siswaId]);
+
+  const [storedSession, setCurrentSession] = useState<SesiLatihan | null>(() => {
     try {
       const saved = localStorage.getItem("soalku_active_session");
       return saved ? JSON.parse(saved) : null;
@@ -559,6 +572,9 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return null;
     }
   });
+
+  const currentSession = user && (!storedSession?.ownerId || storedSession.ownerId === user.id)
+    ? storedSession : null;
 
   useEffect(() => {
     if (currentSession) {
@@ -740,6 +756,8 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     const session: SesiLatihan = {
+      syncId: crypto.randomUUID(),
+      ownerId: user?.id,
       idSesi: `#CBT-${tingkat}-${Math.floor(1000 + Math.random() * 9000)}`,
       mode,
       tingkat,
@@ -747,7 +765,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
         detectedMapel ||
         (tingkat === "SD" ? "IPAS & Matematika" : "IPA Terpadu • Biologi Sistem Pencernaan"),
       subjek:
-        detectedSubjek || (tingkat === "SD" ? "Kelas 4 SD" : "Kelas 8 SMP"),
+        detectedSubjek || (tingkat === "SD" ? "Kelas 4 SD" : tingkat === "SMA" ? "Kelas 10 SMA" : "Kelas 8 SMP"),
       waktuDetikSisa: totalWaktu,
       totalDetik: totalWaktu,
       daftarSoal: selectedQuestions,

@@ -29,6 +29,8 @@ export interface JawabanUser {
 }
 
 export interface SesiLatihan {
+  syncId?: string;
+  ownerId?: string;
   idSesi: string; // e.g. #CBT-BIO-8824
   mode: ModeLatihan;
   tingkat: "SD" | "SMP" | "SMA";

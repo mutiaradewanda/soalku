@@ -1,0 +1,188 @@
+package id.soalku.bimbingan;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import static id.soalku.bimbingan.BimbinganDtos.*;
+
+@Service
+class BimbinganService {
+    private static final int PAGE_SIZE = 50;
+    private static final String TICKETS = """
+            SELECT t.*, p.nama, p.email, r.siswa_id,
+                   t.expired_at <= CURRENT_TIMESTAMP AS kedaluwarsa
+              FROM tiket_bimbingan t
+              JOIN pengguna p ON p.id = t.guru_id
+              LEFT JOIN relasi_bimbingan r ON r.tiket_id = t.id
+            """;
+
+    private final JdbcTemplate jdbc;
+
+    BimbinganService(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Transactional
+    public Tiket buat(long guru, Buat request) {
+        String mapel = optional(request.mapelTiket());
+        if (request.tipeTiket() == Tipe.GURU_MAPEL && mapel == null) {
+            throw bad("Isi mata pelajaran untuk tiket guru mata pelajaran.");
+        }
+        UUID requestId = request.requestId() == null ? UUID.randomUUID() : request.requestId();
+        String prefix = request.tipeTiket() == Tipe.WALI_KELAS ? "WALI" : "MAPEL";
+        String kode = prefix + "-" + request.targetTingkat() + "-"
+                + UUID.randomUUID().toString().replace("-", "").substring(0, 16).toUpperCase(Locale.ROOT);
+        jdbc.update("""
+                INSERT INTO tiket_bimbingan(id,kode,guru_id,tingkat,tipe,mapel,kelas,bab)
+                VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (id) DO NOTHING
+                """, requestId, kode, guru, request.targetTingkat().name(), request.tipeTiket().name(),
+                mapel, optional(request.kelasTiket()), optional(request.targetBab()));
+        return jdbc.query(TICKETS + " WHERE t.id=? AND t.guru_id=?", this::tiket, requestId, guru)
+                .stream().findFirst().orElseThrow(BimbinganService::notFound);
+    }
+
+    public List<Tiket> undangan(long guru, int page) {
+        return jdbc.query(TICKETS + """
+                 WHERE t.guru_id=? AND NOT t.dicabut
+                 ORDER BY t.created_at DESC, t.id LIMIT ? OFFSET ?
+                """, this::tiket, guru, PAGE_SIZE, offset(page));
+    }
+
+    public void cabut(long guru, UUID id) {
+        if (jdbc.update("UPDATE tiket_bimbingan SET dicabut=TRUE WHERE id=? AND guru_id=?", id, guru) == 0) {
+            throw notFound();
+        }
+    }
+
+    public List<Tiket> guru(long siswa, int page) {
+        return jdbc.query(TICKETS + """
+                 WHERE r.siswa_id=? ORDER BY r.created_at DESC, t.id LIMIT ? OFFSET ?
+                """, this::tiket, siswa, PAGE_SIZE, offset(page));
+    }
+
+    @Transactional
+    public Tiket hubungkan(long siswa, Hubungkan request) {
+        checkTingkat(request.tingkat());
+        var locked = jdbc.query("SELECT id FROM tiket_bimbingan WHERE kode=? FOR UPDATE",
+                (rs, row) -> rs.getObject("id", UUID.class), request.kode().strip().toUpperCase(Locale.ROOT));
+        if (locked.isEmpty()) throw notFound();
+        UUID id = locked.getFirst();
+        Tiket tiket = jdbc.queryForObject(TICKETS + " WHERE t.id=?", this::tiket, id);
+        Long pemakai = jdbc.query("SELECT siswa_id FROM relasi_bimbingan WHERE tiket_id=?",
+                (rs, row) -> rs.getLong(1), id).stream().findFirst().orElse(null);
+        if (pemakai != null && pemakai == siswa) return tiket;
+        if (!"AKTIF".equals(tiket.status())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Kode undangan sudah dipakai, dicabut, atau kedaluwarsa.");
+        }
+        if (!"SEMUA".equals(tiket.targetTingkat()) && !request.tingkat().name().equals(tiket.targetTingkat())) {
+            throw bad("Kode undangan tidak sesuai dengan jenjang siswa.");
+        }
+        if (tiket.kelasTiket() != null && !kelas(tiket.kelasTiket()).equals(kelas(request.kelas()))) {
+            throw bad("Kode undangan tidak sesuai dengan kelas siswa.");
+        }
+        jdbc.update("INSERT INTO relasi_bimbingan(tiket_id,siswa_id,tingkat,kelas) VALUES (?,?,?,?)",
+                id, siswa, request.tingkat().name(), request.kelas().strip());
+        return jdbc.queryForObject(TICKETS + " WHERE t.id=?", this::tiket, id);
+    }
+
+    public void hasil(long siswa, String sesi, SimpanHasil request) {
+        checkTingkat(request.tingkat());
+        if (!sesi.matches("[a-zA-Z0-9_-]{1,90}") || request.totalBenar() > request.totalSoal()) {
+            throw bad("Ringkasan hasil latihan tidak valid.");
+        }
+        jdbc.update("""
+                INSERT INTO hasil_cbt_browser(siswa_id,id_sesi,tingkat,mode,mapel,topik,total_soal,total_benar)
+                VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (siswa_id,id_sesi) DO NOTHING
+                """, siswa, sesi, request.tingkat().name(), request.mode().name(),
+                request.mapel().strip(), request.topik().strip(), request.totalSoal(), request.totalBenar());
+    }
+
+    public List<Siswa> siswa(long guru, int page) {
+        return jdbc.query("""
+                WITH relasi AS (
+                    SELECT r.* , t.tipe, t.mapel
+                    FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
+                    WHERE t.guru_id=?
+                ), daftar AS (
+                    SELECT DISTINCT ON (siswa_id) siswa_id, tingkat, kelas
+                    FROM relasi ORDER BY siswa_id, created_at DESC, tiket_id LIMIT ? OFFSET ?
+                )
+                SELECT d.siswa_id, p.nama, d.tingkat, d.kelas, h.id_sesi, h.created_at,
+                       h.mapel, h.topik, h.mode, h.total_soal, h.total_benar
+                FROM daftar d JOIN pengguna p ON p.id=d.siswa_id
+                LEFT JOIN LATERAL (
+                    SELECT h.* FROM hasil_cbt_browser h
+                    WHERE h.siswa_id=d.siswa_id AND EXISTS (
+                        SELECT 1 FROM relasi r WHERE r.siswa_id=h.siswa_id AND r.tingkat=h.tingkat
+                        AND r.created_at<=h.created_at AND (r.tipe='WALI_KELAS' OR lower(r.mapel)=lower(h.mapel))
+                    )
+                    ORDER BY h.created_at DESC, h.id_sesi LIMIT 50
+                ) h ON TRUE ORDER BY d.siswa_id, h.created_at DESC, h.id_sesi
+                """, rs -> {
+            var daftar = new LinkedHashMap<String, Siswa>();
+            while (rs.next()) {
+                String id = rs.getString("siswa_id");
+                Siswa siswa = daftar.get(id);
+                if (siswa == null) {
+                    siswa = new Siswa(id, rs.getString("nama"), rs.getString("tingkat"),
+                            rs.getString("kelas"), new ArrayList<>());
+                    daftar.put(id, siswa);
+                }
+                String sesi = rs.getString("id_sesi");
+                if (sesi != null) {
+                    int total = rs.getInt("total_soal");
+                    int benar = rs.getInt("total_benar");
+                    siswa.riwayatPengerjaan().add(new Hasil(sesi, rs.getTimestamp("created_at").toInstant(),
+                            rs.getString("mapel"), rs.getString("topik"), rs.getString("mode"),
+                            total, benar, (int) Math.round(100.0 * benar / total)));
+                }
+            }
+            return List.copyOf(daftar.values());
+        }, guru, PAGE_SIZE, offset(page));
+    }
+
+    private Tiket tiket(ResultSet rs, int row) throws SQLException {
+        boolean dipakai = rs.getObject("siswa_id") != null;
+        String status = rs.getBoolean("dicabut") ? "DICABUT"
+                : dipakai ? "DIGUNAKAN" : rs.getBoolean("kedaluwarsa") ? "KEDALUWARSA" : "AKTIF";
+        return new Tiket(rs.getObject("id", UUID.class), rs.getString("kode"), status,
+                rs.getTimestamp("expired_at").toInstant(), rs.getString("nama"), rs.getString("email"),
+                rs.getString("guru_id"), rs.getString("tingkat"), rs.getString("tipe"), rs.getString("mapel"),
+                rs.getString("kelas"), rs.getString("bab"), dipakai ? 1 : 0);
+    }
+
+    private static void checkTingkat(Tingkat tingkat) {
+        if (tingkat == Tingkat.SEMUA) throw bad("Pilih jenjang siswa SD, SMP, atau SMA.");
+    }
+
+    private static String kelas(String value) {
+        return value.strip().toUpperCase(Locale.ROOT).replaceFirst(" (SD|SMP|SMA)$", "");
+    }
+
+    private static String optional(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    private static long offset(int page) {
+        if (page < 0) throw bad("Halaman tidak valid.");
+        return (long) page * PAGE_SIZE;
+    }
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Kode undangan tidak ditemukan.");
+    }
+
+    private static ResponseStatusException bad(String reason) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, reason);
+    }
+}

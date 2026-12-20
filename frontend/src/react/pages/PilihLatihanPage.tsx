@@ -37,8 +37,8 @@ export const PilihLatihanPage: React.FC = () => {
       : "FOKUS_KELEMAHAN";
 
   const [selectedMode, setSelectedMode] = useState<ModeLatihan>(initialMode);
-  const [tingkat, setTingkat] = useState<"SD" | "SMP">(user?.role === "sd" ? "SD" : "SMP");
-  const [selectedJumlah, setSelectedJumlah] = useState<number>(user?.role === "sd" ? 10 : 20);
+  const tingkat = user?.role === "sd" ? "SD" : user?.role === "sma" ? "SMA" : "SMP";
+  const [selectedJumlah, setSelectedJumlah] = useState(tingkat === "SD" ? 10 : tingkat === "SMA" ? 25 : 20);
 
   const handleStartExam = () => {
     startSession(selectedMode, selectedJumlah, tingkat);
@@ -190,7 +190,7 @@ export const PilihLatihanPage: React.FC = () => {
             </label>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 flex-1 items-center">
-              {[5, 10, 15, 20].map((jumlah) => (
+              {(tingkat === "SMA" ? [5, 10, 15, 25] : [5, 10, 15, 20]).map((jumlah) => (
                 <button
                   key={jumlah}
                   type="button"
@@ -209,7 +209,7 @@ export const PilihLatihanPage: React.FC = () => {
                       ? "Standar SD"
                       : jumlah === 20
                       ? "Standar SMP"
-                      : "Komprehensif"}
+                      : jumlah === 25 ? "Standar SMA" : "Komprehensif"}
                   </span>
                 </button>
               ))}
@@ -235,7 +235,7 @@ export const PilihLatihanPage: React.FC = () => {
                   Mode {selectedMode}
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-white border border-[#B8CFB3] text-[10px] font-bold text-slate-700">
-                  {tingkat} ({tingkat === "SD" ? "3 Opsi" : "4 Opsi"})
+                  {tingkat} ({tingkat === "SD" ? "3" : tingkat === "SMA" ? "hingga 5" : "4"} opsi)
                 </span>
               </div>
             </div>

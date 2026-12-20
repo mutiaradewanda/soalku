@@ -62,7 +62,7 @@ export interface SiswaBinaan {
 export interface KodeUndangan {
   id: string;
   kode: string;
-  status: "AKTIF" | "DIGUNAKAN" | "KEDALUWARSA";
+  status: "AKTIF" | "DIGUNAKAN" | "KEDALUWARSA" | "DICABUT";
   expiredAt: string;
   dibuatOleh: string;
   guruEmail?: string;

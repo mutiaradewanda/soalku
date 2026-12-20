@@ -39,7 +39,7 @@ class DashboardIT {
 
     @DynamicPropertySource static void properties(DynamicPropertyRegistry p) {
         p.add("spring.datasource.url",DashboardIT::url);p.add("spring.datasource.username",DashboardIT::user);
-        p.add("spring.datasource.password",DashboardIT::password);p.add("spring.datasource.hikari.schema",()->SCHEMA);
+        p.add("spring.datasource.password",DashboardIT::password);
         p.add("spring.flyway.default-schema",()->SCHEMA);p.add("spring.jpa.properties.hibernate.default_schema",()->SCHEMA);
         p.add("soalku.jwt.secret",()->JWT_KEY);
     }
@@ -220,4 +220,34 @@ class DashboardIT {
         assertEquals(3,result.path("riwayat").path("content").size());assertEquals(3,result.path("riwayat").path("totalElements").asLong());
         assertEquals(4,jdbc.queryForObject("SELECT count(*) FROM "+SCHEMA+".sesi_latihan WHERE siswa_id=?",Long.class,aId));
     }
+    @Test void classInvitationAndBrowserResultAreSharedOnlyWithTheLinkedMentor() throws Exception {
+        var invite = http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                .post("/api/mentor/bimbingan/undangan").header("Authorization","Bearer "+mentor)
+                .contentType("application/json").content("""
+                {"targetTingkat":"SMA","tipeTiket":"WALI_KELAS","kelasTiket":"Kelas 10"}
+                """)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated())
+                .andReturn();
+        String code = json.readTree(invite.getResponse().getContentAsString()).get("kode").asText();
+        for (int i = 0; i < 2; i++) {
+            http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .post("/api/siswa/bimbingan/hubungkan").header("Authorization","Bearer "+a)
+                    .contentType("application/json").content("""
+                    {"kode":"%s","tingkat":"SMA","kelas":"Kelas 10 SMA"}
+                    """.formatted(code)))
+                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+            http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                    .put("/api/siswa/bimbingan/hasil/qa-session").header("Authorization","Bearer "+a)
+                    .contentType("application/json").content("""
+                    {"tingkat":"SMA","mode":"BERWAKTU","mapel":"Matematika","topik":"Aljabar","totalSoal":5,"totalBenar":4}
+                    """)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent());
+        }
+        http.perform(get("/api/mentor/bimbingan/siswa").header("Authorization","Bearer "+mentor))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].riwayatPengerjaan.length()").value(1))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].riwayatPengerjaan[0].skor").value(80));
+        http.perform(get("/api/mentor/bimbingan/siswa").header("Authorization","Bearer "+otherMentor))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.length()").value(0));
+        http.perform(get("/api/mentor/bimbingan/siswa").header("Authorization","Bearer "+a))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+    }
+
 }

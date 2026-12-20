@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { KeyRound, X, Check, CheckCircle2, AlertCircle, ArrowRight, School } from "lucide-react";
 import { useMentor } from "../context/MentorContext";
-import { useAuth } from "../context/AuthContext";
 
 interface KodeUndanganModalProps {
   isOpen: boolean;
@@ -16,8 +15,8 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
   studentTingkat,
   onSuccess,
 }) => {
-  const { user } = useAuth();
-  const { redeemKodeUndangan } = useMentor();
+  const { redeemKodeUndangan, guruTerhubung, bimbinganError } = useMentor();
+  const [submitting, setSubmitting] = useState(false);
   const [kodeInput, setKodeInput] = useState("");
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -26,58 +25,29 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
 
   if (!isOpen) return null;
 
-  let existingConnections: {
-    kode: string;
-    guru: string;
-    targetTingkat?: string;
-    tipeTiket?: string;
-    mapelTiket?: string;
-    kelasTiket?: string;
-    targetBab?: string;
-  }[] = [];
-  try {
-    const rawList = localStorage.getItem("soalku_connected_teachers");
-    if (rawList) {
-      const parsed: any[] = JSON.parse(rawList);
-      existingConnections = parsed.filter(
-        (c) => !c.targetTingkat || c.targetTingkat === "SEMUA" || c.targetTingkat === studentTingkat
-      );
-    } else {
-      const raw = localStorage.getItem("soalku_connected_teacher");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (!parsed.targetTingkat || parsed.targetTingkat === "SEMUA" || parsed.targetTingkat === studentTingkat) {
-          existingConnections = [parsed];
-        }
-      }
-    }
-  } catch (e) {
-    // Ignore error
-  }
+  const existingConnections = guruTerhubung.filter(
+    (tiket) => tiket.targetTingkat === "SEMUA" || tiket.targetTingkat === studentTingkat
+  );
 
-  const handleSubmit = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
     if (!kodeInput.trim()) {
-      setFeedback({
-        type: "error",
-        message: "Silakan ketik kode undangan resmi dari guru Anda.",
-      });
+      setFeedback({ type: "error", message: "Silakan masukkan kode undangan dari guru." });
       return;
     }
 
-    const result = redeemKodeUndangan(kodeInput, studentTingkat, user?.name);
-    if (result.success) {
-      setFeedback({ type: "success", message: result.message });
-      if (onSuccess) {
-        onSuccess(result.message);
-      }
-      setTimeout(() => {
-        setFeedback(null);
-        setKodeInput("");
-        onClose();
-      }, 1600);
-    } else {
-      setFeedback({ type: "error", message: result.message });
+    setSubmitting(true);
+    try {
+      const tiket = await redeemKodeUndangan(kodeInput, studentTingkat);
+      const message = `Terhubung ke kelas bimbingan ${tiket.dibuatOleh}.`;
+      setFeedback({ type: "success", message });
+      setKodeInput("");
+      onSuccess?.(message);
+    } catch (error) {
+      setFeedback({ type: "error", message: error instanceof Error ? error.message : "Gagal menghubungkan akun." });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -127,7 +97,7 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
           </div>
         )}
 
-        {/* Existing Connections Info (Multi-Guru) */}
+        {bimbinganError && <p role="alert" className="text-xs text-rose-700">{bimbinganError}</p>}
         {existingConnections.length > 0 && (
           <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
             <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
@@ -142,7 +112,7 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
                   <School className="w-4 h-4 text-[#84A282] shrink-0" />
                   <div>
                     <span className="font-bold text-slate-900 font-mono">{conn.kode}</span>
-                    <span className="text-slate-600"> • {conn.guru}</span>
+                    <span className="text-slate-600"> • {conn.dibuatOleh}</span>
                     {(conn.mapelTiket || conn.kelasTiket || conn.targetBab) && (
                       <span className="text-[10px] text-slate-500 block">
                         {conn.tipeTiket === "GURU_MAPEL"
@@ -177,7 +147,7 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
                   setKodeInput(e.target.value.toUpperCase());
                   if (feedback) setFeedback(null);
                 }}
-                placeholder={`GURU-${studentTingkat}-2026`}
+                placeholder={`WALI-${studentTingkat}-…`}
                 className="w-full px-4 py-2.5 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] text-sm font-mono font-bold tracking-wider text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition"
                 autoFocus
               />
@@ -201,6 +171,7 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
             </button>
             <button
               type="submit"
+              disabled={submitting}
               className="px-5 py-2.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold shadow-md shadow-[#84A282]/20 flex items-center gap-1.5 transition active:translate-y-0.5"
             >
               <span>Hubungkan Kelas</span>
