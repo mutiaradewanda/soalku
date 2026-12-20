@@ -49,11 +49,22 @@ export const EvaluationPage: React.FC = () => {
   const [filterTingkat, setFilterTingkat] = useState<"SEMUA" | "SMP" | "SD" | "SMA">(defaultTingkat);
   const [filterMapel, setFilterMapel] = useState<string>("SEMUA");
 
-  // Get current logged in student's notes if available
-  const currentStudent =
-    siswaList.find((s) => user?.name && s.nama.toLowerCase().includes(user.name.toLowerCase())) ||
-    siswaList.find((s) => (user?.role === "sd" ? s.nama.toLowerCase().includes("adit") : s.nama.toLowerCase().includes("arya"))) ||
-    siswaList[0];
+  // Get current logged in student's notes only when connected to a teacher
+  const currentStudent = user?.name
+    ? siswaList.find(
+        (s) =>
+          s.nama.toLowerCase().trim() === user.name.toLowerCase().trim() ||
+          s.nama.toLowerCase().includes(user.name.toLowerCase().trim())
+      )
+    : undefined;
+
+  const hasConnectedTeacher = Boolean(
+    currentStudent &&
+      currentStudent.catatanGuru &&
+      (currentStudent.guruPembimbing ||
+        currentStudent.kodeUndanganTerhubung ||
+        (currentStudent.kodeUndanganList && currentStudent.kodeUndanganList.length > 0))
+  );
 
   const defaultStandardMapel =
     filterTingkat === "SD"
@@ -305,7 +316,7 @@ export const EvaluationPage: React.FC = () => {
 
           {/* Kolom Kanan (4/12): Catatan Guru & Fokus Remedial Teratas */}
           <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-6">
-            {currentStudent && (
+            {hasConnectedTeacher && currentStudent && (
               <div className="relative p-5 rounded-3xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] border-l-4 border-l-[#84A282] shadow-sm space-y-3">
                 <div className="absolute -top-2.5 right-5 bg-white border border-[#B8CFB3] rounded-full p-1 shadow-sm">
                   <PaperClipPin />
@@ -317,7 +328,7 @@ export const EvaluationPage: React.FC = () => {
                   <div>
                     <h4 className="text-xs font-bold text-slate-900">Catatan Guru Pembimbing</h4>
                     <span className="text-[10px] text-[#60795e] font-semibold">
-                      {currentStudent.guruPembimbing || "Bu Ratna Kumalasari, S.Pd."} • {currentStudent.terakhirAktif}
+                      {currentStudent.guruPembimbing} • {currentStudent.terakhirAktif}
                     </span>
                   </div>
                 </div>

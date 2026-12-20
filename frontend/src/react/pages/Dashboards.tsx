@@ -382,7 +382,7 @@ export const SdDashboard: React.FC = () => {
 
           {/* Kolom Kanan (5/12): Panel Pendamping (Pesan Guru + Akses Cepat Latihan) */}
           <div className="lg:col-span-5 flex flex-col gap-4 justify-between">
-            {currentSiswa?.catatanGuru ? (
+            {currentSiswa?.catatanGuru && connectedCodes.length > 0 ? (
               <div className="relative p-5 rounded-3xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] border-l-4 border-l-[#84A282] flex items-start gap-3 shadow-sm">
                 <div className="absolute -top-2.5 right-5 bg-white border border-[#B8CFB3] rounded-full p-1 shadow-sm">
                   <PaperClipPin />
@@ -1043,7 +1043,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
 
           {/* Kolom Kanan (5/12): Panel Pendamping (Pesan Guru + Akses Cepat CBT) */}
           <div className="lg:col-span-5 flex flex-col gap-4 justify-between">
-            {currentSiswa?.catatanGuru ? (
+            {currentSiswa?.catatanGuru && connectedCodes.length > 0 ? (
               <div className="relative p-5 rounded-3xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] border-l-4 border-l-[#84A282] flex items-start gap-3 shadow-sm">
                 <div className="absolute -top-2.5 right-5 bg-white border border-[#B8CFB3] rounded-full p-1 shadow-sm">
                   <PaperClipPin />
