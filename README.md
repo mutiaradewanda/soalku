@@ -118,7 +118,9 @@ Akses aplikasi di browser melalui: `http://localhost:5173/`
 
 Undangan kelas, hubungan guru dan siswa, dan ringkasan hasil CBT disimpan di PostgreSQL. Guru menerbitkan kode kelas dari dashboard. Siswa memakai kode tersebut sebelum mengerjakan CBT agar hasil berikutnya tampil di dashboard guru. Tiket berlaku tujuh hari dan dapat dipakai satu siswa.
 
-Untuk frontend di Vercel, atur `VITE_API_BASE_URL` ke URL HTTPS backend, lalu build ulang frontend setelah backend menjalankan migrasi V5. Gunakan akun backend. Pendaftaran akun guru memakai kode pendaftaran mentor yang dikelola sekolah. Guru menerbitkan kode kelas baru untuk menggantikan kode yang sebelumnya dibuat di browser.
+Untuk frontend di Vercel, atur `VITE_API_BASE_URL` di environment Production ke URL HTTPS backend tanpa akhiran `/api`. Saat auto redeploy, `frontend/vercel.mjs` meneruskan permintaan `/api/*` ke URL tersebut. Jika alamat belum tersedia, API mengembalikan JSON 503. Backend perlu menjalankan migrasi V5 agar sinkronisasi bimbingan dan CBT berfungsi.
+
+Gunakan akun backend. Pendaftaran akun guru memakai kode pendaftaran mentor yang dikelola sekolah. Guru menerbitkan kode kelas baru untuk menggantikan kode yang sebelumnya dibuat di browser.
 
 ---
 

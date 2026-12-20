@@ -1,14 +1,19 @@
+/// <reference types="vite/client" />
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { AuthUser, LoginPayload, RegisterPayload, UserRole } from "../types/auth";
 import { authApi } from "../services/authApi";
 import { ApiError, clearToken, getToken, setToken } from "../services/apiClient";
 
 const isBackendUnavailable = (err: unknown): boolean => {
-  if (err instanceof ApiError) {
-    return [0, 404, 405, 502, 503, 504].includes(err.status);
-  }
-  return true;
+  return err instanceof ApiError && [0, 404, 405, 408, 502, 503, 504].includes(err.status);
 };
+
+function canUseLocalSession(err: unknown): boolean {
+  if (!isBackendUnavailable(err)) return false;
+  if (import.meta.env.DEV) return true;
+  if (err instanceof ApiError && err.code === "API_NOT_CONFIGURED") throw err;
+  throw new Error("Layanan akun SoalKu belum dapat dihubungi. Coba lagi nanti.");
+}
 
 interface AuthContextType {
   user: AuthUser | null;
@@ -65,7 +70,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<AuthUser | null>(() => {
     try {
       const saved = localStorage.getItem("soalku_auth_user");
-      return saved && getToken() ? JSON.parse(saved) : null;
+      const token = getToken();
+      if (import.meta.env.PROD && token?.startsWith("local_token_")) {
+        clearToken();
+        return null;
+      }
+      return saved && token ? JSON.parse(saved) : null;
     } catch {
       return null;
     }
@@ -140,7 +150,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         throw new Error("Pilih portal yang sesuai dengan akun Anda.");
       }
     } catch (err: any) {
-      if (!isBackendUnavailable(err)) {
+      if (!canUseLocalSession(err)) {
         throw err;
       }
       console.warn("Backend auth unavailable, using local fallback session:", err);
@@ -243,7 +253,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       id = String(registered.id);
       accessToken = loginRes.accessToken;
     } catch (err: any) {
-      if (!isBackendUnavailable(err)) {
+      if (!canUseLocalSession(err)) {
         throw err;
       }
       console.warn("Backend register unavailable, using local fallback session:", err);

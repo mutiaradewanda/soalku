@@ -1,4 +1,4 @@
-const CACHE_NAME = "soalku-pwa-v2";
+const CACHE_NAME = "soalku-pwa-v3";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -47,6 +47,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
 
   const url = new URL(request.url);
+  if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return;
 
   // For SPA Navigation (HTML Pages)
   if (request.mode === "navigate") {

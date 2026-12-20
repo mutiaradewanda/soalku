@@ -91,7 +91,7 @@ Akses di browser pada: `http://localhost:5173/`
 - **Install Prompt Otomatis**: Mendeteksi perangkat Android/Desktop dan menyediakan panduan 3-langkah untuk iOS Safari.
 
 ### Cara Deploy ke Vercel:
-Konfigurasi Vercel SPA telah disiapkan di [`vercel.json`](file:///c:/Users/HP%20VICTUS/Downloads/soalku/frontend/vercel.json).
+Konfigurasi [`vercel.mjs`](./vercel.mjs) meneruskan rute `/api/*` ke URL backend HTTPS yang diatur di `VITE_API_BASE_URL`. Rute halaman React tetap mendukung akses langsung dari URL.
 
 **Opsi 1: Menggunakan Vercel CLI (1 Perintah)**
 ```bash

@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 export class ApiError extends Error {
   status: number;
   code?: string;
@@ -13,7 +14,9 @@ export class ApiError extends Error {
 }
 
 const TOKEN_KEY = "soalku_access_token";
-const API_BASE_URL = ((import.meta as any).env?.VITE_API_BASE_URL || "").replace(/\/$/, "");
+const API_BASE_URL = import.meta.env.VITE_SOALKU_SAME_ORIGIN === "1"
+  ? ""
+  : (import.meta.env.VITE_API_BASE_URL?.trim() ?? "").replace(/\/+$/, "");
 
 export function getToken(): string | null {
   try {
