@@ -14,6 +14,7 @@ import { EditQuestionModal } from "../components/EditQuestionModal";
 import { RejectReasonModal } from "../components/RejectReasonModal";
 import { KodeUndanganModal } from "../components/KodeUndanganModal";
 import { RiwayatSiswaModal } from "../components/RiwayatSiswaModal";
+import { StudentDashboardHeader } from "../components/StudentDashboardHeader";
 import {
   BannerMiniBook3D,
   UploadStackIllustration,
@@ -40,7 +41,6 @@ import {
   ChevronRight,
   ChevronDown,
   Star,
-  UploadCloud,
   FileUp,
   Layers,
   Trash2,
@@ -186,85 +186,22 @@ export const SdDashboard: React.FC = () => {
       />
 
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* Top Navbar */}
-        <div className="flex items-center justify-between bg-white rounded-2xl p-4 border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 shadow-lg shadow-black/8">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] p-1 flex items-center justify-center shadow-sm shrink-0">
-              <img src="/mascot/dragon-head-logo.png" alt="Logo SoalKu" className="w-full h-full object-contain" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">{user?.name}</h2>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setIsKodeModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-2 bg-[#FEFAF3] hover:bg-[#F6E2E9]/50 text-[#739071] rounded-xl border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-xs font-bold transition shadow-sm active:translate-y-0.5"
-              title={
-                connectedCodes.length > 0
-                  ? `Terhubung ke ${connectedCodes.length} Guru: ${connectedCodes.join(", ")}`
-                  : "Masukkan Kode Undangan Guru"
-              }
-            >
-              <KeyRound className="w-4 h-4 text-[#84A282]" />
-              <span className="hidden sm:inline">
-                {connectedCodes.length > 1
-                  ? `Kode (${connectedCodes.length} Guru)`
-                  : connectedCodes.length === 1
-                    ? `Kode: ${connectedCodes[0]}`
-                    : "Kode Undangan"}
-              </span>
-              {connectedCodes.length > 0 && (
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              )}
-            </button>
-            <Link
-              to="/evaluasi"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-2 bg-[#FEFAF3] hover:bg-[#F6E2E9]/50 text-[#739071] rounded-xl border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-xs font-bold transition shadow-sm active:translate-y-0.5"
-            >
-              <Target className="w-4 h-4 text-[#84A282]" />
-              <span>Rapor Evaluasi</span>
-            </Link>
-            <button
-              onClick={() => {
-                if (sdMateriList.length === 0) {
-                  setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
-                  fileInputRef.current?.click();
-                  return;
-                }
-                navigate("/latihan");
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-[#84A282] hover:bg-[#739071] text-white rounded-xl text-xs font-bold border-b-2 border-b-[#60795e] shadow-md shadow-[#84A282]/30 active:translate-y-0.5 transition"
-            >
-              <span>Mulai CBT Adaptif</span>
-            </button>
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-[#60795e] hover:bg-[#4e634d] disabled:opacity-60 text-white rounded-xl text-xs font-bold border-b-2 border-b-[#40523e] shadow-sm active:translate-y-0.5 transition"
-            >
-              {isUploading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Mengunggah...</span>
-                </>
-              ) : (
-                <>
-                  <UploadCloud className="w-4 h-4" />
-                  <span>Unggah Modul PDF</span>
-                </>
-              )}
-            </button>
-            <button
-              onClick={logout}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl text-xs font-semibold transition border border-rose-200 border-b-2 border-b-rose-300 shadow-sm active:translate-y-0.5"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Keluar</span>
-            </button>
-          </div>
-        </div>
+        <StudentDashboardHeader
+          name={user?.name}
+          connectedCodes={connectedCodes}
+          isUploading={isUploading}
+          onStartCbt={() => {
+            if (sdMateriList.length === 0) {
+              setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
+              fileInputRef.current?.click();
+              return;
+            }
+            navigate("/latihan");
+          }}
+          onUpload={() => fileInputRef.current?.click()}
+          onInvitation={() => setIsKodeModalOpen(true)}
+          onLogout={logout}
+        />
 
         {/* Welcome Banner */}
         <div className="bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] rounded-3xl p-6 sm:p-8 text-white shadow-md relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -741,85 +678,22 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
       />
 
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* Top Navbar */}
-        <div className="flex items-center justify-between bg-white rounded-2xl p-4 border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 shadow-lg shadow-black/8">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] p-1 flex items-center justify-center shadow-sm shrink-0">
-              <img src="/mascot/dragon-head-logo.png" alt="Logo SoalKu" className="w-full h-full object-contain" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-slate-900">{user?.name}</h2>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setIsKodeModalOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-2 bg-[#FEFAF3] hover:bg-[#F6E2E9]/50 text-[#739071] rounded-xl border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-xs font-bold transition shadow-sm active:translate-y-0.5"
-              title={
-                connectedCodes.length > 0
-                  ? `Terhubung ke ${connectedCodes.length} Guru: ${connectedCodes.join(", ")}`
-                  : "Masukkan Kode Undangan Guru"
-              }
-            >
-              <KeyRound className="w-4 h-4 text-[#84A282]" />
-              <span className="hidden sm:inline">
-                {connectedCodes.length > 1
-                  ? `Kode (${connectedCodes.length} Guru)`
-                  : connectedCodes.length === 1
-                    ? `Kode: ${connectedCodes[0]}`
-                    : "Kode Undangan"}
-              </span>
-              {connectedCodes.length > 0 && (
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              )}
-            </button>
-            <Link
-              to="/evaluasi"
-              className="hidden sm:flex items-center gap-1.5 px-3 py-2 bg-[#FEFAF3] hover:bg-[#F6E2E9]/50 text-[#739071] rounded-xl border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-xs font-bold transition shadow-sm active:translate-y-0.5"
-            >
-              <Target className="w-4 h-4 text-[#84A282]" />
-              <span>Rapor Evaluasi</span>
-            </Link>
-            <button
-              onClick={() => {
-                if (smpMateriList.length === 0) {
-                  setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
-                  fileInputRef.current?.click();
-                  return;
-                }
-                navigate("/latihan");
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-[#84A282] hover:bg-[#739071] text-white rounded-xl text-xs font-bold border-b-2 border-b-[#60795e] shadow-md shadow-[#84A282]/30 active:translate-y-0.5 transition"
-            >
-              <span>Mulai CBT Adaptif</span>
-            </button>
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-[#60795e] hover:bg-[#4e634d] disabled:opacity-60 text-white rounded-xl text-xs font-bold border-b-2 border-b-[#40523e] shadow-sm active:translate-y-0.5 transition"
-            >
-              {isUploading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Mengunggah...</span>
-                </>
-              ) : (
-                <>
-                  <UploadCloud className="w-4 h-4" />
-                  <span>Unggah Modul PDF</span>
-                </>
-              )}
-            </button>
-            <button
-              onClick={logout}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl text-xs font-semibold transition border border-rose-200 border-b-2 border-b-rose-300 shadow-sm active:translate-y-0.5"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Keluar</span>
-            </button>
-          </div>
-        </div>
+        <StudentDashboardHeader
+          name={user?.name}
+          connectedCodes={connectedCodes}
+          isUploading={isUploading}
+          onStartCbt={() => {
+            if (smpMateriList.length === 0) {
+              setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
+              fileInputRef.current?.click();
+              return;
+            }
+            navigate("/latihan");
+          }}
+          onUpload={() => fileInputRef.current?.click()}
+          onInvitation={() => setIsKodeModalOpen(true)}
+          onLogout={logout}
+        />
 
         {/* Welcome Header */}
         <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
