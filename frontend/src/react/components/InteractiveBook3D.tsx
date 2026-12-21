@@ -77,13 +77,12 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       return;
     }
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     renderer.setPixelRatio(dpr);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMapping = THREE.NoToneMapping;
 
     const canvas = renderer.domElement;
     canvas.style.width = "100%";
@@ -95,24 +94,20 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
 
-    // Studio Lighting
-    const ambient = new THREE.AmbientLight(0xfffaf0, 1.45);
+    // Studio Lighting (balanced so textures stay vivid & crisp)
+    const ambient = new THREE.AmbientLight(0xffffff, 1.85);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(0xfff8eb, 1.65);
+    const keyLight = new THREE.DirectionalLight(0xfffaf0, 0.95);
     keyLight.position.set(2.5, 4.2, 5.5);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xd8ead6, 0.65);
+    const fillLight = new THREE.DirectionalLight(0xe8f0e8, 0.45);
     fillLight.position.set(-4.0, -1.5, 3.5);
     scene.add(fillLight);
-
-    const rimLight = new THREE.DirectionalLight(0xf6e2e9, 0.45);
-    rimLight.position.set(0, 3.5, -3.5);
-    scene.add(rimLight);
 
     // Root book group (centered dynamically when closed vs opened)
     const bookRoot = new THREE.Group();
@@ -121,7 +116,7 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     const bookTilt = new THREE.Group();
     bookRoot.add(bookTilt);
 
-    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 16);
 
     // Textures
     const coverTex = createCoverTexture(maxAniso, null);
@@ -251,16 +246,16 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       return { group, frontGeom, backGeom, frontBase, backBase, currentAngle: 0 };
     };
 
-    const sheet0 = createSheet(coverFrontMat, p1Tex, 0.048); // Hardcover + Page 01
+    const sheet0 = createSheet(coverFrontMat, p1Tex, 0.060); // Hardcover + Page 01
     const sheet1 = createSheet(
       new THREE.MeshStandardMaterial({ map: p2Tex, roughness: 0.72, metalness: 0.02 }),
       p3Tex,
-      0.032
+      0.040
     ); // Page 02 + Page 03
     const sheet2 = createSheet(
       new THREE.MeshStandardMaterial({ map: p4Tex, roughness: 0.72, metalness: 0.02 }),
       p5Tex,
-      0.018
+      0.020
     ); // Page 04 + Page 05
 
     const sheets = [sheet0, sheet1, sheet2];
@@ -292,8 +287,8 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       camera.aspect = w / h;
       // Fit open book (width ~4.2 units) comfortably on both narrow mobile and wide desktop
       const aspect = w / h;
-      camera.position.set(0, 0.15, aspect < 1.15 ? 7.3 : aspect < 1.45 ? 6.2 : 5.4);
-      camera.lookAt(0, -0.05, 0);
+      camera.position.set(0, 0.12, aspect < 1.15 ? 6.6 : aspect < 1.45 ? 5.6 : 4.9);
+      camera.lookAt(0, -0.04, 0);
       camera.updateProjectionMatrix();
     };
 
@@ -373,16 +368,16 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       bookTilt.rotation.x += (baseTiltX + userTiltX - bookTilt.rotation.x) * Math.min(1, dt * 7);
       bookTilt.rotation.y += (baseTiltY + userTiltY - bookTilt.rotation.y) * Math.min(1, dt * 7);
 
-      // Animate sheets + vertex curl + depth ordering
+      // Animate sheets + vertex curl + clean non-intersecting depth ordering
       sheets.forEach((s, idx) => {
         const flipped = idx < targetCount;
-        // Slight fan gap so flipped sheets don't z-fight
-        const targetAngle = flipped ? -Math.PI + 0.025 * (TOTAL_SHEETS - idx) : -0.015 * idx;
+        // Positive small angle when unflipped (+Z side stays strictly ordered), slight fan when flipped
+        const targetAngle = flipped ? -Math.PI + 0.008 * (TOTAL_SHEETS - idx) : 0.004 * idx;
         s.currentAngle += (targetAngle - s.currentAngle) * Math.min(1, dt * 6.5);
         s.group.rotation.y = s.currentAngle;
 
-        // Z-rest adjusts smoothly when flipped so stacked left pages layer naturally
-        const targetZ = flipped ? 0.018 + idx * 0.015 : 0.048 - idx * 0.015;
+        // Z-rest adjusts smoothly when flipped so stacked pages NEVER intersect
+        const targetZ = flipped ? 0.020 + idx * 0.020 : 0.060 - idx * 0.020;
         s.group.position.z += (targetZ - s.group.position.z) * Math.min(1, dt * 8);
 
         applyPageCurl(s.frontGeom, s.frontBase, s.currentAngle);
