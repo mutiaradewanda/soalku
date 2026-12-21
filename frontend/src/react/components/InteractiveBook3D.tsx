@@ -54,55 +54,55 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     >
       {/* 3D Book Stage */}
       <div
-        className={`relative flex items-center justify-center w-full h-[330px] sm:h-[360px] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`relative flex items-center justify-center w-full h-[275px] sm:h-[360px] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isOpen ? "lg:translate-x-10" : ""
         }`}
-        style={{ perspective: "1800px" }}
+        style={{ perspective: "1800px", WebkitFontSmoothing: "antialiased" }}
       >
         {/* Ambient 3D Shadow under the book */}
         <div
           className="absolute bottom-2 h-8 bg-[#243E29]/20 blur-xl rounded-full transition-all duration-700 ease-out pointer-events-none"
           style={{
-            width: isOpen ? "400px" : "210px",
+            width: isOpen ? "min(82vw, 400px)" : "180px",
           }}
         />
 
         {/* Book Spine Anchor Container: centered when closed, shifts right by half-page when opened */}
         <div
-          className="relative w-[180px] sm:w-[220px] h-[295px] sm:h-[330px] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          className="relative w-[152px] sm:w-[220px] h-[250px] sm:h-[330px] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
           style={{
             transformStyle: "preserve-3d",
-            transform: isOpen ? "translateX(50%) rotateX(6deg)" : "translateX(0%) rotateX(4deg) rotateY(-8deg)",
+            transform: isOpen ? "translateX(50%)" : "translateX(0%) rotateX(4deg) rotateY(-8deg)",
           }}
         >
           {/* BASE RIGHT COVER (Underneath all sheets - Page 6 / Back Cover) */}
           <div
             onClick={handleNext}
-            className="absolute inset-0 bg-[#FEFAF3] rounded-r-2xl border-2 border-[#B8CFB3] shadow-xl overflow-hidden cursor-pointer flex flex-col justify-between p-4 sm:p-5"
+            className="absolute inset-0 bg-[#FEFAF3] rounded-r-2xl border-2 border-[#B8CFB3] shadow-xl overflow-hidden cursor-pointer flex flex-col justify-between p-2.5 sm:p-5"
             style={{ zIndex: 1 }}
           >
-            <div className="absolute inset-y-0 left-0 w-5 bg-gradient-to-r from-black/10 to-transparent pointer-events-none" />
-            <div className="space-y-2.5 relative z-10">
+            <div className="absolute inset-y-0 left-0 w-4 sm:w-5 bg-gradient-to-r from-black/10 to-transparent pointer-events-none" />
+            <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#60795e] bg-[#E8F0E8] px-2 py-0.5 rounded-full">
+                <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#60795e] bg-[#E8F0E8] px-1.5 sm:px-2 py-0.5 rounded-full">
                   Hasil &amp; Evaluasi
                 </span>
-                <span className="text-[10px] font-bold text-slate-400">06</span>
+                <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">06</span>
               </div>
-              <h4 className="text-sm font-black text-slate-900 leading-snug">
+              <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
                 Pantau Progres &amp; Rapor Kelas
               </h4>
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <div className="p-2.5 rounded-xl bg-white border border-[#B8CFB3] text-center">
-                  <span className="text-base font-black text-[#4A6B47] block">82%</span>
-                  <span className="text-[9px] text-slate-500 font-semibold">Akurasi</span>
+              <div className="grid grid-cols-2 gap-1.5 sm:gap-2 pt-0.5 sm:pt-1">
+                <div className="p-1.5 sm:p-2.5 rounded-xl bg-white border border-[#B8CFB3] text-center">
+                  <span className="text-sm sm:text-base font-black text-[#4A6B47] block">82%</span>
+                  <span className="text-[8px] sm:text-[9px] text-slate-500 font-semibold">Akurasi</span>
                 </div>
-                <div className="p-2.5 rounded-xl bg-[#84A282] text-white text-center">
-                  <Check className="w-4 h-4 mx-auto mb-0.5" />
-                  <span className="text-[9px] font-bold block">Tuntas</span>
+                <div className="p-1.5 sm:p-2.5 rounded-xl bg-[#84A282] text-white text-center">
+                  <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 mx-auto mb-0.5" />
+                  <span className="text-[8px] sm:text-[9px] font-bold block">Tuntas</span>
                 </div>
               </div>
-              <div className="p-2.5 rounded-xl bg-[#F6E2E9]/70 border border-[#F6E2E9] text-[10px] text-slate-700 font-medium">
+              <div className="p-1.5 sm:p-2.5 rounded-xl bg-[#F6E2E9]/70 border border-[#F6E2E9] text-[8.5px] sm:text-[10px] text-slate-700 font-medium leading-snug">
                 Filter per mata pelajaran &amp; catatan bimbingan guru real-time.
               </div>
             </div>
@@ -114,7 +114,7 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
                   e.stopPropagation();
                   onStartClick();
                 }}
-                className="relative z-10 w-full py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-[11px] font-bold shadow-sm transition"
+                className="relative z-10 w-full py-1.5 sm:py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-[9.5px] sm:text-[11px] font-bold shadow-sm transition"
               >
                 Mulai Belajar Sekarang →
               </button>
@@ -127,28 +127,28 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
             style={{
               transformStyle: "preserve-3d",
               transformOrigin: "left center",
-              transform: flippedCount >= 3 ? "rotateY(-178deg)" : "rotateY(0deg)",
+              transform: flippedCount >= 3 ? "rotateY(-180deg)" : "rotateY(0deg)",
               zIndex: getZIndex(2),
             }}
           >
             {/* Front of Sheet 2 (Right Page - Hal 3) */}
             <div
               onClick={handleNext}
-              className="absolute inset-0 bg-white rounded-r-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-4 sm:p-5 flex flex-col justify-between"
+              className="absolute inset-0 bg-white rounded-r-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-2.5 sm:p-5 flex flex-col justify-between"
               style={{ backfaceVisibility: "hidden" }}
             >
-              <div className="absolute inset-y-0 left-0 w-5 bg-gradient-to-r from-black/10 to-transparent pointer-events-none" />
-              <div className="space-y-2.5 relative z-10">
+              <div className="absolute inset-y-0 left-0 w-4 sm:w-5 bg-gradient-to-r from-black/10 to-transparent pointer-events-none" />
+              <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#9D174D] bg-[#F6E2E9] px-2 py-0.5 rounded-full">
+                  <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#9D174D] bg-[#F6E2E9] px-1.5 sm:px-2 py-0.5 rounded-full">
                     Adaptif &amp; Remedial
                   </span>
-                  <span className="text-[10px] font-bold text-slate-400">04</span>
+                  <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">04</span>
                 </div>
-                <h4 className="text-sm font-black text-slate-900 leading-snug">
+                <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
                   3 Mode Latihan Cerdas
                 </h4>
-                <div className="space-y-1.5">
+                <div className="space-y-1 sm:space-y-1.5">
                   {[
                     { name: "Mode Acak", desc: "Uji pemahaman menyeluruh" },
                     { name: "Mode Berwaktu", desc: "Simulasi CBT dengan timer" },
@@ -156,52 +156,52 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
                   ].map((m) => (
                     <div
                       key={m.name}
-                      className="p-2 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3]/70 flex items-center gap-2"
+                      className="p-1.5 sm:p-2 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3]/70 flex items-center gap-1.5 sm:gap-2"
                     >
-                      <Target className="w-3.5 h-3.5 text-[#84A282] shrink-0" />
+                      <Target className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#84A282] shrink-0" />
                       <div>
-                        <p className="text-[10px] font-bold text-slate-800 leading-none">{m.name}</p>
-                        <p className="text-[9px] text-slate-500 mt-0.5">{m.desc}</p>
+                        <p className="text-[9px] sm:text-[10px] font-bold text-slate-800 leading-none">{m.name}</p>
+                        <p className="text-[7.5px] sm:text-[9px] text-slate-500 mt-0.5 leading-tight">{m.desc}</p>
                       </div>
                     </div>
                   ))}
                 </div>
               </div>
-              <p className="text-[9px] text-slate-400 text-right font-semibold">Klik halaman →</p>
+              <p className="text-[8px] sm:text-[9px] text-slate-400 text-right font-semibold">Klik halaman →</p>
             </div>
 
             {/* Back of Sheet 2 (Left Page - Hal 5) */}
             <div
               onClick={handlePrev}
-              className="absolute inset-0 bg-white rounded-l-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-4 sm:p-5 flex flex-col justify-between"
+              className="absolute inset-0 bg-white rounded-l-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-2.5 sm:p-5 flex flex-col justify-between"
               style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
             >
-              <div className="absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-black/10 to-transparent pointer-events-none" />
-              <div className="space-y-2.5 relative z-10">
+              <div className="absolute inset-y-0 right-0 w-4 sm:w-5 bg-gradient-to-l from-black/10 to-transparent pointer-events-none" />
+              <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-slate-400">05</span>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-2 py-0.5 rounded-full">
+                  <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">05</span>
+                  <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-1.5 sm:px-2 py-0.5 rounded-full">
                     Portal Guru
                   </span>
                 </div>
-                <h4 className="text-sm font-black text-slate-900 leading-snug">
+                <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
                   Kendali Kelas &amp; Review AI
                 </h4>
-                <div className="p-2.5 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-1">
-                  <p className="text-[10px] font-bold text-slate-800">Kode Tiket: GURU-SMP-2026</p>
-                  <p className="text-[9px] text-slate-500">Isolasi data terpisah SD &amp; SMP</p>
+                <div className="p-1.5 sm:p-2.5 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-0.5 sm:space-y-1">
+                  <p className="text-[8.5px] sm:text-[10px] font-bold text-slate-800">Kode: GURU-SMP-2026</p>
+                  <p className="text-[7.5px] sm:text-[9px] text-slate-500">Isolasi data terpisah SD &amp; SMP</p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#B8CFB3] space-y-1.5">
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#4A6B47]">
-                    <Layers className="w-3.5 h-3.5" />
+                <div className="p-1.5 sm:p-2.5 rounded-xl bg-white border border-[#B8CFB3] space-y-1">
+                  <div className="flex items-center gap-1 text-[8.5px] sm:text-[10px] font-bold text-[#4A6B47]">
+                    <Layers className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
                     <span>Dropdown Mapel &amp; Review</span>
                   </div>
-                  <p className="text-[9px] text-slate-600">
+                  <p className="text-[7.5px] sm:text-[9px] text-slate-600 leading-snug">
                     Setujui, edit, atau tolak butir soal AI sebelum masuk bank soal.
                   </p>
                 </div>
               </div>
-              <p className="text-[9px] text-slate-400 font-semibold">← Kembali</p>
+              <p className="text-[8px] sm:text-[9px] text-slate-400 font-semibold">← Kembali</p>
             </div>
           </div>
 
@@ -211,73 +211,73 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
             style={{
               transformStyle: "preserve-3d",
               transformOrigin: "left center",
-              transform: flippedCount >= 2 ? "rotateY(-178deg)" : "rotateY(0deg)",
+              transform: flippedCount >= 2 ? "rotateY(-180deg)" : "rotateY(0deg)",
               zIndex: getZIndex(1),
             }}
           >
             {/* Front of Sheet 1 (Right Page - Hal 2) */}
             <div
               onClick={handleNext}
-              className="absolute inset-0 bg-white rounded-r-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-4 sm:p-5 flex flex-col justify-between"
+              className="absolute inset-0 bg-white rounded-r-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-2.5 sm:p-5 flex flex-col justify-between"
               style={{ backfaceVisibility: "hidden" }}
             >
-              <div className="absolute inset-y-0 left-0 w-5 bg-gradient-to-r from-black/10 to-transparent pointer-events-none" />
-              <div className="space-y-2.5 relative z-10">
+              <div className="absolute inset-y-0 left-0 w-4 sm:w-5 bg-gradient-to-r from-black/10 to-transparent pointer-events-none" />
+              <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-2 py-0.5 rounded-full">
+                  <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-1.5 sm:px-2 py-0.5 rounded-full">
                     Latihan Soal AI
                   </span>
-                  <span className="text-[10px] font-bold text-slate-400">02</span>
+                  <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">02</span>
                 </div>
-                <p className="text-xs font-bold text-slate-900 leading-snug">
+                <p className="text-[10.5px] sm:text-xs font-bold text-slate-900 leading-snug">
                   Berapa hasil dari 3/4 + 1/2?
                 </p>
-                <div className="space-y-1.5">
-                  <div className="p-2 rounded-lg border border-slate-200 text-[10px] text-slate-600 bg-[#FEFAF3]">
+                <div className="space-y-1 sm:space-y-1.5">
+                  <div className="p-1.5 sm:p-2 rounded-lg border border-slate-200 text-[8.5px] sm:text-[10px] text-slate-600 bg-[#FEFAF3]">
                     A. 4/6
                   </div>
-                  <div className="p-2 rounded-lg border border-[#84A282] bg-[#84A282] text-white font-bold text-[10px] flex items-center justify-between">
+                  <div className="p-1.5 sm:p-2 rounded-lg border border-[#84A282] bg-[#84A282] text-white font-bold text-[8.5px] sm:text-[10px] flex items-center justify-between">
                     <span>B. 1 1/4 (Benar)</span>
-                    <Check className="w-3.5 h-3.5" />
+                    <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
                   </div>
-                  <div className="p-2 rounded-lg border border-slate-200 text-[10px] text-slate-600 bg-[#FEFAF3]">
+                  <div className="p-1.5 sm:p-2 rounded-lg border border-slate-200 text-[8.5px] sm:text-[10px] text-slate-600 bg-[#FEFAF3]">
                     C. 3/8
                   </div>
                 </div>
-                <div className="p-2 rounded-xl bg-[#E8F0E8]/70 text-[9px] font-bold text-[#4A6B47] flex items-center justify-between">
-                  <span>+10 XP • Kesulitan Naik!</span>
+                <div className="p-1.5 sm:p-2 rounded-xl bg-[#E8F0E8]/70 text-[8px] sm:text-[9px] font-bold text-[#4A6B47] flex items-center justify-between">
+                  <span>+10 XP • Naik!</span>
                   <span>SD 10 / SMP 20</span>
                 </div>
               </div>
-              <p className="text-[9px] text-slate-400 text-right font-semibold">Klik halaman →</p>
+              <p className="text-[8px] sm:text-[9px] text-slate-400 text-right font-semibold">Klik halaman →</p>
             </div>
 
             {/* Back of Sheet 1 (Left Page - Hal 3) */}
             <div
               onClick={handlePrev}
-              className="absolute inset-0 bg-[#FEFAF3] rounded-l-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-4 sm:p-5 flex flex-col justify-between"
+              className="absolute inset-0 bg-[#FEFAF3] rounded-l-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-2.5 sm:p-5 flex flex-col justify-between"
               style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
             >
-              <div className="absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-black/10 to-transparent pointer-events-none" />
-              <div className="space-y-2.5 relative z-10">
+              <div className="absolute inset-y-0 right-0 w-4 sm:w-5 bg-gradient-to-l from-black/10 to-transparent pointer-events-none" />
+              <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-slate-400">03</span>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-2 py-0.5 rounded-full">
+                  <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">03</span>
+                  <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-1.5 sm:px-2 py-0.5 rounded-full">
                     Dataset Cloud
                   </span>
                 </div>
-                <h4 className="text-sm font-black text-slate-900 leading-snug">
+                <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
                   Pelengkap Kurikulum Otomatis
                 </h4>
-                <p className="text-[10px] text-slate-600 leading-relaxed">
-                  Jika materi yang diunggah singkat, sistem otomatis mengambil soal relevan dari Dataset Kurikulum di Supabase.
+                <p className="text-[8.5px] sm:text-[10px] text-slate-600 leading-snug sm:leading-relaxed">
+                  Jika materi singkat, sistem mengambil soal relevan dari Dataset Kurikulum di Supabase.
                 </p>
-                <div className="p-2.5 rounded-xl bg-white border border-[#B8CFB3] space-y-1">
-                  <p className="text-[10px] font-bold text-[#4A6B47]">100% Sesuai Topik Modul</p>
-                  <p className="text-[9px] text-slate-500">Bebas duplikasi • Pembahasan lengkap</p>
+                <div className="p-1.5 sm:p-2.5 rounded-xl bg-white border border-[#B8CFB3] space-y-0.5 sm:space-y-1">
+                  <p className="text-[8.5px] sm:text-[10px] font-bold text-[#4A6B47]">100% Sesuai Topik</p>
+                  <p className="text-[7.5px] sm:text-[9px] text-slate-500">Bebas duplikasi • Pembahasan</p>
                 </div>
               </div>
-              <p className="text-[9px] text-slate-400 font-semibold">← Kembali</p>
+              <p className="text-[8px] sm:text-[9px] text-slate-400 font-semibold">← Kembali</p>
             </div>
           </div>
 
@@ -287,49 +287,49 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
             style={{
               transformStyle: "preserve-3d",
               transformOrigin: "left center",
-              transform: flippedCount >= 1 ? "rotateY(-178deg)" : "rotateY(0deg)",
+              transform: flippedCount >= 1 ? "rotateY(-180deg)" : "rotateY(0deg)",
               zIndex: getZIndex(0),
             }}
           >
             {/* HARDCOVER FRONT */}
             <div
               onClick={handleNext}
-              className="absolute inset-0 bg-[#243E29] rounded-r-2xl shadow-2xl overflow-hidden cursor-pointer flex flex-col justify-between p-5 border border-[#3B5E41]"
+              className="absolute inset-0 bg-[#243E29] rounded-r-2xl shadow-2xl overflow-hidden cursor-pointer flex flex-col justify-between p-3.5 sm:p-5 border border-[#3B5E41]"
               style={{ backfaceVisibility: "hidden" }}
             >
               {/* Dark Leather Spine */}
-              <div className="absolute inset-y-0 left-0 w-5 bg-[#182B1C] border-r border-white/10" />
+              <div className="absolute inset-y-0 left-0 w-4 sm:w-5 bg-[#182B1C] border-r border-white/10" />
               {/* Decorative subtle glow */}
               <div className="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-[#84A282]/20 blur-xl pointer-events-none" />
 
-              <div className="pl-4 flex items-center justify-between relative z-10">
-                <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center overflow-hidden p-1 shrink-0">
+              <div className="pl-3 sm:pl-4 flex items-center justify-between relative z-10">
+                <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center overflow-hidden p-1 shrink-0">
                   <img
                     src="/mascot/dragon-head-logo.png"
                     alt="Logo SoalKu"
                     className="w-full h-full object-contain"
                   />
                 </div>
-                <span className="text-[10px] font-bold text-[#B8CFB3] bg-white/10 px-2.5 py-1 rounded-full">
+                <span className="text-[8.5px] sm:text-[10px] font-bold text-[#B8CFB3] bg-white/10 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full">
                   Edisi AI
                 </span>
               </div>
 
-              <div className="pl-4 space-y-2 relative z-10">
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#B8CFB3]">
+              <div className="pl-3 sm:pl-4 space-y-1 sm:space-y-2 relative z-10">
+                <p className="text-[8.5px] sm:text-[10px] font-bold uppercase tracking-widest text-[#B8CFB3]">
                   Modul Belajar Pintar
                 </p>
-                <h3 className="text-xl sm:text-2xl font-black text-white leading-tight">
+                <h3 className="text-lg sm:text-2xl font-black text-white leading-tight">
                   SoalKu
-                  <span className="block text-sm font-semibold text-[#D3E2D0] mt-1">
+                  <span className="block text-xs sm:text-sm font-semibold text-[#D3E2D0] mt-0.5 sm:mt-1">
                     Ringkas &amp; Uji Kemampuan
                   </span>
                 </h3>
               </div>
 
-              <div className="pl-4 flex items-center justify-between relative z-10 pt-3 border-t border-white/15">
-                <span className="text-[10px] font-semibold text-[#D3E2D0]">SD • SMP • Guru</span>
-                <span className="text-[10px] font-bold text-white bg-[#84A282] px-2.5 py-1 rounded-full">
+              <div className="pl-3 sm:pl-4 flex items-center justify-between relative z-10 pt-2 sm:pt-3 border-t border-white/15">
+                <span className="text-[8.5px] sm:text-[10px] font-semibold text-[#D3E2D0]">SD • SMP • Guru</span>
+                <span className="text-[8.5px] sm:text-[10px] font-bold text-white bg-[#84A282] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full">
                   Buka →
                 </span>
               </div>
@@ -338,35 +338,35 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
             {/* INSIDE COVER BACK (Left Page - Hal 1: Import PDF -> Ringkasan AI) */}
             <div
               onClick={handlePrev}
-              className="absolute inset-0 bg-[#FEFAF3] rounded-l-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-4 sm:p-5 flex flex-col justify-between"
+              className="absolute inset-0 bg-[#FEFAF3] rounded-l-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-2.5 sm:p-5 flex flex-col justify-between"
               style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
             >
-              <div className="absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-black/10 to-transparent pointer-events-none" />
-              <div className="space-y-2.5 relative z-10">
+              <div className="absolute inset-y-0 right-0 w-4 sm:w-5 bg-gradient-to-l from-black/10 to-transparent pointer-events-none" />
+              <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold text-slate-400">01</span>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-2 py-0.5 rounded-full">
+                  <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">01</span>
+                  <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-1.5 sm:px-2 py-0.5 rounded-full">
                     Import &amp; AI
                   </span>
                 </div>
-                <h4 className="text-sm font-black text-slate-900 leading-snug">
-                  Upload PDF / Word, AI Langsung Ringkas!
+                <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
+                  Upload PDF / Word, AI Ringkas!
                 </h4>
-                <div className="p-2.5 rounded-xl border-2 border-dashed border-[#84A282] bg-white text-center space-y-1">
-                  <FileUp className="w-4 h-4 text-[#84A282] mx-auto" />
-                  <p className="text-[10px] font-bold text-slate-700">Materi_Bab3.pdf</p>
+                <div className="p-1.5 sm:p-2.5 rounded-xl border-2 border-dashed border-[#84A282] bg-white text-center space-y-0.5 sm:space-y-1">
+                  <FileUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#84A282] mx-auto" />
+                  <p className="text-[8.5px] sm:text-[10px] font-bold text-slate-700">Materi_Bab3.pdf</p>
                 </div>
-                <div className="p-2.5 rounded-xl bg-white border border-[#B8CFB3] space-y-1">
-                  <div className="flex items-center gap-1 text-[10px] font-bold text-[#4A6B47]">
-                    <Sparkles className="w-3 h-3" />
+                <div className="p-1.5 sm:p-2.5 rounded-xl bg-white border border-[#B8CFB3] space-y-0.5 sm:space-y-1">
+                  <div className="flex items-center gap-1 text-[8.5px] sm:text-[10px] font-bold text-[#4A6B47]">
+                    <Sparkles className="w-3 h-3 shrink-0" />
                     <span>Intisari Gemini AI</span>
                   </div>
-                  <p className="text-[9px] text-slate-600 leading-relaxed">
+                  <p className="text-[7.5px] sm:text-[9px] text-slate-600 leading-snug sm:leading-relaxed">
                     Membaca isi dokumen asli menjadi poin kunci + latihan soal otomatis.
                   </p>
                 </div>
               </div>
-              <p className="text-[9px] text-slate-400 font-semibold">← Tutup Sampul</p>
+              <p className="text-[8px] sm:text-[9px] text-slate-400 font-semibold">← Tutup Sampul</p>
             </div>
           </div>
         </div>

@@ -101,7 +101,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
                   onClick={() => openAuthModal("register")}
                   className="px-5 py-2 text-sm font-bold rounded-xl bg-[#84A282] hover:bg-[#739071] text-white transition-colors border-b-2 border-b-[#60795e] shadow-md shadow-[#84A282]/30 active:translate-y-0.5"
                 >
-                  Daftar Akun
+                  Daftar
                 </button>
               </>
             )}

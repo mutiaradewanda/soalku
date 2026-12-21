@@ -1783,20 +1783,22 @@ export const GuruDashboard: React.FC = () => {
                 </p>
               </div>
 
-              <div className="flex items-center gap-4 shrink-0">
-                <BannerMiniBook3D badge="Panel Guru" />
-                <div className="flex items-center gap-2.5">
-                  <div className="p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-[100px] backdrop-blur-md">
-                    <span className="text-2xl font-black text-emerald-300 block">{activeStudents.length}</span>
-                    <span className="text-[9.5px] font-bold text-emerald-100 uppercase whitespace-nowrap">Siswa Binaan</span>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 w-full md:w-auto">
+                <div className="hidden sm:block">
+                  <BannerMiniBook3D badge="Panel Guru" />
+                </div>
+                <div className="grid grid-cols-3 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-2.5">
+                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[100px] backdrop-blur-md">
+                    <span className="text-xl sm:text-2xl font-black text-emerald-300 block">{activeStudents.length}</span>
+                    <span className="text-[9px] sm:text-[9.5px] font-bold text-emerald-100 uppercase">Siswa Binaan</span>
                   </div>
-                  <div className="p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-[100px] backdrop-blur-md">
-                    <span className="text-2xl font-black text-emerald-200 block">{avgAkurasi}</span>
-                    <span className="text-[9.5px] font-bold text-emerald-100 uppercase whitespace-nowrap">Akurasi Kelas</span>
+                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[100px] backdrop-blur-md">
+                    <span className="text-xl sm:text-2xl font-black text-emerald-200 block">{avgAkurasi}</span>
+                    <span className="text-[9px] sm:text-[9.5px] font-bold text-emerald-100 uppercase">Akurasi Kelas</span>
                   </div>
-                  <div className="p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-[108px] backdrop-blur-md">
-                    <span className="text-2xl font-black text-amber-300 block">{pendingCount}</span>
-                    <span className="text-[9.5px] font-bold text-amber-100 uppercase whitespace-nowrap">Menunggu Review</span>
+                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[108px] backdrop-blur-md">
+                    <span className="text-xl sm:text-2xl font-black text-amber-300 block">{pendingCount}</span>
+                    <span className="text-[9px] sm:text-[9.5px] font-bold text-amber-100 uppercase">Menunggu Review</span>
                   </div>
                 </div>
               </div>
@@ -1822,7 +1824,7 @@ export const GuruDashboard: React.FC = () => {
 
                 {/* Dropdown Kategori Mata Pelajaran Siswa - hanya tampil di Mode Wali Kelas */}
                 {roleMode === "WALI_KELAS" && (
-                  <div className="relative min-w-[210px]">
+                  <div className="relative w-full sm:w-auto sm:min-w-[210px]">
                     <select
                       value={filterMapelSiswa}
                       onChange={(e) => setFilterMapelSiswa(e.target.value)}
@@ -2107,7 +2109,7 @@ export const GuruDashboard: React.FC = () => {
                   myKodeList.map((k) => (
                     <div
                       key={k.id}
-                      className="p-3.5 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] hover:border-[#84A282] flex items-center justify-between gap-3 text-xs transition shadow-sm"
+                      className="p-3.5 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] hover:border-[#84A282] flex flex-wrap items-center justify-between gap-3 text-xs transition shadow-sm"
                     >
                       <div>
                         <span className="font-mono font-bold text-slate-800 tracking-wider text-sm block">
@@ -2170,8 +2172,8 @@ export const GuruDashboard: React.FC = () => {
               </p>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="relative min-w-[210px]">
+            <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
+              <div className="relative w-full sm:w-auto sm:min-w-[210px]">
                 <select
                   value={roleMode === "GURU_MAPEL" ? teacherSubject : dashboardFilterMapel}
                   onChange={(e) => setDashboardFilterMapel(e.target.value)}

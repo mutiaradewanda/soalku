@@ -194,7 +194,7 @@ export const EvaluationPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="relative min-w-[200px] shrink-0">
+              <div className="relative w-full sm:w-auto sm:min-w-[200px] shrink-0">
                 <select
                   value={filterMapel}
                   onChange={(e) => setFilterMapel(e.target.value)}
