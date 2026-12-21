@@ -68,17 +68,11 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     const container = containerRef.current;
     if (!container) return;
 
-    let renderer: THREE.WebGLRenderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
-    } catch {
-      return;
-    }
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     renderer.setPixelRatio(dpr);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.enabled = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.NoToneMapping;
 
@@ -92,15 +86,12 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
 
-    // Studio Lighting (balanced so textures stay vivid & crisp)
-    const ambient = new THREE.AmbientLight(0xffffff, 1.85);
+    // Studio Lighting for 3D hardcover, spine, and ribbon
+    const ambient = new THREE.AmbientLight(0xffffff, 1.35);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(0xfffaf0, 0.95);
+    const keyLight = new THREE.DirectionalLight(0xfffaf0, 0.9);
     keyLight.position.set(2.5, 4.2, 5.5);
-    keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(1024, 1024);
-    keyLight.shadow.bias = -0.0005;
     scene.add(keyLight);
 
     const fillLight = new THREE.DirectionalLight(0xe8f0e8, 0.45);
@@ -177,29 +168,20 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     ribbon.rotation.z = 0.06;
     bookTilt.add(ribbon);
 
-    // Base Right Page (Page 06 - visible when all 3 sheets flipped)
+    // Base Right Page (Page 06 - safely behind sheet2 at z = -0.008)
     const basePageGeom = new THREE.PlaneGeometry(PAGE_W, PAGE_H);
-    basePageGeom.translate(PAGE_W / 2, 0, 0.008);
-    const basePageMat = new THREE.MeshStandardMaterial({
+    basePageGeom.translate(PAGE_W / 2, 0, -0.008);
+    const basePageMat = new THREE.MeshBasicMaterial({
       map: p6Tex,
-      emissive: 0xffffff,
-      emissiveMap: p6Tex,
-      emissiveIntensity: 0.35,
-      roughness: 0.8,
-      metalness: 0.0,
+      toneMapped: false,
     });
     const basePage = new THREE.Mesh(basePageGeom, basePageMat);
-    basePage.receiveShadow = true;
     bookTilt.add(basePage);
 
-    // Helper to build a double-sided curved sheet
-    const coverFrontMat = new THREE.MeshStandardMaterial({
+    // Helper to build a double-sided curved sheet with 1:1 HD contrast
+    const coverFrontMat = new THREE.MeshBasicMaterial({
       map: coverTex,
-      emissive: 0xffffff,
-      emissiveMap: coverTex,
-      emissiveIntensity: 0.22,
-      roughness: 0.58,
-      metalness: 0.04,
+      toneMapped: false,
     });
 
     interface SheetRig {
@@ -226,8 +208,6 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
         const frontBoardGeom = new THREE.BoxGeometry(PAGE_W + 0.1, PAGE_H + 0.14, 0.032);
         frontBoardGeom.translate((PAGE_W + 0.1) / 2 - 0.02, 0, -0.016);
         const frontBoard = new THREE.Mesh(frontBoardGeom, leatherMat);
-        frontBoard.castShadow = true;
-        frontBoard.receiveShadow = true;
         group.add(frontBoard);
       }
 
@@ -237,8 +217,6 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       }
       const frontBase = new Float32Array((frontGeom.attributes.position as THREE.BufferAttribute).array);
       const frontMesh = new THREE.Mesh(frontGeom, frontMat);
-      frontMesh.castShadow = true;
-      frontMesh.receiveShadow = true;
       group.add(frontMesh);
 
       const backGeom = buildSheetGeometry();
@@ -247,17 +225,11 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       backGeom.translate(PAGE_W, 0, withFrontBoard ? -0.036 : -0.004);
       const backBase = new Float32Array((backGeom.attributes.position as THREE.BufferAttribute).array);
 
-      const backMat = new THREE.MeshStandardMaterial({
+      const backMat = new THREE.MeshBasicMaterial({
         map: backTex,
-        emissive: 0xffffff,
-        emissiveMap: backTex,
-        emissiveIntensity: 0.35,
-        roughness: 0.8,
-        metalness: 0.0,
+        toneMapped: false,
       });
       const backMesh = new THREE.Mesh(backGeom, backMat);
-      backMesh.castShadow = true;
-      backMesh.receiveShadow = true;
       group.add(backMesh);
 
       bookTilt.add(group);
@@ -265,13 +237,9 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     };
 
     const pageMat = (tex: THREE.Texture) =>
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshBasicMaterial({
         map: tex,
-        emissive: 0xffffff,
-        emissiveMap: tex,
-        emissiveIntensity: 0.35,
-        roughness: 0.8,
-        metalness: 0.0,
+        toneMapped: false,
       });
 
     const sheet0 = createSheet(coverFrontMat, p1Tex, 0.085, true); // Hardcover + Page 01
@@ -393,8 +361,8 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       const damping = 11.2;
       sheets.forEach((s, idx) => {
         const flipped = idx < targetCount;
-        // When flipped (-PI), world Z = group.z - local.z, and small +0.004*idx keeps higher idx in front!
-        const targetAngle = flipped ? -Math.PI + 0.004 * idx : 0.004 * idx;
+        // Flat 0 when unflipped so right edges never tilt into basePage; -PI + 0.004*idx when flipped
+        const targetAngle = flipped ? -Math.PI + 0.004 * idx : 0;
         const force = (targetAngle - s.currentAngle) * stiffness;
         s.angularVel = (s.angularVel + force * dt) * Math.max(0, 1 - damping * dt);
         s.currentAngle += s.angularVel * dt;
