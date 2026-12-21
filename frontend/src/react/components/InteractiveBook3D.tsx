@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   createCoverTexture,
   createPage01Texture,
@@ -16,7 +15,6 @@ interface InteractiveBook3DProps {
 }
 
 const TOTAL_SHEETS = 3;
-const SPREAD_LABELS = ["Sampul", "Hal 01–02", "Hal 03–04", "Hal 05–06"];
 
 const PAGE_W = 1.95;
 const PAGE_H = 2.6;
@@ -139,8 +137,8 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     logoImg.src = "/mascot/dragon-head-logo.png";
 
     // Hardcover Back Board + Spine + Paper Block
-    const backBoardGeom = new THREE.BoxGeometry(PAGE_W + 0.08, PAGE_H + 0.12, 0.06);
-    backBoardGeom.translate((PAGE_W + 0.08) / 2 - 0.02, 0, -0.085);
+    const backBoardGeom = new THREE.BoxGeometry(PAGE_W + 0.1, PAGE_H + 0.14, 0.055);
+    backBoardGeom.translate((PAGE_W + 0.1) / 2 - 0.02, 0, -0.075);
     const leatherMat = new THREE.MeshStandardMaterial({
       color: 0x243e29,
       roughness: 0.62,
@@ -184,8 +182,11 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     basePageGeom.translate(PAGE_W / 2, 0, 0.008);
     const basePageMat = new THREE.MeshStandardMaterial({
       map: p6Tex,
-      roughness: 0.72,
-      metalness: 0.02,
+      emissive: 0xffffff,
+      emissiveMap: p6Tex,
+      emissiveIntensity: 0.35,
+      roughness: 0.8,
+      metalness: 0.0,
     });
     const basePage = new THREE.Mesh(basePageGeom, basePageMat);
     basePage.receiveShadow = true;
@@ -194,8 +195,11 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     // Helper to build a double-sided curved sheet
     const coverFrontMat = new THREE.MeshStandardMaterial({
       map: coverTex,
-      roughness: 0.52,
-      metalness: 0.06,
+      emissive: 0xffffff,
+      emissiveMap: coverTex,
+      emissiveIntensity: 0.22,
+      roughness: 0.58,
+      metalness: 0.04,
     });
 
     interface SheetRig {
@@ -205,15 +209,27 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       frontBase: Float32Array;
       backBase: Float32Array;
       currentAngle: number;
+      angularVel: number;
     }
 
     const createSheet = (
       frontMat: THREE.Material,
       backTex: THREE.Texture,
-      zRest: number
+      zRest: number,
+      withFrontBoard = false
     ): SheetRig => {
       const group = new THREE.Group();
       group.position.z = zRest;
+
+      if (withFrontBoard) {
+        // Hardcover board backing sheet0 so left side matches right side hardcover rim when open!
+        const frontBoardGeom = new THREE.BoxGeometry(PAGE_W + 0.1, PAGE_H + 0.14, 0.045);
+        frontBoardGeom.translate((PAGE_W + 0.1) / 2 - 0.02, 0, -0.026);
+        const frontBoard = new THREE.Mesh(frontBoardGeom, leatherMat);
+        frontBoard.castShadow = true;
+        frontBoard.receiveShadow = true;
+        group.add(frontBoard);
+      }
 
       const frontGeom = buildSheetGeometry();
       const frontBase = new Float32Array((frontGeom.attributes.position as THREE.BufferAttribute).array);
@@ -223,19 +239,17 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       group.add(frontMesh);
 
       const backGeom = buildSheetGeometry();
-      // Rotate Y by PI so back face points toward -Z in local coords (and +Z when flipped -PI)
       backGeom.rotateY(Math.PI);
-      // Shift back to x = 0..PAGE_W? After rotateY(PI), x is -PAGE_W..0, which aligns with left side when group rotates -PI!
-      // Wait: when group rotates by -PI around Y, local +X becomes -X! So backGeom should stay at x = 0..+PAGE_W with BackSide or rotateY(PI) around center.
-      // Let's keep backGeom at x = 0..PAGE_W and flip normals/UVs cleanly via side: THREE.BackSide? No, BackSide mirrors text!
-      // Correct way: rotateY(Math.PI) around center x = PAGE_W / 2!
-      backGeom.translate(PAGE_W, 0, -0.004);
+      backGeom.translate(PAGE_W, 0, withFrontBoard ? -0.052 : -0.004);
       const backBase = new Float32Array((backGeom.attributes.position as THREE.BufferAttribute).array);
 
       const backMat = new THREE.MeshStandardMaterial({
         map: backTex,
-        roughness: 0.72,
-        metalness: 0.02,
+        emissive: 0xffffff,
+        emissiveMap: backTex,
+        emissiveIntensity: 0.35,
+        roughness: 0.8,
+        metalness: 0.0,
       });
       const backMesh = new THREE.Mesh(backGeom, backMat);
       backMesh.castShadow = true;
@@ -243,20 +257,22 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       group.add(backMesh);
 
       bookTilt.add(group);
-      return { group, frontGeom, backGeom, frontBase, backBase, currentAngle: 0 };
+      return { group, frontGeom, backGeom, frontBase, backBase, currentAngle: 0, angularVel: 0 };
     };
 
-    const sheet0 = createSheet(coverFrontMat, p1Tex, 0.060); // Hardcover + Page 01
-    const sheet1 = createSheet(
-      new THREE.MeshStandardMaterial({ map: p2Tex, roughness: 0.72, metalness: 0.02 }),
-      p3Tex,
-      0.040
-    ); // Page 02 + Page 03
-    const sheet2 = createSheet(
-      new THREE.MeshStandardMaterial({ map: p4Tex, roughness: 0.72, metalness: 0.02 }),
-      p5Tex,
-      0.020
-    ); // Page 04 + Page 05
+    const pageMat = (tex: THREE.Texture) =>
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        emissive: 0xffffff,
+        emissiveMap: tex,
+        emissiveIntensity: 0.35,
+        roughness: 0.8,
+        metalness: 0.0,
+      });
+
+    const sheet0 = createSheet(coverFrontMat, p1Tex, 0.085, true); // Hardcover + Page 01
+    const sheet1 = createSheet(pageMat(p2Tex), p3Tex, 0.042); // Page 02 + Page 03
+    const sheet2 = createSheet(pageMat(p4Tex), p5Tex, 0.022); // Page 04 + Page 05
 
     const sheets = [sheet0, sheet1, sheet2];
 
@@ -368,16 +384,20 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       bookTilt.rotation.x += (baseTiltX + userTiltX - bookTilt.rotation.x) * Math.min(1, dt * 7);
       bookTilt.rotation.y += (baseTiltY + userTiltY - bookTilt.rotation.y) * Math.min(1, dt * 7);
 
-      // Animate sheets + vertex curl + clean non-intersecting depth ordering
+      // Smooth critically-damped spring page-turn physics + clean non-intersecting depth ordering
+      const stiffness = 36;
+      const damping = 11.5;
       sheets.forEach((s, idx) => {
         const flipped = idx < targetCount;
-        // Positive small angle when unflipped (+Z side stays strictly ordered), slight fan when flipped
-        const targetAngle = flipped ? -Math.PI + 0.008 * (TOTAL_SHEETS - idx) : 0.004 * idx;
-        s.currentAngle += (targetAngle - s.currentAngle) * Math.min(1, dt * 6.5);
+        const targetAngle = flipped ? -Math.PI + 0.006 * (TOTAL_SHEETS - idx) : 0.004 * idx;
+        const force = (targetAngle - s.currentAngle) * stiffness;
+        s.angularVel = (s.angularVel + force * dt) * Math.max(0, 1 - damping * dt);
+        s.currentAngle += s.angularVel * dt;
         s.group.rotation.y = s.currentAngle;
 
-        // Z-rest adjusts smoothly when flipped so stacked pages NEVER intersect
-        const targetZ = flipped ? 0.020 + idx * 0.020 : 0.060 - idx * 0.020;
+        const targetZ = flipped
+          ? (idx === 0 ? -0.022 : 0.022 + (idx - 1) * 0.020)
+          : (idx === 0 ? 0.085 : 0.042 - (idx - 1) * 0.020);
         s.group.position.z += (targetZ - s.group.position.z) * Math.min(1, dt * 8);
 
         applyPageCurl(s.frontGeom, s.frontBase, s.currentAngle);
@@ -431,58 +451,8 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
         aria-label="Buku 3D Interaktif SoalKu — klik untuk membalik halaman atau geser untuk memutar"
       />
 
-      {/* Compact Editorial Page Controls */}
-      <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
-        <div className="inline-flex items-center gap-1 rounded-full bg-white/85 backdrop-blur-sm border border-[#B8CFB3] px-2 py-1 shadow-sm">
-          <button
-            type="button"
-            onClick={() => {
-              setIsPaused(true);
-              setFlippedCount((prev) => (prev > 0 ? prev - 1 : TOTAL_SHEETS));
-            }}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[#243E29] hover:bg-[#E8F0E8] transition"
-            aria-label="Halaman sebelumnya"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-
-          <div className="flex items-center gap-1 px-1">
-            {SPREAD_LABELS.map((label, idx) => {
-              const active = flippedCount === idx;
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={() => {
-                    setIsPaused(true);
-                    setFlippedCount(idx);
-                  }}
-                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
-                    active
-                      ? "bg-[#243E29] text-[#FEFAF3]"
-                      : "text-slate-600 hover:bg-[#E8F0E8]/70"
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setIsPaused(true);
-              setFlippedCount((prev) => (prev < TOTAL_SHEETS ? prev + 1 : 0));
-            }}
-            className="w-7 h-7 rounded-full flex items-center justify-center text-[#243E29] hover:bg-[#E8F0E8] transition"
-            aria-label="Halaman berikutnya"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        {onStartClick && flippedCount === TOTAL_SHEETS && (
+      {onStartClick && flippedCount === TOTAL_SHEETS && (
+        <div className="mt-1 flex justify-center">
           <button
             type="button"
             onClick={onStartClick}
@@ -490,8 +460,8 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
           >
             Mulai Belajar →
           </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

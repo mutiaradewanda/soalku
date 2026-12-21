@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
-const TEX_W = 1024;
-const TEX_H = 1360;
+const TEX_W = 1440;
+const TEX_H = 1920;
 
 function roundRect(
   ctx: CanvasRenderingContext2D,
@@ -189,32 +189,32 @@ export function createCoverTexture(
 
   drawPill(ctx, "EDISI ADAPTIF", TEX_W - 350, 128, "rgba(255,255,255,0.12)", "#D3E2D0");
 
-  // Main Cover Typography
-  ctx.font = "800 30px system-ui, -apple-system, sans-serif";
+  // Main Cover Typography (clean vertical spacing, zero overlap)
+  ctx.font = "800 36px system-ui, -apple-system, sans-serif";
   ctx.fillStyle = "#B8CFB3";
-  ctx.fillText("MODUL BELAJAR PINTAR", 190, 470);
+  ctx.fillText("MODUL BELAJAR PINTAR", 190, 390);
 
-  ctx.font = "900 132px system-ui, -apple-system, sans-serif";
+  ctx.font = "900 164px system-ui, -apple-system, sans-serif";
   ctx.fillStyle = "#FEFAF3";
-  ctx.fillText("SoalKu", 186, 524);
+  ctx.fillText("SoalKu", 184, 468);
 
-  ctx.font = "600 44px system-ui, -apple-system, sans-serif";
+  ctx.font = "600 50px system-ui, -apple-system, sans-serif";
   ctx.fillStyle = "#D3E2D0";
-  ctx.fillText("Ringkas & Uji Kemampuan", 190, 686);
+  ctx.fillText("Ringkas & Uji Kemampuan", 190, 676);
 
   // Decorative divider
-  ctx.fillStyle = "rgba(184, 207, 179, 0.35)";
-  ctx.fillRect(190, 776, 220, 6);
+  ctx.fillStyle = "rgba(184, 207, 179, 0.45)";
+  ctx.fillRect(190, 772, 260, 7);
 
-  ctx.font = "500 32px system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = "rgba(254, 250, 243, 0.85)";
+  ctx.font = "500 38px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "rgba(254, 250, 243, 0.9)";
   drawWrappedText(
     ctx,
     "Unggah modul PDF atau DOCX, rangkum materi otomatis, dan latih kemampuan lewat CBT adaptif.",
     190,
-    822,
+    826,
     TEX_W - 280,
-    48
+    58
   );
 
   // Footer strip

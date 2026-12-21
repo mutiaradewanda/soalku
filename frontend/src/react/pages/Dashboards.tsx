@@ -204,11 +204,14 @@ export const SdDashboard: React.FC = () => {
         />
 
         {/* Welcome Banner */}
-        <div className="bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] rounded-3xl p-5 sm:p-8 text-white shadow-md relative overflow-hidden flex items-start sm:items-center justify-between gap-3 sm:gap-4">
+        <div className="bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] rounded-3xl p-5 sm:p-8 text-white shadow-md relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
+          <div aria-hidden="true" className="sm:hidden absolute right-2 bottom-1 z-0 opacity-80 pointer-events-none">
+            <BannerMiniBook3D badge="SD Ceria" />
+          </div>
           <div className="relative z-10 space-y-2 max-w-xl">
             <h1 className="text-xl sm:text-3xl font-black">Halo, {user?.name || "Siswa SD"}!</h1>
-            <p className="text-[#FEFAF3]/90 text-xs sm:text-sm leading-relaxed">
+            <p className="text-[#FEFAF3]/95 text-xs sm:text-sm leading-relaxed pr-16 sm:pr-0">
               Kamu terdaftar di <b>{(user as any)?.grade || "Kelas 4 SD"}</b>. Orang Tua pendamping:{" "}
               <b>{(user as any)?.parentName || "-"}</b>.{" "}
               {sdMateriList.length === 0
@@ -216,7 +219,7 @@ export const SdDashboard: React.FC = () => {
                 : "Ayo buka modul belajarmu atau pilih latihan ceria hari ini!"}
             </p>
           </div>
-          <div className="relative z-10 shrink-0 sm:pr-2">
+          <div className="hidden sm:block relative z-10 shrink-0 pr-2">
             <BannerMiniBook3D badge="SD Ceria" />
           </div>
         </div>
@@ -698,39 +701,37 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
         {/* Welcome Header */}
         <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-5 sm:p-8 text-white shadow-xl relative overflow-hidden">
           <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
+          <div aria-hidden="true" className="sm:hidden absolute right-2 bottom-2 z-0 opacity-75 pointer-events-none">
+            <BannerMiniBook3D badge={level === "SMA" ? "CBT SMA" : "CBT SMP"} />
+          </div>
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
-            <div className="flex items-start justify-between gap-3">
-              <div className="space-y-2">
-                <span className="inline-block px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-white/20 backdrop-blur-md">
-                  {(user as any)?.grade || (level === "SMA" ? "Kelas 10 SMA" : "Kelas 8 SMP")} • NISN: {(user as any)?.nisn || "-"}
-                </span>
-                <h1 className="text-xl sm:text-3xl font-black">Dasbor Belajar Siswa</h1>
-                <p className="text-[#FEFAF3]/90 text-xs sm:text-sm max-w-lg leading-relaxed">
-                  {smpMateriList.length === 0
-                    ? "Selamat datang! Unggah berkas modul pelajaran (PDF) untuk memulai rangkuman dan latihan soal adaptif AI."
-                    : currentSiswa && currentSiswa.totalLatihan > 0
-                      ? `Target Belajar: ${currentSiswa.totalLatihan} sesi latihan selesai. Terus tingkatkan capaian belajarmu!`
-                      : "Modul siap dipelajari. Buka modul di bawah atau mulai latihan untuk menguji pemahaman!"}
-                </p>
-              </div>
-              <div className="sm:hidden shrink-0">
-                <BannerMiniBook3D badge={level === "SMA" ? "CBT SMA" : "CBT SMP"} />
-              </div>
+            <div className="space-y-2">
+              <span className="inline-block px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-white/20 backdrop-blur-md">
+                {(user as any)?.grade || (level === "SMA" ? "Kelas 10 SMA" : "Kelas 8 SMP")} • NISN: {(user as any)?.nisn || "-"}
+              </span>
+              <h1 className="text-xl sm:text-3xl font-black">Dasbor Belajar Siswa</h1>
+              <p className="text-[#FEFAF3]/95 text-xs sm:text-sm max-w-lg leading-relaxed">
+                {smpMateriList.length === 0
+                  ? "Selamat datang! Unggah berkas modul pelajaran (PDF) untuk memulai rangkuman dan latihan soal adaptif AI."
+                  : currentSiswa && currentSiswa.totalLatihan > 0
+                    ? `Target Belajar: ${currentSiswa.totalLatihan} sesi latihan selesai. Terus tingkatkan capaian belajarmu!`
+                    : "Modul siap dipelajari. Buka modul di bawah atau mulai latihan untuk menguji pemahaman!"}
+              </p>
             </div>
 
             <div className="flex items-center gap-5 w-full md:w-auto">
               <div className="hidden sm:block">
                 <BannerMiniBook3D badge={level === "SMA" ? "CBT SMA" : "CBT SMP"} />
               </div>
-              <div className="grid grid-cols-[1fr_auto_1fr] sm:flex items-center gap-3 sm:gap-4 bg-white/20 p-3.5 sm:p-4 rounded-2xl border border-white/30 backdrop-blur-md w-full md:w-auto">
+              <div className="grid grid-cols-[1fr_auto_1fr] sm:flex items-center gap-3 sm:gap-4 bg-[#4F6A4E]/75 sm:bg-white/20 p-3.5 sm:p-4 rounded-2xl border border-white/30 backdrop-blur-md w-full md:w-auto shadow-sm">
                 <div className="text-center">
                   <span className="text-2xl font-black text-white">{akurasiSiswa > 0 ? `${akurasiSiswa}%` : "0%"}</span>
-                  <p className="text-[10.5px] text-[#FEFAF3]/85 whitespace-nowrap">Akurasi Rata-rata</p>
+                  <p className="text-[10.5px] text-[#FEFAF3] whitespace-nowrap">Akurasi Rata-rata</p>
                 </div>
-                <div className="w-px h-8 bg-white/20 justify-self-center"></div>
+                <div className="w-px h-8 bg-white/25 justify-self-center"></div>
                 <div className="text-center">
                   <span className="text-2xl font-black text-white">{totalSoalDikerjakan}</span>
-                  <p className="text-[10.5px] text-[#FEFAF3]/85 whitespace-nowrap">Soal Dikerjakan</p>
+                  <p className="text-[10.5px] text-[#FEFAF3] whitespace-nowrap">Soal Dikerjakan</p>
                 </div>
               </div>
             </div>
@@ -1780,20 +1781,18 @@ export const GuruDashboard: React.FC = () => {
         {/* Hero Banner (Sesuai MentorDashboardView.java) */}
         <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-5 sm:p-8 text-white shadow-md relative overflow-hidden">
           <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
+          <div aria-hidden="true" className="sm:hidden absolute right-2 bottom-2 z-0 opacity-75 pointer-events-none">
+            <BannerMiniBook3D badge="Panel Guru" />
+          </div>
           <div className="relative z-10 space-y-3">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h1 className="text-xl sm:text-3xl font-black">
-                    Halo, {user?.name || "Guru Pembimbing"}
-                  </h1>
-                  <p className="text-xs sm:text-sm text-emerald-100 mt-1 max-w-xl leading-relaxed">
-                    Guru {guruJenjang} • {(user as any)?.subject || (guruJenjang === "SD" ? "Guru Kelas SD" : "Guru Mata Pelajaran SMP")} • Pantau titik kelemahan materi tiap anak binaan dan setujui bank soal hasil ekstraksi AI.
-                  </p>
-                </div>
-                <div className="sm:hidden shrink-0">
-                  <BannerMiniBook3D badge="Panel Guru" />
-                </div>
+              <div>
+                <h1 className="text-xl sm:text-3xl font-black">
+                  Halo, {user?.name || "Guru Pembimbing"}
+                </h1>
+                <p className="text-xs sm:text-sm text-emerald-100 mt-1 max-w-xl leading-relaxed">
+                  Guru {guruJenjang} • {(user as any)?.subject || (guruJenjang === "SD" ? "Guru Kelas SD" : "Guru Mata Pelajaran SMP")} • Pantau titik kelemahan materi tiap anak binaan dan setujui bank soal hasil ekstraksi AI.
+                </p>
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 w-full md:w-auto">
