@@ -265,9 +265,9 @@ export const SdDashboard: React.FC = () => {
                   handleDirectUpload(e.dataTransfer.files[0]);
                 }
               }}
-              className={`group/drop flex-1 border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 ${isDragging
+              className={`group/drop flex-1 border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer touch-manipulation transition flex flex-col items-center justify-center gap-2 ${isDragging
                 ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
-                : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3]/60 hover:bg-[#F6E2E9]/40"
+                : "border-[#B8CFB3] hover:border-[#84A282] active:border-[#84A282] bg-[#FEFAF3]/60 hover:bg-[#F6E2E9]/40 active:bg-[#F6E2E9]/50 active:scale-[0.99]"
                 }`}
             >
               {isUploading ? (
@@ -842,9 +842,9 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                   handleDirectUpload(e.dataTransfer.files[0]);
                 }
               }}
-              className={`group/drop flex-1 border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition flex flex-col items-center justify-center gap-2 ${isDragging
+              className={`group/drop flex-1 border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer touch-manipulation transition flex flex-col items-center justify-center gap-2 ${isDragging
                 ? "border-[#84A282] bg-[#F6E2E9]/60 scale-[1.01]"
-                : "border-[#B8CFB3] hover:border-[#84A282] bg-[#FEFAF3] hover:bg-[#F6E2E9]/20"
+                : "border-[#B8CFB3] hover:border-[#84A282] active:border-[#84A282] bg-[#FEFAF3] hover:bg-[#F6E2E9]/20 active:bg-[#F6E2E9]/40 active:scale-[0.99]"
                 }`}
             >
               {isUploading ? (

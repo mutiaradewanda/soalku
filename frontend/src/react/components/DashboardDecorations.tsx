@@ -45,20 +45,26 @@ export const UploadStackIllustration: React.FC<UploadStackIllustrationProps> = (
   return (
     <div
       className={`relative w-20 h-16 flex items-center justify-center transition-transform duration-300 ease-out ${
-        isDragging ? "-translate-y-1.5 scale-105" : "group-hover/drop:-translate-y-1 group-hover/drop:scale-105"
+        isDragging
+          ? "-translate-y-1.5 scale-105"
+          : "group-hover/drop:-translate-y-1 group-hover/drop:scale-105 group-active/drop:-translate-y-1.5 group-active/drop:scale-105 group-focus-visible/drop:-translate-y-1 group-focus-visible/drop:scale-105"
       }`}
       aria-hidden="true"
     >
       {/* Back Sheet (Blush Pink) */}
       <div
         className={`absolute w-11 h-14 rounded-lg bg-[#F6E2E9] border border-[#243E29]/25 shadow-sm transition-transform duration-300 ${
-          isDragging ? "-rotate-12 -translate-x-3" : "-rotate-6 -translate-x-2 group-hover/drop:-rotate-12 group-hover/drop:-translate-x-3"
+          isDragging
+            ? "-rotate-12 -translate-x-3"
+            : "-rotate-6 -translate-x-2 group-hover/drop:-rotate-12 group-hover/drop:-translate-x-3 group-active/drop:-rotate-12 group-active/drop:-translate-x-3 group-focus-visible/drop:-rotate-12 group-focus-visible/drop:-translate-x-3"
         }`}
       />
       {/* Right Sheet (Sage Light) */}
       <div
         className={`absolute w-11 h-14 rounded-lg bg-[#E8F0E8] border border-[#84A282]/60 shadow-sm transition-transform duration-300 ${
-          isDragging ? "rotate-12 translate-x-3" : "rotate-6 translate-x-2 group-hover/drop:rotate-12 group-hover/drop:translate-x-3"
+          isDragging
+            ? "rotate-12 translate-x-3"
+            : "rotate-6 translate-x-2 group-hover/drop:rotate-12 group-hover/drop:translate-x-3 group-active/drop:rotate-12 group-active/drop:translate-x-3 group-focus-visible/drop:rotate-12 group-focus-visible/drop:translate-x-3"
         }`}
       />
       {/* Front Main Sheet (Warm Cream) */}

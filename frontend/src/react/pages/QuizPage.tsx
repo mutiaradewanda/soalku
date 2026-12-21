@@ -134,17 +134,35 @@ export const QuizPage: React.FC = () => {
   const requestFullscreenMode = async () => {
     if (!canUseFullscreen) return;
     try {
+      const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
       if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
+        if (docEl.requestFullscreen) await docEl.requestFullscreen();
+        else if (docEl.webkitRequestFullscreen) await docEl.webkitRequestFullscreen();
         setIsFullscreen(true);
         setShowFullscreenWarning(false);
       }
     } catch (err) {
       console.warn("Fullscreen request requires user gesture or was blocked:", err);
-      setCanUseFullscreen(false);
-      setShowFullscreenWarning(false);
     }
   };
+
+  // Auto-enter fullscreen on quiz entry (mobile & desktop) + fallback on first tap/key
+  useEffect(() => {
+    if (!canUseFullscreen || !running) return;
+    void requestFullscreenMode();
+
+    const onFirstGesture = () => {
+      if (!document.fullscreenElement && running) {
+        void requestFullscreenMode();
+      }
+    };
+    window.addEventListener("pointerdown", onFirstGesture, { once: true, passive: true });
+    window.addEventListener("keydown", onFirstGesture, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", onFirstGesture);
+      window.removeEventListener("keydown", onFirstGesture);
+    };
+  }, [canUseFullscreen, running]);
 
   // 1. Fullscreen Change Listener
   useEffect(() => {
@@ -304,10 +322,10 @@ export const QuizPage: React.FC = () => {
   const belumCount = totalSoal - (dijawabCount + raguCount);
 
   return (
-    <div className="min-h-screen bg-transparent text-slate-800 flex flex-col justify-between select-none relative overflow-x-hidden">
+    <div className="min-h-[100dvh] bg-transparent text-slate-800 flex flex-col justify-between select-none relative overflow-x-hidden">
       {/* 1. Bar Sesi CBT Header */}
-      <header className="bg-white/95 border-b border-[#B8CFB3] sticky top-0 z-30 backdrop-blur-md px-4 sm:px-6 py-3.5 shadow-md shadow-black/5">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <header className="bg-white/95 border-b border-[#B8CFB3] sticky top-0 z-30 backdrop-blur-md px-3 sm:px-6 py-2.5 sm:py-3.5 shadow-md shadow-black/5">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3">
           {/* Sesi info */}
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Anti-Cheat Violation Badge */}
@@ -326,41 +344,37 @@ export const QuizPage: React.FC = () => {
           </div>
 
           {/* Fullscreen, Streak, Timer, Selesaikan Button */}
-          <div className="flex flex-wrap items-center justify-end gap-2.5 self-end md:self-auto">
+          <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5 ml-auto">
             {/* Fullscreen Button */}
-            {canUseFullscreen && <button
+            {canUseFullscreen && !isFullscreen && <button
               onClick={requestFullscreenMode}
-              className={`p-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition ${
-                isFullscreen
-                  ? "bg-[#FEFAF3] border-[#B8CFB3] text-[#84A282]"
-                  : "bg-[#F6E2E9] border-[#B8CFB3] text-[#739071] hover:bg-[#F6E2E9]/80"
-              }`}
-              title={isFullscreen ? "Layar Penuh Aktif" : "Aktifkan Layar Penuh"}
+              className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition bg-[#F6E2E9] border-[#B8CFB3] text-[#739071] hover:bg-[#F6E2E9]/80"
+              title="Aktifkan Layar Penuh"
             >
-              {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
-              <span className="hidden sm:inline text-[11px]">
-                {isFullscreen ? "Fullscreen" : "Layar Penuh"}
-              </span>
+              <Maximize className="w-4 h-4" />
+              <span className="hidden sm:inline text-[11px]">Layar Penuh</span>
             </button>}
 
             {/* Timer Countdown */}
             <div
-              className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-mono font-bold ${
+              className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-mono font-bold ${
                 currentSession.waktuDetikSisa < 120
                   ? "bg-rose-500/20 border-rose-500 text-rose-600 animate-pulse"
                   : "bg-[#FEFAF3] border-[#B8CFB3] text-[#739071]"
               }`}
             >
-              <Clock className="w-4 h-4 text-[#84A282]" />
-              <span>Sisa Waktu: {timerFormatted}</span>
+              <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#84A282]" />
+              <span className="hidden sm:inline">Sisa Waktu: </span>
+              <span>{timerFormatted}</span>
             </div>
 
             {/* Tombol Selesaikan Ujian */}
             <button
               onClick={() => setShowConfirmModal(true)}
-              className="px-4 py-1.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs shadow-md shadow-[#84A282]/20 transition"
+              className="px-3 sm:px-4 py-1.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-[11px] sm:text-xs shadow-md shadow-[#84A282]/20 transition whitespace-nowrap"
             >
-              Selesaikan Ujian
+              <span className="sm:hidden">Selesai</span>
+              <span className="hidden sm:inline">Selesaikan Ujian</span>
             </button>
           </div>
         </div>
@@ -376,10 +390,10 @@ export const QuizPage: React.FC = () => {
           }}>{needsSignIn ? "Masuk kembali" : "Coba lagi"}</button>
         </div>
       )}
-      <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 py-6 flex-1 grid lg:grid-cols-12 gap-6 items-start">
+      <main className="max-w-7xl mx-auto w-full px-3 sm:px-6 py-4 sm:py-6 flex-1 grid lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Kolom Kiri: Kartu Soal Utama & Anatomi */}
-        <div className="lg:col-span-8 space-y-5">
-          <div className="bg-white border border-[#B8CFB3] rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
+        <div className="lg:col-span-8 space-y-4 sm:space-y-5">
+          <div className="bg-white border border-[#B8CFB3] rounded-2xl sm:rounded-3xl p-4 sm:p-8 shadow-sm space-y-4 sm:space-y-6">
             {/* Soal Meta Header */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#B8CFB3]/60 pb-4">
               <div className="flex items-center gap-2.5">
@@ -472,31 +486,33 @@ export const QuizPage: React.FC = () => {
             )}
 
             {/* Navigasi Soal Bawah */}
-            <div className="flex items-center justify-between pt-4 border-t border-[#B8CFB3]/60">
+            <div className="flex items-center justify-between gap-2.5 pt-4 border-t border-[#B8CFB3]/60">
               <button
                 onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
                 disabled={currentIndex === 0}
-                className="px-4 py-2.5 rounded-xl bg-white border border-[#B8CFB3] hover:bg-[#FEFAF3] disabled:opacity-40 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition shadow-sm"
+                className="min-h-11 px-3.5 sm:px-4 py-2.5 rounded-xl bg-white border border-[#B8CFB3] hover:bg-[#FEFAF3] disabled:opacity-40 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm whitespace-nowrap"
               >
-                <ChevronLeft className="w-4 h-4" />
-                <span>Soal Sebelumnya</span>
+                <ChevronLeft className="w-4 h-4 shrink-0" />
+                <span className="sm:hidden">Sebelumnya</span>
+                <span className="hidden sm:inline">Soal Sebelumnya</span>
               </button>
 
               {currentIndex < totalSoal - 1 ? (
                 <button
                   onClick={() => setCurrentIndex((prev) => prev + 1)}
-                  className="px-5 py-2.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-[#84A282]/20 transition"
+                  className="min-h-11 flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#84A282]/20 transition whitespace-nowrap"
                 >
-                  <span>Simpan & Lanjut</span>
-                  <ChevronRight className="w-4 h-4" />
+                  <span>Simpan &amp; Lanjut</span>
+                  <ChevronRight className="w-4 h-4 shrink-0" />
                 </button>
               ) : (
                 <button
                   onClick={() => setShowConfirmModal(true)}
-                  className="px-5 py-2.5 rounded-xl bg-[#60795e] hover:bg-[#4e634d] text-white font-bold text-xs flex items-center gap-1.5 shadow-md shadow-[#60795e]/20 transition"
+                  className="min-h-11 flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl bg-[#60795e] hover:bg-[#4e634d] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#60795e]/20 transition whitespace-nowrap"
                 >
-                  <span>Selesaikan & Lihat Hasil</span>
-                  <Send className="w-4 h-4" />
+                  <span className="sm:hidden">Selesaikan</span>
+                  <span className="hidden sm:inline">Selesaikan &amp; Lihat Hasil</span>
+                  <Send className="w-4 h-4 shrink-0" />
                 </button>
               )}
             </div>
@@ -504,8 +520,8 @@ export const QuizPage: React.FC = () => {
         </div>
 
         {/* Kolom Kanan: Grid Navigasi Nomor Soal & Status */}
-        <div className="lg:col-span-4 space-y-5">
-          <div className="bg-white border border-[#B8CFB3] rounded-3xl p-6 shadow-sm space-y-5">
+        <div className="lg:col-span-4 space-y-4 sm:space-y-5">
+          <div className="bg-white border border-[#B8CFB3] rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-sm space-y-4 sm:space-y-5">
             <div>
               <h4 className="text-sm font-bold text-slate-900">Navigasi Butir Soal</h4>
             </div>

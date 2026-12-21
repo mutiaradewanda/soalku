@@ -49,6 +49,11 @@ export const PilihLatihanPage: React.FC = () => {
     setStartError(null);
     setStarting(true);
     try {
+      const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
+      if (!document.fullscreenElement) {
+        if (docEl.requestFullscreen) void docEl.requestFullscreen().catch(() => {});
+        else if (docEl.webkitRequestFullscreen) void docEl.webkitRequestFullscreen().catch(() => {});
+      }
       if (!resumeTimed) {
         if (selectedMode === "BERWAKTU") await startTimedSession(selectedJumlah, tingkat);
         else startSession(selectedMode, selectedJumlah, tingkat);

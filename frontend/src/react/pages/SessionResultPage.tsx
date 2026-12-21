@@ -125,10 +125,11 @@ export const SessionResultPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-transparent text-slate-800 p-4 sm:p-6 md:p-10 relative overflow-hidden">
-      {alreadySaved && <div role="status" className="rounded-xl bg-white px-4 py-3 text-sm text-slate-700">Hasil tersimpan di SoalKu.</div>}
+    <div className="min-h-screen bg-transparent text-slate-800 p-3.5 sm:p-6 md:p-10 relative overflow-x-hidden">
+      <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 relative z-10">
+      {alreadySaved && <div role="status" className="rounded-xl bg-white border border-[#B8CFB3] px-4 py-2.5 text-xs sm:text-sm text-slate-700 shadow-sm">Hasil tersimpan di SoalKu.</div>}
       {canSync && !alreadySaved && (
-        <div role="status" className="rounded-xl bg-white px-4 py-3 text-sm text-slate-700">
+        <div role="status" className="rounded-xl bg-white border border-[#B8CFB3] px-4 py-2.5 text-xs sm:text-sm text-slate-700 shadow-sm">
           {syncStatus === "saving" && "Menyimpan hasil ke SoalKu…"}
           {syncStatus === "saved" && "Hasil tersimpan di SoalKu."}
           {syncStatus === "failed" && (
@@ -141,10 +142,6 @@ export const SessionResultPage: React.FC = () => {
           )}
         </div>
       )}
-      {/* Background Glow */}
-      <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#B8CFB3]/30 rounded-full blur-3xl pointer-events-none"></div>
-
-      <div className="max-w-4xl mx-auto space-y-6 relative z-10">
         {/* Top Header Breadcrumb */}
         <div className="flex items-center justify-between">
           <button
@@ -213,30 +210,30 @@ export const SessionResultPage: React.FC = () => {
         )}
 
         {/* 1. Header Banner Skor Akhir (Sesuai SessionResultView.java) */}
-        <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-3">
+        <div className="rounded-2xl sm:rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-5 sm:p-8 text-white shadow-md relative overflow-hidden">
+          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6">
+            <div className="space-y-2.5 sm:space-y-3">
               <div>
-                <h1 className="text-2xl sm:text-3xl font-black">
+                <h1 className="text-xl sm:text-3xl font-black leading-tight">
                   {isLulus ? "Kerja Bagus! Penguasaan Materi Tuntas" : "Perlu Remedial Pada Materi Tertentu"}
                 </h1>
-                <p className="text-[#FEFAF3]/90 text-xs sm:text-sm mt-1 max-w-lg leading-relaxed">
+                <p className="text-[#FEFAF3]/90 text-xs sm:text-sm mt-1.5 max-w-lg leading-relaxed">
                   {isLulus
                     ? "Hasil evaluasi menunjukkan nilai Anda telah memenuhi kriteria kelulusan (>= 70). Status remedial telah ditutup dan tuntas!"
                     : "Nilai di bawah 70. Algoritma AI telah mencatat butir soal yang keliru ke dalam Rapor Evaluasi untuk penguatan adaptif."}
                 </p>
               </div>
 
-              <div className="flex items-center gap-3 pt-1">
-                <span className="text-xs text-[#FEFAF3]">
+              <div className="flex items-center gap-3 pt-0.5">
+                <span className="text-xs font-medium text-[#FEFAF3]">
                   {currentSession.subjek} • {currentSession.mapel}
                 </span>
               </div>
             </div>
 
             {/* Score Big Display */}
-            <div className="flex items-center gap-4">
-              <div className="bg-white/20 p-6 rounded-3xl border border-white/30 backdrop-blur-md text-center min-w-[160px] shadow-sm">
+            <div className="w-full md:w-auto flex justify-center">
+              <div className="bg-white/20 p-5 sm:p-6 rounded-2xl sm:rounded-3xl border border-white/30 backdrop-blur-md text-center w-full sm:w-auto sm:min-w-[170px] shadow-sm">
                 <span className="text-xs font-bold uppercase tracking-wider text-[#FEFAF3] block">
                   Skor Akhir
                 </span>
