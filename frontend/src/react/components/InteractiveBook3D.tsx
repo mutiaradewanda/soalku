@@ -76,7 +76,8 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    // Supersample at 2x-3x so 3D book text renders razor-sharp HD even on 1x displays
+    const dpr = Math.min(Math.max(window.devicePixelRatio || 1, 2), 3);
     renderer.setPixelRatio(dpr);
     renderer.shadowMap.enabled = false;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -162,9 +163,9 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     spineMesh.position.set(-0.02, 0, -0.02);
     bookTilt.add(spineMesh);
 
-    // Cream Paper Edge Block under right pages
-    const paperBlockGeom = new THREE.BoxGeometry(PAGE_W - 0.02, PAGE_H - 0.02, 0.08);
-    paperBlockGeom.translate((PAGE_W - 0.02) / 2, 0, -0.035);
+    // Cream Paper Edge Block safely behind basePage (front face at z = -0.010)
+    const paperBlockGeom = new THREE.BoxGeometry(PAGE_W - 0.02, PAGE_H - 0.02, 0.075);
+    paperBlockGeom.translate((PAGE_W - 0.02) / 2, 0, -0.048);
     const paperEdgeMat = new THREE.MeshStandardMaterial({
       color: 0xf4eee0,
       roughness: 0.85,
@@ -180,9 +181,9 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     ribbon.rotation.z = 0.06;
     bookTilt.add(ribbon);
 
-    // Base Right Page (Page 12 - safely behind all 6 sheets)
+    // Base Right Page (Page 12 - 0.018 units in front of paperBlock -> zero z-fighting!)
     const basePageGeom = new THREE.PlaneGeometry(PAGE_W, PAGE_H);
-    basePageGeom.translate(PAGE_W / 2, 0, 0.005);
+    basePageGeom.translate(PAGE_W / 2, 0, 0.008);
     const basePageMat = new THREE.MeshBasicMaterial({
       map: p12Tex,
       toneMapped: false,
@@ -291,8 +292,8 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       // Fit open book (width ~4.2 units) comfortably on both narrow mobile and wide desktop
       const aspect = w / h;
       const vFov = (camera.fov * Math.PI) / 180;
-      const needH = 3.25; // Full book height + ribbon + shadow
-      const needW = 4.75; // Full open book width + page swing margin
+      const needH = 3.1; // Full book height + ribbon + shadow
+      const needW = 4.65; // Full open book width + clean margin
       const zForH = (needH / 2) / Math.tan(vFov / 2);
       const zForW = (needW / 2) / (Math.tan(vFov / 2) * Math.max(aspect, 0.5));
       camera.position.set(0, 0.06, Math.max(zForH, zForW, 5.2));
@@ -440,7 +441,7 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       {/* Three.js WebGL Stage */}
       <div
         ref={containerRef}
-        className="w-full h-[290px] sm:h-[360px] lg:h-[395px] cursor-grab active:cursor-grabbing"
+        className="w-full h-[315px] sm:h-[395px] lg:h-[435px] cursor-grab active:cursor-grabbing"
         aria-label="Buku 3D Interaktif SoalKu — klik untuk membalik halaman atau geser untuk memutar"
       />
     </div>

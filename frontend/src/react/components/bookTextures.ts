@@ -87,6 +87,9 @@ function toTexture(canvas: HTMLCanvasElement, anisotropy: number): THREE.CanvasT
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = anisotropy;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
   return tex;
 }
@@ -570,28 +573,28 @@ function createFeaturePageTexture(
   drawPaperBase(ctx, side, side === "left");
   drawPageHeader(ctx, num, badge, badgeBg, badgeFg, side);
 
-  ctx.font = "900 54px system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = "#1E293B";
-  const nextY = drawWrappedText(ctx, title, 76, 200, TEX_W - 168, 70);
+  ctx.font = "900 62px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#0F172A";
+  const nextY = drawWrappedText(ctx, title, 76, 194, TEX_W - 168, 78);
 
-  ctx.font = "500 36px system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = "#475569";
-  const bodyEnd = drawWrappedText(ctx, body, 76, nextY + 34, TEX_W - 168, 56);
+  ctx.font = "600 42px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#334155";
+  const bodyEnd = drawWrappedText(ctx, body, 76, nextY + 34, TEX_W - 168, 62);
 
-  roundRect(ctx, 76, bodyEnd + 54, TEX_W - 168, 290, 36);
+  roundRect(ctx, 76, bodyEnd + 54, TEX_W - 168, 320, 36);
   ctx.fillStyle = side === "left" ? "#FFFFFF" : "#FEFAF3";
   ctx.fill();
-  ctx.strokeStyle = "#B8CFB3";
-  ctx.lineWidth = 4;
+  ctx.strokeStyle = "#84A282";
+  ctx.lineWidth = 5;
   ctx.stroke();
 
-  ctx.font = "800 38px system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = "#4A6B47";
-  ctx.fillText(highlightTitle, 118, bodyEnd + 110);
+  ctx.font = "900 44px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#243E29";
+  ctx.fillText(highlightTitle, 118, bodyEnd + 112);
 
-  ctx.font = "600 32px system-ui, -apple-system, sans-serif";
-  ctx.fillStyle = "#64748B";
-  drawWrappedText(ctx, highlightSub, 118, bodyEnd + 178, TEX_W - 252, 48);
+  ctx.font = "700 38px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#334155";
+  drawWrappedText(ctx, highlightSub, 118, bodyEnd + 186, TEX_W - 252, 54);
 
   ctx.font = "700 28px system-ui, -apple-system, sans-serif";
   ctx.fillStyle = "#94A3B8";
