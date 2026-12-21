@@ -8,13 +8,19 @@ import {
   createPage04Texture,
   createPage05Texture,
   createPage06Texture,
+  createPage07Texture,
+  createPage08Texture,
+  createPage09Texture,
+  createPage10Texture,
+  createPage11Texture,
+  createPage12Texture,
 } from "./bookTextures";
 
 interface InteractiveBook3DProps {
   onStartClick?: () => void;
 }
 
-const TOTAL_SHEETS = 3;
+const TOTAL_SHEETS = 6;
 
 const PAGE_W = 1.95;
 const PAGE_H = 2.6;
@@ -115,6 +121,12 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     const p4Tex = createPage04Texture(maxAniso);
     const p5Tex = createPage05Texture(maxAniso);
     const p6Tex = createPage06Texture(maxAniso);
+    const p7Tex = createPage07Texture(maxAniso);
+    const p8Tex = createPage08Texture(maxAniso);
+    const p9Tex = createPage09Texture(maxAniso);
+    const p10Tex = createPage10Texture(maxAniso);
+    const p11Tex = createPage11Texture(maxAniso);
+    const p12Tex = createPage12Texture(maxAniso);
 
     // Load dragon logo onto Cover asynchronously and refresh coverTex
     const logoImg = new Image();
@@ -168,11 +180,11 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
     ribbon.rotation.z = 0.06;
     bookTilt.add(ribbon);
 
-    // Base Right Page (Page 06 - safely behind sheet2 at z = -0.008)
+    // Base Right Page (Page 12 - safely behind all 6 sheets)
     const basePageGeom = new THREE.PlaneGeometry(PAGE_W, PAGE_H);
-    basePageGeom.translate(PAGE_W / 2, 0, -0.008);
+    basePageGeom.translate(PAGE_W / 2, 0, 0.005);
     const basePageMat = new THREE.MeshBasicMaterial({
-      map: p6Tex,
+      map: p12Tex,
       toneMapped: false,
     });
     const basePage = new THREE.Mesh(basePageGeom, basePageMat);
@@ -204,16 +216,16 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       group.position.z = zRest;
 
       if (withFrontBoard) {
-        // Hardcover board between Cover (local +0.004) and Page 01 (local -0.036)
+        // Hardcover board strictly separated from Cover (+0.016) and Page 01 (-0.064) -> zero z-fighting!
         const frontBoardGeom = new THREE.BoxGeometry(PAGE_W + 0.1, PAGE_H + 0.14, 0.032);
-        frontBoardGeom.translate((PAGE_W + 0.1) / 2 - 0.02, 0, -0.016);
+        frontBoardGeom.translate((PAGE_W + 0.1) / 2 - 0.02, 0, -0.032);
         const frontBoard = new THREE.Mesh(frontBoardGeom, leatherMat);
         group.add(frontBoard);
       }
 
       const frontGeom = buildSheetGeometry();
       if (withFrontBoard) {
-        frontGeom.translate(0, 0, 0.004);
+        frontGeom.translate(0, 0, 0.016);
       }
       const frontBase = new Float32Array((frontGeom.attributes.position as THREE.BufferAttribute).array);
       const frontMesh = new THREE.Mesh(frontGeom, frontMat);
@@ -221,8 +233,8 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
 
       const backGeom = buildSheetGeometry();
       backGeom.rotateY(Math.PI);
-      // Place Page 01 at local z = -0.036 so when flipped (-PI), it sits IN FRONT of frontBoard!
-      backGeom.translate(PAGE_W, 0, withFrontBoard ? -0.036 : -0.004);
+      // Place Page 01 at local z = -0.064 so when flipped (-PI), it sits safely IN FRONT of frontBoard!
+      backGeom.translate(PAGE_W, 0, withFrontBoard ? -0.064 : -0.004);
       const backBase = new Float32Array((backGeom.attributes.position as THREE.BufferAttribute).array);
 
       const backMat = new THREE.MeshBasicMaterial({
@@ -242,11 +254,14 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
         toneMapped: false,
       });
 
-    const sheet0 = createSheet(coverFrontMat, p1Tex, 0.085, true); // Hardcover + Page 01
-    const sheet1 = createSheet(pageMat(p2Tex), p3Tex, 0.042); // Page 02 + Page 03
-    const sheet2 = createSheet(pageMat(p4Tex), p5Tex, 0.022); // Page 04 + Page 05
+    const sheet0 = createSheet(coverFrontMat, p1Tex, 0.150, true); // Hardcover + Page 01
+    const sheet1 = createSheet(pageMat(p2Tex), p3Tex, 0.120); // Page 02 + Page 03
+    const sheet2 = createSheet(pageMat(p4Tex), p5Tex, 0.098); // Page 04 + Page 05
+    const sheet3 = createSheet(pageMat(p6Tex), p7Tex, 0.076); // Page 06 + Page 07
+    const sheet4 = createSheet(pageMat(p8Tex), p9Tex, 0.054); // Page 08 + Page 09
+    const sheet5 = createSheet(pageMat(p10Tex), p11Tex, 0.032); // Page 10 + Page 11
 
-    const sheets = [sheet0, sheet1, sheet2];
+    const sheets = [sheet0, sheet1, sheet2, sheet3, sheet4, sheet5];
 
     // Soft Ground Shadow Disc
     const shadowCanvas = document.createElement("canvas");
@@ -275,8 +290,13 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       camera.aspect = w / h;
       // Fit open book (width ~4.2 units) comfortably on both narrow mobile and wide desktop
       const aspect = w / h;
-      camera.position.set(0, 0.12, aspect < 1.15 ? 6.6 : aspect < 1.45 ? 5.6 : 4.9);
-      camera.lookAt(0, -0.04, 0);
+      const vFov = (camera.fov * Math.PI) / 180;
+      const needH = 3.25; // Full book height + ribbon + shadow
+      const needW = 4.75; // Full open book width + page swing margin
+      const zForH = (needH / 2) / Math.tan(vFov / 2);
+      const zForW = (needW / 2) / (Math.tan(vFov / 2) * Math.max(aspect, 0.5));
+      camera.position.set(0, 0.06, Math.max(zForH, zForW, 5.2));
+      camera.lookAt(0, -0.06, 0);
       camera.updateProjectionMatrix();
     };
 
@@ -369,8 +389,8 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
         s.group.rotation.y = s.currentAngle;
 
         const targetZ = flipped
-          ? (idx === 0 ? 0.0 : 0.055 + (idx - 1) * 0.025)
-          : (idx === 0 ? 0.095 : 0.042 - (idx - 1) * 0.020);
+          ? (idx === 0 ? 0.0 : 0.085 + (idx - 1) * 0.022)
+          : (idx === 0 ? 0.150 : 0.120 - (idx - 1) * 0.022);
         s.group.position.z += (targetZ - s.group.position.z) * Math.min(1, dt * 8);
 
         applyPageCurl(s.frontGeom, s.frontBase, s.currentAngle);
@@ -403,7 +423,7 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
           }
         }
       });
-      [coverTex, p1Tex, p2Tex, p3Tex, p4Tex, p5Tex, p6Tex, shadowTex].forEach((tx) => tx.dispose());
+      [coverTex, p1Tex, p2Tex, p3Tex, p4Tex, p5Tex, p6Tex, p7Tex, p8Tex, p9Tex, p10Tex, p11Tex, p12Tex, shadowTex].forEach((tx) => tx.dispose());
       renderer.dispose();
       if (canvas.parentNode === container) {
         container.removeChild(canvas);

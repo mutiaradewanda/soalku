@@ -547,9 +547,143 @@ export function createPage06Texture(anisotropy: number): THREE.CanvasTexture {
   ctx.fill();
   ctx.font = "800 32px system-ui, -apple-system, sans-serif";
   ctx.fillStyle = "#FFFFFF";
-  const cta = "Mulai Belajar Sekarang →";
+  const cta = "Klik untuk lanjut →";
   const cw = ctx.measureText(cta).width;
   ctx.fillText(cta, TEX_W / 2 - cw / 2, TEX_H - 146);
 
   return toTexture(canvas, anisotropy);
 }
+
+function createFeaturePageTexture(
+  anisotropy: number,
+  num: string,
+  badge: string,
+  badgeBg: string,
+  badgeFg: string,
+  side: "left" | "right",
+  title: string,
+  body: string,
+  highlightTitle: string,
+  highlightSub: string
+): THREE.CanvasTexture {
+  const [canvas, ctx] = createBaseCanvas();
+  drawPaperBase(ctx, side, side === "left");
+  drawPageHeader(ctx, num, badge, badgeBg, badgeFg, side);
+
+  ctx.font = "900 54px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#1E293B";
+  const nextY = drawWrappedText(ctx, title, 76, 200, TEX_W - 168, 70);
+
+  ctx.font = "500 36px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#475569";
+  const bodyEnd = drawWrappedText(ctx, body, 76, nextY + 34, TEX_W - 168, 56);
+
+  roundRect(ctx, 76, bodyEnd + 54, TEX_W - 168, 290, 36);
+  ctx.fillStyle = side === "left" ? "#FFFFFF" : "#FEFAF3";
+  ctx.fill();
+  ctx.strokeStyle = "#B8CFB3";
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  ctx.font = "800 38px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#4A6B47";
+  ctx.fillText(highlightTitle, 118, bodyEnd + 110);
+
+  ctx.font = "600 32px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#64748B";
+  drawWrappedText(ctx, highlightSub, 118, bodyEnd + 178, TEX_W - 252, 48);
+
+  ctx.font = "700 28px system-ui, -apple-system, sans-serif";
+  ctx.fillStyle = "#94A3B8";
+  if (side === "left") {
+    ctx.fillText("← Kembali", 76, TEX_H - 96);
+  } else {
+    ctx.fillText("Klik halaman →", TEX_W - 280, TEX_H - 96);
+  }
+
+  return toTexture(canvas, anisotropy);
+}
+
+export const createPage07Texture = (anisotropy: number) =>
+  createFeaturePageTexture(
+    anisotropy,
+    "07",
+    "BANK SOAL",
+    "#E8F0E8",
+    "#4A6B47",
+    "left",
+    "Kurasi Bank Soal Terstruktur",
+    "Seluruh butir soal hasil ekstraksi AI dapat ditinjau, diedit, atau disetujui guru sebelum muncul di latihan siswa.",
+    "Kualitas Terjaga",
+    "Filter per mata pelajaran SD, SMP, dan SMA"
+  );
+
+export const createPage08Texture = (anisotropy: number) =>
+  createFeaturePageTexture(
+    anisotropy,
+    "08",
+    "UNDANGAN KELAS",
+    "#F6E2E9",
+    "#9D174D",
+    "right",
+    "Kode Tiket Bimbingan Guru",
+    "Siswa cukup memasukkan kode undangan untuk terhubung dengan wali kelas atau beberapa guru mata pelajaran sekaligus.",
+    "Contoh: GUR-SMA-4082",
+    "Mendukung banyak guru & pindah kelas"
+  );
+
+export const createPage09Texture = (anisotropy: number) =>
+  createFeaturePageTexture(
+    anisotropy,
+    "09",
+    "BIMBINGAN",
+    "#E8F0E8",
+    "#4A6B47",
+    "left",
+    "Catatan & Arahan Guru Langsung",
+    "Guru dapat mengirim catatan evaluasi per siswa yang langsung tampil di dasbor belajar siswa terkait.",
+    "Komunikasi Terarah",
+    "Fokus perbaikan pada topik yang belum tuntas"
+  );
+
+export const createPage10Texture = (anisotropy: number) =>
+  createFeaturePageTexture(
+    anisotropy,
+    "10",
+    "KEAMANAN CBT",
+    "#F6E2E9",
+    "#9D174D",
+    "right",
+    "Mode Ujian Layar Penuh Otomatis",
+    "Saat sesi soal dimulai, tampilan otomatis terkunci penuh dengan timer langsung dan deteksi pindah tab atau ESC.",
+    "Integritas Ujian",
+    "Otomatis terbuka kembali setelah jawaban dikirim"
+  );
+
+export const createPage11Texture = (anisotropy: number) =>
+  createFeaturePageTexture(
+    anisotropy,
+    "11",
+    "ANALITIK",
+    "#E8F0E8",
+    "#4A6B47",
+    "left",
+    "Pemetaan Topik Terlemah",
+    "Sistem mengurutkan bab dari akurasi terendah agar siswa langsung tahu materi mana yang perlu diulang.",
+    "Target KKM ≥ 70",
+    "Latihan remedial otomatis untuk topik merah"
+  );
+
+export const createPage12Texture = (anisotropy: number) =>
+  createFeaturePageTexture(
+    anisotropy,
+    "12",
+    "MULTI PERANGKAT",
+    "#E8F0E8",
+    "#4A6B47",
+    "right",
+    "Responsif di HP, Tablet & Desktop",
+    "Dapat diakses mulus lewat browser maupun diinstal sebagai aplikasi PWA di perangkat belajar sehari-hari.",
+    "Siap Mulai Belajar!",
+    "Klik sampul untuk mengulang dari awal"
+  );
