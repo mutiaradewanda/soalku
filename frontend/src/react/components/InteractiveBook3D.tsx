@@ -340,9 +340,21 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       userTiltX = Math.max(-0.35, Math.min(0.35, userTiltX + dy * 0.006));
     };
 
-    const onPointerUp = () => {
+    const onPointerUp = (e: PointerEvent) => {
       if (isDragging && dragDist < 8) {
-        setFlippedCount((prev) => (prev < TOTAL_SHEETS ? prev + 1 : 0));
+        const rect = container.getBoundingClientRect();
+        const clickedInside =
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom;
+        if (clickedInside) {
+          const isLeftSide = e.clientX < rect.left + rect.width / 2;
+          setFlippedCount((prev) => {
+            if (prev === 0) return 1;
+            return isLeftSide ? Math.max(0, prev - 1) : prev < TOTAL_SHEETS ? prev + 1 : 0;
+          });
+        }
       }
       isDragging = false;
     };
