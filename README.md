@@ -120,7 +120,7 @@ Gunakan URL HTTPS untuk menguji instalasi PWA di perangkat. Login, penyimpanan d
 
 Undangan kelas, hubungan guru dan siswa, dan ringkasan hasil CBT disimpan di PostgreSQL. CBT Berwaktu juga menyimpan sesi aktif, draf, dan tenggat. Guru menerbitkan kode kelas dari dashboard. Siswa memakai kode tersebut sebelum mengerjakan CBT agar hasil berikutnya tampil di dashboard guru. Tiket berlaku tujuh hari dan dapat dipakai satu siswa.
 
-Untuk frontend di Vercel, atur `VITE_API_BASE_URL` di environment Production ke URL HTTPS backend tanpa akhiran `/api`. Saat auto redeploy, `frontend/vercel.mjs` meneruskan permintaan `/api/*` ke URL tersebut. Jika alamat belum tersedia, API mengembalikan JSON 503. Backend perlu menjalankan migrasi V5 dan V6 untuk sinkronisasi bimbingan dan CBT Berwaktu.
+Untuk frontend di Vercel, atur `VITE_API_BASE_URL` di environment Production ke URL HTTPS backend tanpa akhiran `/api`. Saat auto redeploy, `frontend/vercel.json` mengarahkan permintaan `/api/*` ke fungsi yang meneruskan request ke URL tersebut. Jika alamat belum tersedia, API mengembalikan JSON 503. Backend perlu menjalankan migrasi V5 dan V6 untuk sinkronisasi bimbingan dan CBT Berwaktu.
 
 Gunakan akun backend. Pendaftaran akun guru memakai kode pendaftaran mentor yang dikelola sekolah. Guru menerbitkan kode kelas baru untuk menggantikan kode yang sebelumnya dibuat di browser.
 

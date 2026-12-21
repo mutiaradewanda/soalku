@@ -93,7 +93,7 @@ Akses di browser pada: `http://localhost:5173/`
 - **Instalasi**: Chrome dan Edge menyediakan prompt pada browser yang mendukungnya. Safari menyediakan Tambahkan ke Layar Utama pada iPhone dan iPad serta Tambahkan ke Dock pada Mac yang mendukungnya.
 
 ### Cara Deploy ke Vercel:
-Konfigurasi [`vercel.mjs`](./vercel.mjs) meneruskan rute `/api/*` ke URL backend HTTPS yang diatur di `VITE_API_BASE_URL`. Rute halaman React tetap mendukung akses langsung dari URL.
+Konfigurasi [`vercel.json`](./vercel.json) meneruskan rute `/api/*` ke URL backend HTTPS yang diatur di `VITE_API_BASE_URL`. Rute halaman React tetap mendukung akses langsung dari URL.
 
 **Opsi 1: Menggunakan Vercel CLI (1 Perintah)**
 ```bash
