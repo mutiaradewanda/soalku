@@ -395,7 +395,7 @@ public class LoginView extends StackPane {
                 txtNisn.setPromptText("10 Digit Nomor Induk Siswa Nasional");
                 txtOrangTua.setPromptText("Nama ayah / ibu / wali siswa");
 
-                cbKelas.getItems().setAll("Kelas 1 SD", "Kelas 2 SD", "Kelas 3 SD", "Kelas 4 SD", "Kelas 5 SD", "Kelas 6 SD");
+                cbKelas.getItems().setAll("Kelas 4 SD", "Kelas 5 SD", "Kelas 6 SD");
                 if (cbKelas.getValue() == null || !cbKelas.getValue().contains("SD")) {
                     cbKelas.setValue("Kelas 4 SD");
                 }
@@ -403,7 +403,7 @@ public class LoginView extends StackPane {
                 formContainer.getChildren().addAll(
                         createFieldGroup("Nama Lengkap Siswa:", txtNama),
                         createFieldGroup("NISN / ID Siswa SD:", txtNisn),
-                        createFieldGroup("Pilihan Kelas (1 - 6):", cbKelas),
+                        createFieldGroup("Pilihan Kelas (4 - 6):", cbKelas),
                         createFieldGroup("Nama Orang Tua / Wali:", txtOrangTua)
                 );
             } else if (selectedRole == Role.SISWA_SMP) {

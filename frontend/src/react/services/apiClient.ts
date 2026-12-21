@@ -56,7 +56,7 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
 
   const url = endpoint.startsWith("http") ? endpoint : `${API_BASE_URL}${endpoint}`;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 15000);
+  const timeoutId = setTimeout(() => controller.abort(), 45000);
 
   try {
     const response = await fetch(url, {
@@ -101,7 +101,7 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
       throw err;
     }
     if (err.name === "AbortError") {
-      throw new ApiError("Koneksi ke server timeout (melebihi 15 detik)", 408, "TIMEOUT");
+      throw new ApiError("Koneksi ke server timeout (melebihi 45 detik)", 408, "TIMEOUT");
     }
     throw new ApiError(err.message || "Gagal menghubungi server", 0, "NETWORK_ERROR");
   }
