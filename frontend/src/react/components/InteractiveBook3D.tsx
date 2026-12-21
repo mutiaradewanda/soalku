@@ -1,375 +1,501 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import * as THREE from "three";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
-  Sparkles,
-  Check,
-  FileUp,
-  Target,
-  Layers,
-} from "lucide-react";
+  createCoverTexture,
+  createPage01Texture,
+  createPage02Texture,
+  createPage03Texture,
+  createPage04Texture,
+  createPage05Texture,
+  createPage06Texture,
+} from "./bookTextures";
 
 interface InteractiveBook3DProps {
   onStartClick?: () => void;
 }
 
+const TOTAL_SHEETS = 3;
+const SPREAD_LABELS = ["Sampul", "Hal 01–02", "Hal 03–04", "Hal 05–06"];
+
+const PAGE_W = 1.95;
+const PAGE_H = 2.6;
+const SEG_X = 24;
+
+function buildSheetGeometry(): THREE.PlaneGeometry {
+  const geom = new THREE.PlaneGeometry(PAGE_W, PAGE_H, SEG_X, 1);
+  // Shift pivot to x = 0 (left spine edge)
+  geom.translate(PAGE_W / 2, 0, 0);
+  return geom;
+}
+
+function applyPageCurl(geom: THREE.PlaneGeometry, basePositions: Float32Array, angleRad: number) {
+  const pos = geom.attributes.position as THREE.BufferAttribute;
+  // Angle goes from 0 (right) to -PI (left). Curl peaks around -PI/2.
+  const progress = Math.min(1, Math.max(0, -angleRad / Math.PI));
+  const bendStrength = Math.sin(progress * Math.PI) * 0.24;
+
+  for (let i = 0; i < pos.count; i++) {
+    const bx = basePositions[i * 3];
+    const by = basePositions[i * 3 + 1];
+    const u = bx / PAGE_W; // 0 at spine, 1 at outer edge
+    const zOffset = Math.sin(u * Math.PI) * bendStrength;
+    pos.setXYZ(i, bx, by, zOffset);
+  }
+  pos.needsUpdate = true;
+  geom.computeVertexNormals();
+}
+
 export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartClick }) => {
-  // flippedCount: 0 = closed cover, 1 = spread 1 (Inside Cover + Ringkasan),
-  // 2 = spread 2 (Soal Adaptif + Remedial), 3 = spread 3 (Dasbor Guru + Penutup)
+  const containerRef = useRef<HTMLDivElement>(null);
   const [flippedCount, setFlippedCount] = useState<number>(0);
-  const [isHovered, setIsHovered] = useState<boolean>(false);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
 
-  const totalSheets = 3;
-
+  const targetFlippedRef = useRef<number>(0);
   useEffect(() => {
-    if (isHovered) return;
-    const delay = flippedCount === 0 ? 1500 : 2800;
+    targetFlippedRef.current = flippedCount;
+  }, [flippedCount]);
+
+  // Auto-advance spreads gently when not hovered/dragged
+  useEffect(() => {
+    if (isPaused) return;
+    const delay = flippedCount === 0 ? 1800 : 3200;
     const timer = setTimeout(() => {
-      setFlippedCount((prev) => (prev >= totalSheets ? 0 : prev + 1));
+      setFlippedCount((prev) => (prev >= TOTAL_SHEETS ? 0 : prev + 1));
     }, delay);
     return () => clearTimeout(timer);
-  }, [flippedCount, isHovered]);
+  }, [flippedCount, isPaused]);
 
-  const handleNext = () => {
-    setFlippedCount((prev) => (prev < totalSheets ? prev + 1 : 0));
-  };
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
 
-  const handlePrev = () => {
-    setFlippedCount((prev) => (prev > 0 ? prev - 1 : 0));
-  };
-
-  const isOpen = flippedCount > 0;
-
-  // Z-index calculation so flipping sheets never clip through each other
-  const getZIndex = (sheetIndex: number) => {
-    if (sheetIndex < flippedCount) {
-      return 10 + sheetIndex;
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+    } catch {
+      return;
     }
-    return 30 - sheetIndex;
-  };
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    renderer.setPixelRatio(dpr);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    const canvas = renderer.domElement;
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    canvas.style.display = "block";
+    canvas.style.touchAction = "pan-y";
+    container.appendChild(canvas);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
+
+    // Studio Lighting
+    const ambient = new THREE.AmbientLight(0xfffaf0, 1.45);
+    scene.add(ambient);
+
+    const keyLight = new THREE.DirectionalLight(0xfff8eb, 1.65);
+    keyLight.position.set(2.5, 4.2, 5.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xd8ead6, 0.65);
+    fillLight.position.set(-4.0, -1.5, 3.5);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xf6e2e9, 0.45);
+    rimLight.position.set(0, 3.5, -3.5);
+    scene.add(rimLight);
+
+    // Root book group (centered dynamically when closed vs opened)
+    const bookRoot = new THREE.Group();
+    scene.add(bookRoot);
+
+    const bookTilt = new THREE.Group();
+    bookRoot.add(bookTilt);
+
+    const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+
+    // Textures
+    const coverTex = createCoverTexture(maxAniso, null);
+    const p1Tex = createPage01Texture(maxAniso);
+    const p2Tex = createPage02Texture(maxAniso);
+    const p3Tex = createPage03Texture(maxAniso);
+    const p4Tex = createPage04Texture(maxAniso);
+    const p5Tex = createPage05Texture(maxAniso);
+    const p6Tex = createPage06Texture(maxAniso);
+
+    // Load dragon logo onto Cover asynchronously and refresh coverTex
+    const logoImg = new Image();
+    logoImg.crossOrigin = "anonymous";
+    logoImg.onload = () => {
+      const updated = createCoverTexture(maxAniso, logoImg);
+      coverFrontMat.map = updated;
+      coverFrontMat.needsUpdate = true;
+      coverTex.dispose();
+    };
+    logoImg.src = "/mascot/dragon-head-logo.png";
+
+    // Hardcover Back Board + Spine + Paper Block
+    const backBoardGeom = new THREE.BoxGeometry(PAGE_W + 0.08, PAGE_H + 0.12, 0.06);
+    backBoardGeom.translate((PAGE_W + 0.08) / 2 - 0.02, 0, -0.085);
+    const leatherMat = new THREE.MeshStandardMaterial({
+      color: 0x243e29,
+      roughness: 0.62,
+      metalness: 0.05,
+    });
+    const backBoard = new THREE.Mesh(backBoardGeom, leatherMat);
+    backBoard.receiveShadow = true;
+    bookTilt.add(backBoard);
+
+    // Rounded Spine Cylinder
+    const spineGeom = new THREE.CylinderGeometry(0.085, 0.085, PAGE_H + 0.12, 20, 1, false, Math.PI / 2, Math.PI);
+    const spineMat = new THREE.MeshStandardMaterial({
+      color: 0x182b1c,
+      roughness: 0.55,
+      metalness: 0.08,
+    });
+    const spineMesh = new THREE.Mesh(spineGeom, spineMat);
+    spineMesh.position.set(-0.02, 0, -0.02);
+    bookTilt.add(spineMesh);
+
+    // Cream Paper Edge Block under right pages
+    const paperBlockGeom = new THREE.BoxGeometry(PAGE_W - 0.02, PAGE_H - 0.02, 0.08);
+    paperBlockGeom.translate((PAGE_W - 0.02) / 2, 0, -0.035);
+    const paperEdgeMat = new THREE.MeshStandardMaterial({
+      color: 0xf4eee0,
+      roughness: 0.85,
+    });
+    const paperBlock = new THREE.Mesh(paperBlockGeom, paperEdgeMat);
+    bookTilt.add(paperBlock);
+
+    // Bookmark Ribbon hanging out bottom
+    const ribbonGeom = new THREE.BoxGeometry(0.11, 0.42, 0.012);
+    const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xe295ab, roughness: 0.5 });
+    const ribbon = new THREE.Mesh(ribbonGeom, ribbonMat);
+    ribbon.position.set(PAGE_W * 0.62, -PAGE_H / 2 - 0.14, -0.03);
+    ribbon.rotation.z = 0.06;
+    bookTilt.add(ribbon);
+
+    // Base Right Page (Page 06 - visible when all 3 sheets flipped)
+    const basePageGeom = new THREE.PlaneGeometry(PAGE_W, PAGE_H);
+    basePageGeom.translate(PAGE_W / 2, 0, 0.008);
+    const basePageMat = new THREE.MeshStandardMaterial({
+      map: p6Tex,
+      roughness: 0.72,
+      metalness: 0.02,
+    });
+    const basePage = new THREE.Mesh(basePageGeom, basePageMat);
+    basePage.receiveShadow = true;
+    bookTilt.add(basePage);
+
+    // Helper to build a double-sided curved sheet
+    const coverFrontMat = new THREE.MeshStandardMaterial({
+      map: coverTex,
+      roughness: 0.52,
+      metalness: 0.06,
+    });
+
+    interface SheetRig {
+      group: THREE.Group;
+      frontGeom: THREE.PlaneGeometry;
+      backGeom: THREE.PlaneGeometry;
+      frontBase: Float32Array;
+      backBase: Float32Array;
+      currentAngle: number;
+    }
+
+    const createSheet = (
+      frontMat: THREE.Material,
+      backTex: THREE.Texture,
+      zRest: number
+    ): SheetRig => {
+      const group = new THREE.Group();
+      group.position.z = zRest;
+
+      const frontGeom = buildSheetGeometry();
+      const frontBase = new Float32Array((frontGeom.attributes.position as THREE.BufferAttribute).array);
+      const frontMesh = new THREE.Mesh(frontGeom, frontMat);
+      frontMesh.castShadow = true;
+      frontMesh.receiveShadow = true;
+      group.add(frontMesh);
+
+      const backGeom = buildSheetGeometry();
+      // Rotate Y by PI so back face points toward -Z in local coords (and +Z when flipped -PI)
+      backGeom.rotateY(Math.PI);
+      // Shift back to x = 0..PAGE_W? After rotateY(PI), x is -PAGE_W..0, which aligns with left side when group rotates -PI!
+      // Wait: when group rotates by -PI around Y, local +X becomes -X! So backGeom should stay at x = 0..+PAGE_W with BackSide or rotateY(PI) around center.
+      // Let's keep backGeom at x = 0..PAGE_W and flip normals/UVs cleanly via side: THREE.BackSide? No, BackSide mirrors text!
+      // Correct way: rotateY(Math.PI) around center x = PAGE_W / 2!
+      backGeom.translate(PAGE_W, 0, -0.004);
+      const backBase = new Float32Array((backGeom.attributes.position as THREE.BufferAttribute).array);
+
+      const backMat = new THREE.MeshStandardMaterial({
+        map: backTex,
+        roughness: 0.72,
+        metalness: 0.02,
+      });
+      const backMesh = new THREE.Mesh(backGeom, backMat);
+      backMesh.castShadow = true;
+      backMesh.receiveShadow = true;
+      group.add(backMesh);
+
+      bookTilt.add(group);
+      return { group, frontGeom, backGeom, frontBase, backBase, currentAngle: 0 };
+    };
+
+    const sheet0 = createSheet(coverFrontMat, p1Tex, 0.048); // Hardcover + Page 01
+    const sheet1 = createSheet(
+      new THREE.MeshStandardMaterial({ map: p2Tex, roughness: 0.72, metalness: 0.02 }),
+      p3Tex,
+      0.032
+    ); // Page 02 + Page 03
+    const sheet2 = createSheet(
+      new THREE.MeshStandardMaterial({ map: p4Tex, roughness: 0.72, metalness: 0.02 }),
+      p5Tex,
+      0.018
+    ); // Page 04 + Page 05
+
+    const sheets = [sheet0, sheet1, sheet2];
+
+    // Soft Ground Shadow Disc
+    const shadowCanvas = document.createElement("canvas");
+    shadowCanvas.width = 256;
+    shadowCanvas.height = 256;
+    const sctx = shadowCanvas.getContext("2d")!;
+    const sgrad = sctx.createRadialGradient(128, 128, 10, 128, 128, 124);
+    sgrad.addColorStop(0, "rgba(24, 43, 28, 0.28)");
+    sgrad.addColorStop(1, "rgba(24, 43, 28, 0)");
+    sctx.fillStyle = sgrad;
+    sctx.fillRect(0, 0, 256, 256);
+    const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(5.2, 1.4),
+      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
+    );
+    shadowPlane.position.set(0, -PAGE_H / 2 - 0.36, -0.2);
+    shadowPlane.rotation.x = -Math.PI / 2.4;
+    scene.add(shadowPlane);
+
+    // Resize handling (responsive camera distance for mobile & desktop)
+    const updateSize = () => {
+      const w = container.clientWidth || 320;
+      const h = container.clientHeight || 300;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      // Fit open book (width ~4.2 units) comfortably on both narrow mobile and wide desktop
+      const aspect = w / h;
+      camera.position.set(0, 0.15, aspect < 1.15 ? 7.3 : aspect < 1.45 ? 6.2 : 5.4);
+      camera.lookAt(0, -0.05, 0);
+      camera.updateProjectionMatrix();
+    };
+
+    const resizeObs = new ResizeObserver(updateSize);
+    resizeObs.observe(container);
+    updateSize();
+
+    // Pointer drag-to-tilt + click-to-flip
+    let isDragging = false;
+    let dragDist = 0;
+    let prevX = 0;
+    let prevY = 0;
+    let userTiltX = 0;
+    let userTiltY = 0;
+
+    const onPointerDown = (e: PointerEvent) => {
+      isDragging = true;
+      dragDist = 0;
+      prevX = e.clientX;
+      prevY = e.clientY;
+      setIsPaused(true);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!isDragging) {
+        // Subtle desktop hover parallax
+        const rect = container.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+        const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+        userTiltY = nx * 0.14;
+        userTiltX = ny * 0.08;
+        return;
+      }
+      const dx = e.clientX - prevX;
+      const dy = e.clientY - prevY;
+      dragDist += Math.hypot(dx, dy);
+      prevX = e.clientX;
+      prevY = e.clientY;
+      userTiltY = Math.max(-0.55, Math.min(0.55, userTiltY + dx * 0.008));
+      userTiltX = Math.max(-0.35, Math.min(0.35, userTiltX + dy * 0.006));
+    };
+
+    const onPointerUp = () => {
+      if (isDragging && dragDist < 8) {
+        setFlippedCount((prev) => (prev < TOTAL_SHEETS ? prev + 1 : 0));
+      }
+      isDragging = false;
+    };
+
+    canvas.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+
+    // Animation loop
+    let rafId = 0;
+    const clock = new THREE.Clock();
+
+    const animate = () => {
+      rafId = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+      const targetCount = targetFlippedRef.current;
+      const isOpen = targetCount > 0;
+
+      // Center book: shift spine to x = -PAGE_W/2 when closed, x = 0 when open
+      const targetRootX = isOpen ? 0 : -PAGE_W / 2;
+      bookRoot.position.x += (targetRootX - bookRoot.position.x) * Math.min(1, dt * 6);
+      bookRoot.position.y = Math.sin(t * 1.4) * 0.04;
+
+      // Smooth tilt
+      const baseTiltX = isOpen ? 0.08 : 0.1;
+      const baseTiltY = isOpen ? 0 : -0.18;
+      if (!isDragging) {
+        userTiltX *= 0.94;
+        userTiltY *= 0.94;
+      }
+      bookTilt.rotation.x += (baseTiltX + userTiltX - bookTilt.rotation.x) * Math.min(1, dt * 7);
+      bookTilt.rotation.y += (baseTiltY + userTiltY - bookTilt.rotation.y) * Math.min(1, dt * 7);
+
+      // Animate sheets + vertex curl + depth ordering
+      sheets.forEach((s, idx) => {
+        const flipped = idx < targetCount;
+        // Slight fan gap so flipped sheets don't z-fight
+        const targetAngle = flipped ? -Math.PI + 0.025 * (TOTAL_SHEETS - idx) : -0.015 * idx;
+        s.currentAngle += (targetAngle - s.currentAngle) * Math.min(1, dt * 6.5);
+        s.group.rotation.y = s.currentAngle;
+
+        // Z-rest adjusts smoothly when flipped so stacked left pages layer naturally
+        const targetZ = flipped ? 0.018 + idx * 0.015 : 0.048 - idx * 0.015;
+        s.group.position.z += (targetZ - s.group.position.z) * Math.min(1, dt * 8);
+
+        applyPageCurl(s.frontGeom, s.frontBase, s.currentAngle);
+        applyPageCurl(s.backGeom, s.backBase, s.currentAngle);
+      });
+
+      // Shadow scales with open state
+      const targetShadowScale = isOpen ? 1.05 : 0.65;
+      shadowPlane.scale.x += (targetShadowScale - shadowPlane.scale.x) * Math.min(1, dt * 6);
+
+      renderer.render(scene, camera);
+    };
+
+    animate();
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      resizeObs.disconnect();
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+
+      scene.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          if (Array.isArray(obj.material)) {
+            obj.material.forEach((m) => m.dispose());
+          } else {
+            obj.material.dispose();
+          }
+        }
+      });
+      [coverTex, p1Tex, p2Tex, p3Tex, p4Tex, p5Tex, p6Tex, shadowTex].forEach((tx) => tx.dispose());
+      renderer.dispose();
+      if (canvas.parentNode === container) {
+        container.removeChild(canvas);
+      }
+    };
+  }, []);
 
   return (
     <div
-      className="flex flex-col items-center justify-center select-none py-2"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
+      className="flex flex-col items-center justify-center select-none w-full"
+      onMouseEnter={() => setIsPaused(true)}
+      onMouseLeave={() => setIsPaused(false)}
     >
-      {/* 3D Book Stage */}
+      {/* Three.js WebGL Stage */}
       <div
-        className={`relative flex items-center justify-center w-full h-[275px] sm:h-[360px] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          isOpen ? "lg:translate-x-10" : ""
-        }`}
-        style={{ perspective: "1800px", WebkitFontSmoothing: "antialiased" }}
-      >
-        {/* Ambient 3D Shadow under the book */}
-        <div
-          className="absolute bottom-2 h-8 bg-[#243E29]/20 blur-xl rounded-full transition-all duration-700 ease-out pointer-events-none"
-          style={{
-            width: isOpen ? "min(82vw, 400px)" : "180px",
-          }}
-        />
+        ref={containerRef}
+        className="w-full h-[290px] sm:h-[360px] lg:h-[395px] cursor-grab active:cursor-grabbing"
+        aria-label="Buku 3D Interaktif SoalKu — klik untuk membalik halaman atau geser untuk memutar"
+      />
 
-        {/* Book Spine Anchor Container: centered when closed, shifts right by half-page when opened */}
-        <div
-          className="relative w-[152px] sm:w-[220px] h-[250px] sm:h-[330px] transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{
-            transformStyle: "preserve-3d",
-            transform: isOpen ? "translateX(50%)" : "translateX(0%) rotateX(4deg) rotateY(-8deg)",
-          }}
-        >
-          {/* BASE RIGHT COVER (Underneath all sheets - Page 6 / Back Cover) */}
-          <div
-            onClick={handleNext}
-            className="absolute inset-0 bg-[#FEFAF3] rounded-r-2xl border-2 border-[#B8CFB3] shadow-xl overflow-hidden cursor-pointer flex flex-col justify-between p-2.5 sm:p-5"
-            style={{ zIndex: 1 }}
-          >
-            <div className="absolute inset-y-0 left-0 w-4 sm:w-5 bg-gradient-to-r from-black/10 to-transparent pointer-events-none" />
-            <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
-              <div className="flex items-center justify-between">
-                <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#60795e] bg-[#E8F0E8] px-1.5 sm:px-2 py-0.5 rounded-full">
-                  Hasil &amp; Evaluasi
-                </span>
-                <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">06</span>
-              </div>
-              <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
-                Pantau Progres &amp; Rapor Kelas
-              </h4>
-              <div className="grid grid-cols-2 gap-1.5 sm:gap-2 pt-0.5 sm:pt-1">
-                <div className="p-1.5 sm:p-2.5 rounded-xl bg-white border border-[#B8CFB3] text-center">
-                  <span className="text-sm sm:text-base font-black text-[#4A6B47] block">82%</span>
-                  <span className="text-[8px] sm:text-[9px] text-slate-500 font-semibold">Akurasi</span>
-                </div>
-                <div className="p-1.5 sm:p-2.5 rounded-xl bg-[#84A282] text-white text-center">
-                  <Check className="w-3.5 h-3.5 sm:w-4 sm:h-4 mx-auto mb-0.5" />
-                  <span className="text-[8px] sm:text-[9px] font-bold block">Tuntas</span>
-                </div>
-              </div>
-              <div className="p-1.5 sm:p-2.5 rounded-xl bg-[#F6E2E9]/70 border border-[#F6E2E9] text-[8.5px] sm:text-[10px] text-slate-700 font-medium leading-snug">
-                Filter per mata pelajaran &amp; catatan bimbingan guru real-time.
-              </div>
-            </div>
-
-            {onStartClick && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onStartClick();
-                }}
-                className="relative z-10 w-full py-1.5 sm:py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-[9.5px] sm:text-[11px] font-bold shadow-sm transition"
-              >
-                Mulai Belajar Sekarang →
-              </button>
-            )}
-          </div>
-
-          {/* SHEET 2: Front (Hal 3: Mode Latihan & Remedial) | Back (Hal 4: Dasbor Guru) */}
-          <div
-            className="absolute inset-0 transition-transform duration-[850ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-            style={{
-              transformStyle: "preserve-3d",
-              transformOrigin: "left center",
-              transform: flippedCount >= 3 ? "rotateY(-180deg)" : "rotateY(0deg)",
-              zIndex: getZIndex(2),
+      {/* Compact Editorial Page Controls */}
+      <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+        <div className="inline-flex items-center gap-1 rounded-full bg-white/85 backdrop-blur-sm border border-[#B8CFB3] px-2 py-1 shadow-sm">
+          <button
+            type="button"
+            onClick={() => {
+              setIsPaused(true);
+              setFlippedCount((prev) => (prev > 0 ? prev - 1 : TOTAL_SHEETS));
             }}
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[#243E29] hover:bg-[#E8F0E8] transition"
+            aria-label="Halaman sebelumnya"
           >
-            {/* Front of Sheet 2 (Right Page - Hal 3) */}
-            <div
-              onClick={handleNext}
-              className="absolute inset-0 bg-white rounded-r-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-2.5 sm:p-5 flex flex-col justify-between"
-              style={{ backfaceVisibility: "hidden" }}
-            >
-              <div className="absolute inset-y-0 left-0 w-4 sm:w-5 bg-gradient-to-r from-black/10 to-transparent pointer-events-none" />
-              <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
-                <div className="flex items-center justify-between">
-                  <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#9D174D] bg-[#F6E2E9] px-1.5 sm:px-2 py-0.5 rounded-full">
-                    Adaptif &amp; Remedial
-                  </span>
-                  <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">04</span>
-                </div>
-                <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
-                  3 Mode Latihan Cerdas
-                </h4>
-                <div className="space-y-1 sm:space-y-1.5">
-                  {[
-                    { name: "Mode Acak", desc: "Uji pemahaman menyeluruh" },
-                    { name: "Mode Berwaktu", desc: "Simulasi CBT dengan timer" },
-                    { name: "Fokus Kelemahan", desc: "Remedial otomatis < KKM" },
-                  ].map((m) => (
-                    <div
-                      key={m.name}
-                      className="p-1.5 sm:p-2 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3]/70 flex items-center gap-1.5 sm:gap-2"
-                    >
-                      <Target className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-[#84A282] shrink-0" />
-                      <div>
-                        <p className="text-[9px] sm:text-[10px] font-bold text-slate-800 leading-none">{m.name}</p>
-                        <p className="text-[7.5px] sm:text-[9px] text-slate-500 mt-0.5 leading-tight">{m.desc}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <p className="text-[8px] sm:text-[9px] text-slate-400 text-right font-semibold">Klik halaman →</p>
-            </div>
+            <ChevronLeft className="w-4 h-4" />
+          </button>
 
-            {/* Back of Sheet 2 (Left Page - Hal 5) */}
-            <div
-              onClick={handlePrev}
-              className="absolute inset-0 bg-white rounded-l-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-2.5 sm:p-5 flex flex-col justify-between"
-              style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
-            >
-              <div className="absolute inset-y-0 right-0 w-4 sm:w-5 bg-gradient-to-l from-black/10 to-transparent pointer-events-none" />
-              <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">05</span>
-                  <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-1.5 sm:px-2 py-0.5 rounded-full">
-                    Portal Guru
-                  </span>
-                </div>
-                <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
-                  Kendali Kelas &amp; Review AI
-                </h4>
-                <div className="p-1.5 sm:p-2.5 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-0.5 sm:space-y-1">
-                  <p className="text-[8.5px] sm:text-[10px] font-bold text-slate-800">Kode: GURU-SMP-2026</p>
-                  <p className="text-[7.5px] sm:text-[9px] text-slate-500">Isolasi data terpisah SD &amp; SMP</p>
-                </div>
-                <div className="p-1.5 sm:p-2.5 rounded-xl bg-white border border-[#B8CFB3] space-y-1">
-                  <div className="flex items-center gap-1 text-[8.5px] sm:text-[10px] font-bold text-[#4A6B47]">
-                    <Layers className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                    <span>Dropdown Mapel &amp; Review</span>
-                  </div>
-                  <p className="text-[7.5px] sm:text-[9px] text-slate-600 leading-snug">
-                    Setujui, edit, atau tolak butir soal AI sebelum masuk bank soal.
-                  </p>
-                </div>
-              </div>
-              <p className="text-[8px] sm:text-[9px] text-slate-400 font-semibold">← Kembali</p>
-            </div>
+          <div className="flex items-center gap-1 px-1">
+            {SPREAD_LABELS.map((label, idx) => {
+              const active = flippedCount === idx;
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={() => {
+                    setIsPaused(true);
+                    setFlippedCount(idx);
+                  }}
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold transition ${
+                    active
+                      ? "bg-[#243E29] text-[#FEFAF3]"
+                      : "text-slate-600 hover:bg-[#E8F0E8]/70"
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
           </div>
 
-          {/* SHEET 1: Front (Hal 1: Ringkasan AI) | Back (Hal 2: Latihan Soal) */}
-          <div
-            className="absolute inset-0 transition-transform duration-[850ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-            style={{
-              transformStyle: "preserve-3d",
-              transformOrigin: "left center",
-              transform: flippedCount >= 2 ? "rotateY(-180deg)" : "rotateY(0deg)",
-              zIndex: getZIndex(1),
+          <button
+            type="button"
+            onClick={() => {
+              setIsPaused(true);
+              setFlippedCount((prev) => (prev < TOTAL_SHEETS ? prev + 1 : 0));
             }}
+            className="w-7 h-7 rounded-full flex items-center justify-center text-[#243E29] hover:bg-[#E8F0E8] transition"
+            aria-label="Halaman berikutnya"
           >
-            {/* Front of Sheet 1 (Right Page - Hal 2) */}
-            <div
-              onClick={handleNext}
-              className="absolute inset-0 bg-white rounded-r-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-2.5 sm:p-5 flex flex-col justify-between"
-              style={{ backfaceVisibility: "hidden" }}
-            >
-              <div className="absolute inset-y-0 left-0 w-4 sm:w-5 bg-gradient-to-r from-black/10 to-transparent pointer-events-none" />
-              <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
-                <div className="flex items-center justify-between">
-                  <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-1.5 sm:px-2 py-0.5 rounded-full">
-                    Latihan Soal AI
-                  </span>
-                  <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">02</span>
-                </div>
-                <p className="text-[10.5px] sm:text-xs font-bold text-slate-900 leading-snug">
-                  Berapa hasil dari 3/4 + 1/2?
-                </p>
-                <div className="space-y-1 sm:space-y-1.5">
-                  <div className="p-1.5 sm:p-2 rounded-lg border border-slate-200 text-[8.5px] sm:text-[10px] text-slate-600 bg-[#FEFAF3]">
-                    A. 4/6
-                  </div>
-                  <div className="p-1.5 sm:p-2 rounded-lg border border-[#84A282] bg-[#84A282] text-white font-bold text-[8.5px] sm:text-[10px] flex items-center justify-between">
-                    <span>B. 1 1/4 (Benar)</span>
-                    <Check className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-                  </div>
-                  <div className="p-1.5 sm:p-2 rounded-lg border border-slate-200 text-[8.5px] sm:text-[10px] text-slate-600 bg-[#FEFAF3]">
-                    C. 3/8
-                  </div>
-                </div>
-                <div className="p-1.5 sm:p-2 rounded-xl bg-[#E8F0E8]/70 text-[8px] sm:text-[9px] font-bold text-[#4A6B47] flex items-center justify-between">
-                  <span>+10 XP • Naik!</span>
-                  <span>SD 10 / SMP 20</span>
-                </div>
-              </div>
-              <p className="text-[8px] sm:text-[9px] text-slate-400 text-right font-semibold">Klik halaman →</p>
-            </div>
-
-            {/* Back of Sheet 1 (Left Page - Hal 3) */}
-            <div
-              onClick={handlePrev}
-              className="absolute inset-0 bg-[#FEFAF3] rounded-l-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-2.5 sm:p-5 flex flex-col justify-between"
-              style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
-            >
-              <div className="absolute inset-y-0 right-0 w-4 sm:w-5 bg-gradient-to-l from-black/10 to-transparent pointer-events-none" />
-              <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">03</span>
-                  <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-1.5 sm:px-2 py-0.5 rounded-full">
-                    Dataset Cloud
-                  </span>
-                </div>
-                <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
-                  Pelengkap Kurikulum Otomatis
-                </h4>
-                <p className="text-[8.5px] sm:text-[10px] text-slate-600 leading-snug sm:leading-relaxed">
-                  Jika materi singkat, sistem mengambil soal relevan dari Dataset Kurikulum di Supabase.
-                </p>
-                <div className="p-1.5 sm:p-2.5 rounded-xl bg-white border border-[#B8CFB3] space-y-0.5 sm:space-y-1">
-                  <p className="text-[8.5px] sm:text-[10px] font-bold text-[#4A6B47]">100% Sesuai Topik</p>
-                  <p className="text-[7.5px] sm:text-[9px] text-slate-500">Bebas duplikasi • Pembahasan</p>
-                </div>
-              </div>
-              <p className="text-[8px] sm:text-[9px] text-slate-400 font-semibold">← Kembali</p>
-            </div>
-          </div>
-
-          {/* SHEET 0: Front Hardcover | Back (Hal 1: Import Modul & Ringkasan AI) */}
-          <div
-            className="absolute inset-0 transition-transform duration-[900ms] ease-[cubic-bezier(0.22,1,0.36,1)]"
-            style={{
-              transformStyle: "preserve-3d",
-              transformOrigin: "left center",
-              transform: flippedCount >= 1 ? "rotateY(-180deg)" : "rotateY(0deg)",
-              zIndex: getZIndex(0),
-            }}
-          >
-            {/* HARDCOVER FRONT */}
-            <div
-              onClick={handleNext}
-              className="absolute inset-0 bg-[#243E29] rounded-r-2xl shadow-2xl overflow-hidden cursor-pointer flex flex-col justify-between p-3.5 sm:p-5 border border-[#3B5E41]"
-              style={{ backfaceVisibility: "hidden" }}
-            >
-              {/* Dark Leather Spine */}
-              <div className="absolute inset-y-0 left-0 w-4 sm:w-5 bg-[#182B1C] border-r border-white/10" />
-              {/* Decorative subtle glow */}
-              <div className="absolute -right-8 -top-8 w-28 h-28 rounded-full bg-[#84A282]/20 blur-xl pointer-events-none" />
-
-              <div className="pl-3 sm:pl-4 flex items-center justify-between relative z-10">
-                <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center overflow-hidden p-1 shrink-0">
-                  <img
-                    src="/mascot/dragon-head-logo.png"
-                    alt="Logo SoalKu"
-                    className="w-full h-full object-contain"
-                  />
-                </div>
-                <span className="text-[8.5px] sm:text-[10px] font-bold text-[#B8CFB3] bg-white/10 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full">
-                  Edisi AI
-                </span>
-              </div>
-
-              <div className="pl-3 sm:pl-4 space-y-1 sm:space-y-2 relative z-10">
-                <p className="text-[8.5px] sm:text-[10px] font-bold uppercase tracking-widest text-[#B8CFB3]">
-                  Modul Belajar Pintar
-                </p>
-                <h3 className="text-lg sm:text-2xl font-black text-white leading-tight">
-                  SoalKu
-                  <span className="block text-xs sm:text-sm font-semibold text-[#D3E2D0] mt-0.5 sm:mt-1">
-                    Ringkas &amp; Uji Kemampuan
-                  </span>
-                </h3>
-              </div>
-
-              <div className="pl-3 sm:pl-4 flex items-center justify-between relative z-10 pt-2 sm:pt-3 border-t border-white/15">
-                <span className="text-[8.5px] sm:text-[10px] font-semibold text-[#D3E2D0]">SD • SMP • Guru</span>
-                <span className="text-[8.5px] sm:text-[10px] font-bold text-white bg-[#84A282] px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-full">
-                  Buka →
-                </span>
-              </div>
-            </div>
-
-            {/* INSIDE COVER BACK (Left Page - Hal 1: Import PDF -> Ringkasan AI) */}
-            <div
-              onClick={handlePrev}
-              className="absolute inset-0 bg-[#FEFAF3] rounded-l-2xl border border-[#B8CFB3] shadow-md overflow-hidden cursor-pointer p-2.5 sm:p-5 flex flex-col justify-between"
-              style={{ backfaceVisibility: "hidden", transform: "rotateY(180deg)" }}
-            >
-              <div className="absolute inset-y-0 right-0 w-4 sm:w-5 bg-gradient-to-l from-black/10 to-transparent pointer-events-none" />
-              <div className="space-y-1.5 sm:space-y-2.5 relative z-10">
-                <div className="flex items-center justify-between">
-                  <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">01</span>
-                  <span className="text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#4A6B47] bg-[#E8F0E8] px-1.5 sm:px-2 py-0.5 rounded-full">
-                    Import &amp; AI
-                  </span>
-                </div>
-                <h4 className="text-xs sm:text-sm font-black text-slate-900 leading-snug">
-                  Upload PDF / Word, AI Ringkas!
-                </h4>
-                <div className="p-1.5 sm:p-2.5 rounded-xl border-2 border-dashed border-[#84A282] bg-white text-center space-y-0.5 sm:space-y-1">
-                  <FileUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#84A282] mx-auto" />
-                  <p className="text-[8.5px] sm:text-[10px] font-bold text-slate-700">Materi_Bab3.pdf</p>
-                </div>
-                <div className="p-1.5 sm:p-2.5 rounded-xl bg-white border border-[#B8CFB3] space-y-0.5 sm:space-y-1">
-                  <div className="flex items-center gap-1 text-[8.5px] sm:text-[10px] font-bold text-[#4A6B47]">
-                    <Sparkles className="w-3 h-3 shrink-0" />
-                    <span>Intisari Gemini AI</span>
-                  </div>
-                  <p className="text-[7.5px] sm:text-[9px] text-slate-600 leading-snug sm:leading-relaxed">
-                    Membaca isi dokumen asli menjadi poin kunci + latihan soal otomatis.
-                  </p>
-                </div>
-              </div>
-              <p className="text-[8px] sm:text-[9px] text-slate-400 font-semibold">← Tutup Sampul</p>
-            </div>
-          </div>
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
+
+        {onStartClick && flippedCount === TOTAL_SHEETS && (
+          <button
+            type="button"
+            onClick={onStartClick}
+            className="px-3.5 py-1.5 rounded-full bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold shadow-sm transition"
+          >
+            Mulai Belajar →
+          </button>
+        )}
       </div>
     </div>
   );
