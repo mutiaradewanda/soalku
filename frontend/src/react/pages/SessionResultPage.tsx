@@ -33,6 +33,12 @@ export const SessionResultPage: React.FC = () => {
   const [hasRecordedRemedial, setHasRecordedRemedial] = useState(false);
   const [retry, setRetry] = useState(0);
   const [syncStatus, setSyncStatus] = useState<"saving" | "saved" | "failed">("saving");
+
+  useEffect(() => {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    }
+  }, []);
   const [restartError, setRestartError] = useState<string | null>(null);
   const [restarting, setRestarting] = useState(false);
 
@@ -127,11 +133,9 @@ export const SessionResultPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-transparent text-slate-800 p-3.5 sm:p-6 md:p-10 relative overflow-x-hidden">
       <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6 relative z-10">
-      {alreadySaved && <div role="status" className="rounded-xl bg-white border border-[#B8CFB3] px-4 py-2.5 text-xs sm:text-sm text-slate-700 shadow-sm">Hasil tersimpan di SoalKu.</div>}
-      {canSync && !alreadySaved && (
+      {canSync && !alreadySaved && (syncStatus === "saving" || syncStatus === "failed") && (
         <div role="status" className="rounded-xl bg-white border border-[#B8CFB3] px-4 py-2.5 text-xs sm:text-sm text-slate-700 shadow-sm">
           {syncStatus === "saving" && "Menyimpan hasil ke SoalKu…"}
-          {syncStatus === "saved" && "Hasil tersimpan di SoalKu."}
           {syncStatus === "failed" && (
             <>
               Sinkronisasi tertunda. Jika sesi masuk kedaluwarsa, masuk lagi dengan akun yang sama.{" "}

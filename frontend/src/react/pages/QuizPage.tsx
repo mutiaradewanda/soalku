@@ -56,6 +56,7 @@ export const QuizPage: React.FC = () => {
 
   const lastViolationTimeRef = useRef<number>(0);
   const violations = useRef(0);
+  const wasInFullscreenRef = useRef(false);
 
   const submitSession = async (violation = false, count = violations.current) => {
     if (submitting.current) return;
@@ -78,6 +79,10 @@ export const QuizPage: React.FC = () => {
           totalSoal: finished.daftarSoal.length,
           topik: finished.daftarSoal[0]?.topik || finished.mapel,
         });
+      }
+      wasInFullscreenRef.current = false;
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {});
       }
       navigate("/latihan/hasil", { replace: true });
     } catch (error) {
@@ -164,30 +169,13 @@ export const QuizPage: React.FC = () => {
     };
   }, [canUseFullscreen, running]);
 
-  // 1. Fullscreen Change Listener
-  useEffect(() => {
-    if (!canUseFullscreen) return;
-    const handleFullscreenChange = () => {
-      const inFullscreen = !!document.fullscreenElement;
-      setIsFullscreen(inFullscreen);
-      if (!inFullscreen && currentSession && currentSession.status === "BERLANGSUNG" && !isAutoSubmitting) {
-        setShowFullscreenWarning(true);
-      } else {
-        setShowFullscreenWarning(false);
-      }
-    };
-
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    return () => document.removeEventListener("fullscreenchange", handleFullscreenChange);
-  }, [canUseFullscreen, currentSession, isAutoSubmitting]);
-
-  // 2. Tab-Switch & Blur Detection (Page Visibility API & window.onblur)
+  // 1 & 2. Fullscreen Exit (ESC), Tab-Switch, & Blur Violation Detection
   useEffect(() => {
     const recordViolation = (reason: string) => {
       if (!currentSession || currentSession.status !== "BERLANGSUNG" || isAutoSubmitting || submitting.current) return;
 
       const now = Date.now();
-      // Debounce 2 seconds so blur + visibilitychange don't trigger dual count
+      // Debounce 2 seconds so ESC + fullscreenchange or blur + visibilitychange don't trigger dual count
       if (now - lastViolationTimeRef.current < 2000) return;
       lastViolationTimeRef.current = now;
 
@@ -203,6 +191,24 @@ export const QuizPage: React.FC = () => {
       }
     };
 
+    const handleFullscreenChange = () => {
+      const inFullscreen = !!document.fullscreenElement;
+      setIsFullscreen(inFullscreen);
+      if (inFullscreen) {
+        wasInFullscreenRef.current = true;
+        setShowFullscreenWarning(false);
+      } else if (wasInFullscreenRef.current && currentSession && currentSession.status === "BERLANGSUNG" && !isAutoSubmitting && !submitting.current) {
+        recordViolation("Menekan tombol ESC atau keluar dari mode layar penuh saat ujian berlangsung.");
+      }
+    };
+
+    const handleEscapeKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && currentSession?.status === "BERLANGSUNG" && !isAutoSubmitting && !submitting.current) {
+        e.preventDefault();
+        recordViolation("Menekan tombol ESC atau keluar dari mode layar penuh saat ujian berlangsung.");
+      }
+    };
+
     const handleVisibilityChange = () => {
       if (document.hidden) {
         recordViolation("Terdeteksi berpindah tab browser lain atau meminimalkan jendela ujian.");
@@ -215,10 +221,14 @@ export const QuizPage: React.FC = () => {
       }
     };
 
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    window.addEventListener("keydown", handleEscapeKey, true);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("blur", handleWindowBlur);
 
     return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      window.removeEventListener("keydown", handleEscapeKey, true);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("blur", handleWindowBlur);
     };

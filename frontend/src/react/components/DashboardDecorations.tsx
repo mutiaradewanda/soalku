@@ -17,10 +17,10 @@ export const BannerMiniBook3D: React.FC<BannerMiniBook3DProps> = ({ badge = "Soa
 
   return (
     <div
-      className="hidden sm:flex items-center justify-center shrink-0 select-none"
+      className="flex items-center justify-center shrink-0 select-none"
       aria-hidden="true"
     >
-      <div className="relative w-36 md:w-44 flex items-center justify-center">
+      <div className="relative w-24 sm:w-36 md:w-44 flex items-center justify-center">
         <div className="absolute inset-2 rounded-full bg-white/15 blur-xl pointer-events-none" />
         <img
           src={artworkSrc}

@@ -712,9 +712,9 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                     : "Modul siap dipelajari. Buka modul di bawah atau mulai latihan untuk menguji pemahaman!"}
               </p>
             </div>
-            <div className="flex items-center gap-5">
+            <div className="flex items-center justify-between sm:justify-start gap-3 sm:gap-5 w-full md:w-auto">
               <BannerMiniBook3D badge={level === "SMA" ? "CBT SMA" : "CBT SMP"} />
-              <div className="flex items-center gap-4 bg-white/20 p-4 rounded-2xl border border-white/30 backdrop-blur-md">
+              <div className="flex items-center gap-3 sm:gap-4 bg-white/20 p-3 sm:p-4 rounded-2xl border border-white/30 backdrop-blur-md">
               <div className="text-center">
                 <span className="text-2xl font-black text-white">{akurasiSiswa > 0 ? `${akurasiSiswa}%` : "0%"}</span>
                 <p className="text-[10px] text-[#FEFAF3]/80">Akurasi Rata-rata</p>
@@ -1784,7 +1784,7 @@ export const GuruDashboard: React.FC = () => {
               </div>
 
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4 w-full md:w-auto">
-                <div className="hidden sm:block">
+                <div className="flex justify-center sm:block">
                   <BannerMiniBook3D badge="Panel Guru" />
                 </div>
                 <div className="grid grid-cols-3 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-2.5">
