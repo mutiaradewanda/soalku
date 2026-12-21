@@ -6,6 +6,7 @@ export interface BaseUser {
   name: string;
   role: UserRole;
   token: string;
+  portalVerified?: boolean;
 }
 
 export interface SdUser extends BaseUser {

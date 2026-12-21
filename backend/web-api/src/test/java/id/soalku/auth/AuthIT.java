@@ -130,6 +130,39 @@ class AuthIT {
     }
 
     @Test
+    void smaAccountCanOnlySignInThroughItsRegisteredPortal() throws Exception {
+        String email = "student-sma@example.test";
+        assertEquals(201, postJson("/api/auth/register", Map.of("nama", "Siswa SMA", "email", email,
+                "password", PASSWORD, "role", "SISWA", "jenjangSiswa", "SMA")));
+
+        for (String wrongPortal : java.util.List.of("SD", "SMP", "GURU")) {
+            var response = loginResponse(email, wrongPortal);
+            assertEquals(403, response.getStatus());
+            JsonNode body = json.readTree(response.getContentAsByteArray());
+            assertEquals("PORTAL_MISMATCH", body.path("code").asText());
+            assertFalse(body.has("accessToken"));
+        }
+
+        String token = login(email, "SMA");
+        var profile = http.perform(get("/api/auth/me").header("Authorization", "Bearer " + token))
+                .andReturn().getResponse();
+        assertEquals(200, profile.getStatus());
+        assertEquals("SMA", json.readTree(profile.getContentAsByteArray()).path("jenjangSiswa").asText());
+    }
+
+    @Test
+    void aLegacyStudentCannotChooseTheirLevelAtLogin() throws Exception {
+        String email = "legacy@example.test";
+        jdbc.update("INSERT INTO pengguna(nama,email,password_hash,role) VALUES ('Siswa Lama',?,?,'SISWA')",
+                email, new BCryptPasswordEncoder(4).encode(PASSWORD));
+        var response = loginResponse(email, "SMA");
+        assertEquals(409, response.getStatus());
+        JsonNode body = json.readTree(response.getContentAsByteArray());
+        assertEquals("STUDENT_LEVEL_REQUIRED", body.path("code").asText());
+        assertFalse(body.has("accessToken"));
+    }
+
+    @Test
     void mentorRegistrationConsumesCodeOnceAndJwtGrantsMentorAuthority() throws Exception {
         invite("single-use", "AKTIF", Instant.now().plusSeconds(3600));
         assertEquals(201, register("mentor@example.test", "MENTOR", "single-use"));
@@ -167,9 +200,18 @@ class AuthIT {
     @Test
     void wrongPasswordUnknownEmailAndMissingTokenReturn401() throws Exception {
         assertEquals(201, register("student@example.test", "SISWA", null));
-        assertEquals(401, postJson("/api/auth/login", Map.of("email", "student@example.test", "password", "wrong-password")));
-        assertEquals(401, postJson("/api/auth/login", Map.of("email", "unknown@example.test", "password", PASSWORD)));
+        assertEquals(401, postJson("/api/auth/login", Map.of("email", "student@example.test", "password", "wrong-password", "portal", "SMP")));
+        assertEquals(401, postJson("/api/auth/login", Map.of("email", "unknown@example.test", "password", PASSWORD, "portal", "SMP")));
         assertEquals(401, http.perform(get("/api/auth/me")).andReturn().getResponse().getStatus());
+    }
+
+    @Test
+    void studentRegistrationAndLoginRequireLevelAndPortal() throws Exception {
+        String email = "required-level@example.test";
+        assertEquals(400, postJson("/api/auth/register", Map.of("nama", "Siswa", "email", email,
+                "password", PASSWORD, "role", "SISWA")));
+        assertEquals(201, register(email, "SISWA", null));
+        assertEquals(400, postJson("/api/auth/login", Map.of("email", email, "password", PASSWORD)));
     }
 
     @Test
@@ -190,7 +232,7 @@ class AuthIT {
     void invalidRoleMassAssignmentAndOversizedBcryptPasswordReturn400() throws Exception {
         assertEquals(400, register("a@example.test", "ADMIN", null));
         assertEquals(400, postJson("/api/auth/register", Map.of("nama", "A", "email", "b@example.test", "password", PASSWORD, "role", "SISWA", "passwordHash", "injected")));
-        assertEquals(400, postJson("/api/auth/register", Map.of("nama", "A", "email", "c@example.test", "password", "é".repeat(40), "role", "SISWA")));
+        assertEquals(400, postJson("/api/auth/register", Map.of("nama", "A", "email", "c@example.test", "password", "é".repeat(40), "role", "SISWA", "jenjangSiswa", "SMP")));
         assertEquals(0, count("pengguna"));
     }
 
@@ -289,6 +331,7 @@ class AuthIT {
     private int register(String email, String role, String code) throws Exception {
         var body = new java.util.HashMap<String, Object>();
         body.put("nama", "Pengguna Test"); body.put("email", email); body.put("password", PASSWORD); body.put("role", role);
+        if ("SISWA".equals(role)) body.put("jenjangSiswa", "SMP");
         if (code != null) body.put("kodeUndangan", code);
         return postJson("/api/auth/register", body);
     }
@@ -298,8 +341,17 @@ class AuthIT {
     }
 
     private String login(String email) throws Exception {
-        var response = http.perform(post("/api/auth/login").contentType("application/json")
-                .content(json.writeValueAsBytes(Map.of("email", email, "password", PASSWORD)))).andReturn().getResponse();
+        return login(email, email.startsWith("mentor") ? "GURU" : "SMP");
+    }
+
+    private org.springframework.mock.web.MockHttpServletResponse loginResponse(String email, String portal) throws Exception {
+        return http.perform(post("/api/auth/login").contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("email", email, "password", PASSWORD, "portal", portal))))
+                .andReturn().getResponse();
+    }
+
+    private String login(String email, String portal) throws Exception {
+        var response = loginResponse(email, portal);
         assertEquals(200, response.getStatus());
         JsonNode body = json.readTree(response.getContentAsString());
         assertEquals("Bearer", body.path("tokenType").asText());

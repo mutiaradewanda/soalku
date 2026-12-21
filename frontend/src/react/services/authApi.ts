@@ -1,8 +1,12 @@
-import { apiFetch, setToken, clearToken } from "./apiClient";
+import { apiFetch, clearToken } from "./apiClient";
+
+export type BackendStudentLevel = "SD" | "SMP" | "SMA";
+export type BackendPortal = BackendStudentLevel | "GURU";
 
 export interface BackendLoginRequest {
   email: string;
   password: string;
+  portal: BackendPortal;
 }
 
 export interface BackendRegisterRequest {
@@ -10,6 +14,7 @@ export interface BackendRegisterRequest {
   email: string;
   password: string;
   role: "SISWA" | "MENTOR";
+  jenjangSiswa?: BackendStudentLevel;
   kodeUndangan?: string;
 }
 
@@ -24,16 +29,15 @@ export interface BackendUserResponse {
   nama: string;
   email: string;
   role: "SISWA" | "MENTOR";
+  jenjangSiswa: BackendStudentLevel | null;
 }
 
 export const authApi = {
-  async login(email: string, password: string): Promise<BackendTokenResponse> {
-    const res = await apiFetch<BackendTokenResponse>("/api/auth/login", {
+  async login(payload: BackendLoginRequest): Promise<BackendTokenResponse> {
+    return apiFetch<BackendTokenResponse>("/api/auth/login", {
       method: "POST",
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify(payload),
     });
-    setToken(res.accessToken);
-    return res;
   },
 
   async register(payload: BackendRegisterRequest): Promise<BackendUserResponse> {
@@ -43,9 +47,10 @@ export const authApi = {
     });
   },
 
-  async me(): Promise<BackendUserResponse> {
+  async me(token?: string): Promise<BackendUserResponse> {
     return apiFetch<BackendUserResponse>("/api/auth/me", {
       method: "GET",
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
   },
 

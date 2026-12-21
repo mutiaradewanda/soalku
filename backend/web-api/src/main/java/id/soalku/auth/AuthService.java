@@ -40,6 +40,10 @@ public class AuthService {
         if (users.findByNormalizedEmail(email).isPresent()) {
             throw new AuthFailure(HttpStatus.CONFLICT, "EMAIL_REGISTERED", "Email sudah terdaftar.");
         }
+        if ((request.role() == Role.SISWA) != (request.jenjangSiswa() != null)) {
+            throw new AuthFailure(HttpStatus.BAD_REQUEST, "INVALID_STUDENT_LEVEL",
+                    "Jenjang SD, SMP, atau SMA wajib diisi untuk akun siswa.");
+        }
         if (request.role() == Role.SISWA && request.kodeUndangan() != null && !request.kodeUndangan().isBlank()) {
             throw new AuthFailure(HttpStatus.BAD_REQUEST, "UNEXPECTED_INVITATION", "Pendaftaran Siswa tidak memakai kode undangan.");
         }
@@ -55,7 +59,8 @@ public class AuthService {
             if (!mentorIssuer || !invitation.isUsableAt(clock.instant())) throw invalidInvitation();
         }
 
-        var user = users.saveAndFlush(new PenggunaEntity(request.nama().strip(), email, hash, request.role()));
+        var user = users.saveAndFlush(new PenggunaEntity(request.nama().strip(), email, hash,
+                request.role(), request.jenjangSiswa()));
         if (invitation != null) invitation.markUsed();
         log.atInfo().addKeyValue("event", "auth.register").addKeyValue("user_id", user.getId())
                 .addKeyValue("role", user.getRole()).log("Registration succeeded");
@@ -71,6 +76,11 @@ public class AuthService {
             throw new AuthFailure(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Email atau password salah.");
         }
         var account = user.orElseThrow();
+        var portal = portalOf(account);
+        if (portal != request.portal()) {
+            throw new AuthFailure(HttpStatus.FORBIDDEN, "PORTAL_MISMATCH",
+                    "Akun ini terdaftar di portal " + portal.label + ". Pilih portal tersebut untuk masuk.");
+        }
         var response = tokens.issue(account.getId(), account.getRole());
         log.atInfo().addKeyValue("event", "auth.login").addKeyValue("user_id", account.getId()).log("Login succeeded");
         return response;
@@ -80,11 +90,21 @@ public class AuthService {
     public UserResponse me(long userId) {
         var user = users.findById(userId).orElseThrow(() ->
                 new AuthFailure(HttpStatus.UNAUTHORIZED, "INVALID_ACCOUNT", "Akun tidak tersedia."));
+        portalOf(user);
         log.atDebug().addKeyValue("event", "auth.me").addKeyValue("user_id", userId).log("Account identity read");
         return UserResponse.from(user);
     }
 
     private static String normalizeEmail(String email) { return email.strip().toLowerCase(Locale.ROOT); }
+
+    private static LoginRequest.Portal portalOf(PenggunaEntity account) {
+        if (account.getRole() == Role.MENTOR) return LoginRequest.Portal.GURU;
+        if (account.getJenjangSiswa() == null) {
+            throw new AuthFailure(HttpStatus.CONFLICT, "STUDENT_LEVEL_REQUIRED",
+                    "Jenjang akun lama ini belum tercatat. Hubungi pengelola SoalKu untuk menetapkan jenjang akun.");
+        }
+        return LoginRequest.Portal.valueOf(account.getJenjangSiswa().name());
+    }
 
     private static void checkPasswordLength(String password) {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72)

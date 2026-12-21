@@ -8,7 +8,9 @@ interface ProtectedRouteProps {
 }
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
-  const { user, isAuthenticated, getDashboardRoute } = useAuth();
+  const { user, isAuthenticated, isCheckingSession, getDashboardRoute } = useAuth();
+
+  if (isCheckingSession) return <p role="status" className="p-6 text-center text-sm">Memeriksa akun…</p>;
 
   // 1. Jika belum login, tahan di alur login/register dan jangan buka landing page utama
   if (!isAuthenticated || !user) {

@@ -220,7 +220,8 @@ Contoh body register Siswa:
   "nama": "Siswa Demo",
   "email": "siswa@example.test",
   "password": "contoh-password-aman",
-  "role": "SISWA"
+  "role": "SISWA",
+  "jenjangSiswa": "SMA"
 }
 ```
 
@@ -230,11 +231,32 @@ minimal 8 karakter dan maksimal 72 byte UTF-8 agar tidak terpotong oleh bcrypt.
 Email dinormalisasi ke huruf kecil. Field JSON yang tidak dikenal ditolak,
 termasuk upaya mengirim `passwordHash` atau atribut internal JPA.
 
-Body login berisi `email` dan `password`. Kirim token hanya melalui header
+Pendaftaran siswa memerlukan `jenjangSiswa` dengan nilai `SD`, `SMP`, atau `SMA`.
+Body login memerlukan `email`, `password`, dan `portal` dengan nilai `SD`, `SMP`,
+`SMA`, atau `GURU`. Backend memeriksa portal setelah memverifikasi kredensial.
+Jika portal berbeda dari jenjang akun, API mengembalikan `403 PORTAL_MISMATCH`
+sebelum menerbitkan token. `/api/auth/me` menyertakan `jenjangSiswa`.
+
+Kirim token hanya melalui header
 `Authorization: Bearer <accessToken>`. Token berisi `sub` berupa ID akun,
 `role`, `iss`, `aud: soalku-api`, `iat`, `exp`, dan `jti`. Decoder hanya menerima
 HS256, memverifikasi signature, issuer, audience, waktu berlaku, serta role
 SISWA/MENTOR. Token, password, hash, dan kode undangan tidak dicatat ke log.
+
+#### Pemulihan jenjang akun siswa lama
+
+Migrasi V7 mengisi jenjang akun lama dari relasi dengan tiket guru yang mencatat
+satu jenjang secara konsisten. Akun tanpa jenjang mendapat `409 STUDENT_LEVEL_REQUIRED`
+sampai pengelola menetapkan jenjangnya. Gunakan catatan sekolah dan jalankan skrip
+berikut dengan koneksi PostgreSQL yang memiliki izin memperbarui `soalku.pengguna`.
+
+```bash
+psql "$POSTGRES_CONNECTION" -v email=siswa@example.test -v jenjang=SMA -f backend/scripts/Set-LegacyStudentLevel.sql
+```
+
+Skrip menampilkan ID dan jenjang akun yang diperbarui. `UPDATE 0` berarti akun
+tidak ditemukan, bukan akun siswa, atau sudah memiliki jenjang. Gunakan backend
+dengan migrasi V7 dan frontend yang mengirim `portal` pada rilis yang sama.
 
 Setiap request mendapat header respons `X-Request-ID`. Header masuk hanya dipakai
 jika terdiri dari 1–64 karakter huruf/angka ASCII, titik, garis bawah, atau tanda

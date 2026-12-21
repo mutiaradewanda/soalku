@@ -18,7 +18,8 @@ import { PageTransition } from "./components/PageTransition";
 
 // Auth redirect wrapper: jika sudah login dan akses /login atau /register, bisa langsung diarahkan ke dashboard
 const AuthRouteGuard: React.FC<{ mode?: "login" | "register" }> = ({ mode = "login" }) => {
-  const { user, isAuthenticated, getDashboardRoute } = useAuth();
+  const { user, isAuthenticated, isCheckingSession, getDashboardRoute } = useAuth();
+  if (isCheckingSession) return <p role="status" className="p-6 text-center text-sm">Memeriksa akun…</p>;
   if (isAuthenticated && user) {
     return <Navigate to={getDashboardRoute(user.role)} replace />;
   }
