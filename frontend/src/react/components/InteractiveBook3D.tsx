@@ -222,9 +222,9 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       group.position.z = zRest;
 
       if (withFrontBoard) {
-        // Hardcover board backing sheet0 so left side matches right side hardcover rim when open!
-        const frontBoardGeom = new THREE.BoxGeometry(PAGE_W + 0.1, PAGE_H + 0.14, 0.045);
-        frontBoardGeom.translate((PAGE_W + 0.1) / 2 - 0.02, 0, -0.026);
+        // Hardcover board between Cover (local +0.004) and Page 01 (local -0.036)
+        const frontBoardGeom = new THREE.BoxGeometry(PAGE_W + 0.1, PAGE_H + 0.14, 0.032);
+        frontBoardGeom.translate((PAGE_W + 0.1) / 2 - 0.02, 0, -0.016);
         const frontBoard = new THREE.Mesh(frontBoardGeom, leatherMat);
         frontBoard.castShadow = true;
         frontBoard.receiveShadow = true;
@@ -232,6 +232,9 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       }
 
       const frontGeom = buildSheetGeometry();
+      if (withFrontBoard) {
+        frontGeom.translate(0, 0, 0.004);
+      }
       const frontBase = new Float32Array((frontGeom.attributes.position as THREE.BufferAttribute).array);
       const frontMesh = new THREE.Mesh(frontGeom, frontMat);
       frontMesh.castShadow = true;
@@ -240,7 +243,8 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
 
       const backGeom = buildSheetGeometry();
       backGeom.rotateY(Math.PI);
-      backGeom.translate(PAGE_W, 0, withFrontBoard ? -0.052 : -0.004);
+      // Place Page 01 at local z = -0.036 so when flipped (-PI), it sits IN FRONT of frontBoard!
+      backGeom.translate(PAGE_W, 0, withFrontBoard ? -0.036 : -0.004);
       const backBase = new Float32Array((backGeom.attributes.position as THREE.BufferAttribute).array);
 
       const backMat = new THREE.MeshStandardMaterial({
@@ -384,20 +388,21 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
       bookTilt.rotation.x += (baseTiltX + userTiltX - bookTilt.rotation.x) * Math.min(1, dt * 7);
       bookTilt.rotation.y += (baseTiltY + userTiltY - bookTilt.rotation.y) * Math.min(1, dt * 7);
 
-      // Smooth critically-damped spring page-turn physics + clean non-intersecting depth ordering
-      const stiffness = 36;
-      const damping = 11.5;
+      // Smooth critically-damped spring page-turn physics + exact non-intersecting depth ordering
+      const stiffness = 34;
+      const damping = 11.2;
       sheets.forEach((s, idx) => {
         const flipped = idx < targetCount;
-        const targetAngle = flipped ? -Math.PI + 0.006 * (TOTAL_SHEETS - idx) : 0.004 * idx;
+        // When flipped (-PI), world Z = group.z - local.z, and small +0.004*idx keeps higher idx in front!
+        const targetAngle = flipped ? -Math.PI + 0.004 * idx : 0.004 * idx;
         const force = (targetAngle - s.currentAngle) * stiffness;
         s.angularVel = (s.angularVel + force * dt) * Math.max(0, 1 - damping * dt);
         s.currentAngle += s.angularVel * dt;
         s.group.rotation.y = s.currentAngle;
 
         const targetZ = flipped
-          ? (idx === 0 ? -0.022 : 0.022 + (idx - 1) * 0.020)
-          : (idx === 0 ? 0.085 : 0.042 - (idx - 1) * 0.020);
+          ? (idx === 0 ? 0.0 : 0.055 + (idx - 1) * 0.025)
+          : (idx === 0 ? 0.095 : 0.042 - (idx - 1) * 0.020);
         s.group.position.z += (targetZ - s.group.position.z) * Math.min(1, dt * 8);
 
         applyPageCurl(s.frontGeom, s.frontBase, s.currentAngle);
@@ -450,18 +455,6 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
         className="w-full h-[290px] sm:h-[360px] lg:h-[395px] cursor-grab active:cursor-grabbing"
         aria-label="Buku 3D Interaktif SoalKu — klik untuk membalik halaman atau geser untuk memutar"
       />
-
-      {onStartClick && flippedCount === TOTAL_SHEETS && (
-        <div className="mt-1 flex justify-center">
-          <button
-            type="button"
-            onClick={onStartClick}
-            className="px-3.5 py-1.5 rounded-full bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold shadow-sm transition"
-          >
-            Mulai Belajar →
-          </button>
-        </div>
-      )}
     </div>
   );
 };

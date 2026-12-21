@@ -42,6 +42,7 @@ function drawPill(
   ctx.fillStyle = fg;
   ctx.textBaseline = "middle";
   ctx.fillText(text, x + 22, y + ph / 2 + 1);
+  ctx.textBaseline = "top";
   return pw;
 }
 
