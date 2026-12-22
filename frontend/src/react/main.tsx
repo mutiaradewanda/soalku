@@ -24,12 +24,15 @@ if (import.meta.env.PROD && window.isSecureContext && "serviceWorker" in navigat
           registration.update().catch(() => {});
         };
 
+        // Langsung cek update begitu app dibuka, saat kembali aktif, dan berkala
+        checkForUpdate();
+        window.addEventListener("focus", checkForUpdate);
         document.addEventListener("visibilitychange", () => {
           if (document.visibilityState === "visible") {
             checkForUpdate();
           }
         });
-        window.setInterval(checkForUpdate, 10 * 60 * 1000);
+        window.setInterval(checkForUpdate, 3 * 60 * 1000);
       })
       .catch((error) => {
         console.warn("[SoalKu PWA] ServiceWorker pendaftaran ditunda:", error);

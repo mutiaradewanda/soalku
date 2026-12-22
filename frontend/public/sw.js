@@ -16,10 +16,18 @@ const STATIC_ASSETS = [
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(STATIC_ASSETS);
-    const html = await (await cache.match("/index.html")).text();
-    const entryAssets = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"?#]+\.(?:js|css))"/g), (match) => match[1]);
-    await cache.addAll([...new Set(entryAssets)]);
+    await Promise.all(
+      STATIC_ASSETS.map(async (asset) => {
+        const res = await fetch(new Request(asset, { cache: "no-cache" }));
+        if (res.ok) await cache.put(asset, res);
+      })
+    );
+    const htmlRes = await cache.match("/index.html");
+    if (htmlRes) {
+      const html = await htmlRes.text();
+      const entryAssets = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"?#]+\.(?:js|css))"/g), (match) => match[1]);
+      await cache.addAll([...new Set(entryAssets)]);
+    }
     await self.skipWaiting();
   })());
 });
