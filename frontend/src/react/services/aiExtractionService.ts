@@ -1,4 +1,5 @@
 import { Materi, BagianMateri, SoalMateri, TingkatMateri } from "../types/materi";
+import { SoalReview } from "../types/mentor";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import {
   getStrictMatchingQuestions,
@@ -1609,3 +1610,203 @@ const createSoal = (
   pembahasan,
   tingkatKesulitan,
 });
+
+interface RawBankSoal {
+  pertanyaan?: string;
+  tingkatKesulitan?: "MUDAH" | "SEDANG" | "SULIT";
+  opsi?: { label?: string; teks?: string; isBenar?: boolean }[];
+  pembahasan?: string;
+  tipsAdaptif?: string;
+}
+
+function normalizeReviewOptions(
+  rawOpsi: RawBankSoal["opsi"],
+  tingkat: "SD" | "SMP" | "SMA"
+) {
+  const maxOpts = tingkat === "SD" ? 3 : tingkat === "SMA" ? 5 : 4;
+  const labels = ["A", "B", "C", "D", "E"].slice(0, maxOpts);
+  const mapped = (rawOpsi || []).slice(0, maxOpts).map((o, idx) => ({
+    label: labels[idx] || "A",
+    teks: String(o?.teks || "").trim(),
+    isBenar: Boolean(o?.isBenar),
+  })).filter((o) => o.teks.length > 0);
+
+  if (mapped.length > 0 && !mapped.some((o) => o.isBenar)) {
+    mapped[0].isBenar = true;
+  }
+  return mapped;
+}
+
+async function callGeminiJson<T>(prompt: string): Promise<T | null> {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey) return null;
+
+  for (const modelName of GEMINI_MODELS) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-goog-api-key": apiKey,
+          },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        }
+      );
+      if (!response.ok) continue;
+
+      const data = await response.json();
+      const rawText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      const cleaned = rawText.replace(/^```json/im, "").replace(/^```/im, "").replace(/```$/im, "").trim();
+      const first = cleaned.indexOf("{");
+      const last = cleaned.lastIndexOf("}");
+      if (first !== -1 && last > first) {
+        return JSON.parse(cleaned.slice(first, last + 1)) as T;
+      }
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}
+
+export async function generateExamQuestionsFromNotes(params: {
+  pembahasan: string;
+  mataPelajaran: string;
+  tingkat: "SD" | "SMP" | "SMA";
+  topik: string;
+  jumlahSoal: number;
+}): Promise<SoalReview[]> {
+  const { pembahasan, mataPelajaran, tingkat, topik, jumlahSoal } = params;
+  const maxOpts = tingkat === "SD" ? 3 : tingkat === "SMA" ? 5 : 4;
+  const optionLabels = ["A", "B", "C", "D", "E"].slice(0, maxOpts).join(", ");
+  const cleanTopic = topik.trim() || `${mataPelajaran} ${tingkat}`;
+  const today = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+
+  const prompt = `Anda adalah pembuat soal ujian profesional kurikulum Indonesia untuk jenjang ${tingkat}, mata pelajaran ${mataPelajaran}.
+Buat tepat ${jumlahSoal} soal pilihan ganda HANYA berdasarkan pembahasan materi yang diinput guru berikut ini:
+Topik: "${cleanTopic}"
+Pembahasan Guru:
+"""
+${pembahasan.slice(0, 12000)}
+"""
+
+Aturan wajib:
+1. Setiap soal wajib memiliki tepat ${maxOpts} opsi (${optionLabels}) dan hanya 1 opsi yang isBenar: true.
+2. Tingkat kesulitan bervariasi (MUDAH, SEDANG, SULIT) sesuai jenjang ${tingkat}.
+3. Sertakan pembahasan singkat yang jelas dan tipsAdaptif.
+4. Kembalikan HANYA JSON valid dengan format:
+{"soal":[{"pertanyaan":"...","tingkatKesulitan":"SEDANG","opsi":[{"label":"A","teks":"...","isBenar":true}],"pembahasan":"...","tipsAdaptif":"..."}]}`;
+
+  const parsed = await callGeminiJson<{ soal?: RawBankSoal[] }>(prompt);
+  const baseId = Date.now();
+
+  if (parsed?.soal && parsed.soal.length > 0) {
+    return parsed.soal.slice(0, jumlahSoal).map((item, idx) => ({
+      id: baseId + idx + 1,
+      pertanyaan: String(item.pertanyaan || `Soal ${cleanTopic} #${idx + 1}`).trim(),
+      tingkat,
+      mataPelajaran,
+      topik: cleanTopic,
+      modulAsal: "Input Pembahasan Guru",
+      tingkatKesulitan: item.tingkatKesulitan || "SEDANG",
+      opsi: normalizeReviewOptions(item.opsi, tingkat),
+      pembahasan: String(item.pembahasan || pembahasan.slice(0, 220)).trim(),
+      tipsAdaptif: item.tipsAdaptif ? String(item.tipsAdaptif).trim() : undefined,
+      aiConfidence: 95,
+      statusReview: "MENUNGGU",
+      tanggalDibuat: today,
+    }));
+  }
+
+  const refQuestions = await getStrictMatchingQuestionsAsync(
+    mataPelajaran,
+    tingkat,
+    `${cleanTopic} ${pembahasan}`,
+    jumlahSoal
+  );
+  if (refQuestions.length > 0) {
+    return refQuestions.map((ref, idx) => ({
+      id: baseId + idx + 1,
+      pertanyaan: ref.pertanyaan,
+      tingkat,
+      mataPelajaran,
+      topik: cleanTopic,
+      modulAsal: "Input Pembahasan Guru",
+      tingkatKesulitan: ref.tingkatKesulitan,
+      opsi: normalizeReviewOptions(ref.opsi, tingkat),
+      pembahasan: ref.pembahasan,
+      aiConfidence: 88,
+      statusReview: "MENUNGGU",
+      tanggalDibuat: today,
+    }));
+  }
+
+  throw new Error(
+    "API Key Gemini belum aktif atau tidak dapat dihubungi, dan tidak ada soal referensi yang cocok. Pastikan API Key Gemini sudah diatur."
+  );
+}
+
+export async function reviseBankQuestionsWithNotes(params: {
+  soalTargets: SoalReview[];
+  catatanGuru: string;
+  konteksPembahasan?: string;
+}): Promise<SoalReview[]> {
+  const { soalTargets, catatanGuru, konteksPembahasan } = params;
+  if (soalTargets.length === 0) return [];
+
+  const sampleTingkat = soalTargets[0].tingkat || "SMP";
+  const maxOpts = sampleTingkat === "SD" ? 3 : sampleTingkat === "SMA" ? 5 : 4;
+  const serializedTargets = soalTargets.map((s) => ({
+    id: s.id,
+    mataPelajaran: s.mataPelajaran,
+    tingkat: s.tingkat,
+    topik: s.topik,
+    pertanyaan: s.pertanyaan,
+    tingkatKesulitan: s.tingkatKesulitan,
+    opsi: s.opsi,
+    pembahasan: s.pembahasan,
+  }));
+
+  const prompt = `Anda adalah asisten revisi soal ujian kurikulum Indonesia.
+Revisi setiap soal berikut berdasarkan catatan spesifik dari guru agar kualitasnya lebih baik dari versi sebelumnya.
+
+Catatan Revisi Guru:
+"""
+${catatanGuru.trim()}
+"""
+${konteksPembahasan?.trim() ? `\nKonteks Pembahasan Guru:\n"""\n${konteksPembahasan.slice(0, 6000)}\n"""\n` : ""}
+Daftar Soal yang Harus Direvisi:
+${JSON.stringify(serializedTargets)}
+
+Aturan wajib:
+1. Pertahankan jumlah soal yang sama (${soalTargets.length} soal) dan pertahankan "id" masing-masing soal.
+2. Terapkan catatan revisi guru dengan jelas pada pertanyaan, opsi jawaban, dan pembahasan.
+3. Setiap soal memiliki tepat ${maxOpts} opsi dan tepat 1 opsi isBenar: true.
+4. Kembalikan HANYA JSON valid:
+{"revisi":[{"id":123,"pertanyaan":"...","tingkatKesulitan":"SEDANG","opsi":[{"label":"A","teks":"...","isBenar":true}],"pembahasan":"...","tipsAdaptif":"..."}]}`;
+
+  const parsed = await callGeminiJson<{ revisi?: (RawBankSoal & { id?: number })[] }>(prompt);
+  if (!parsed?.revisi || parsed.revisi.length === 0) {
+    throw new Error("Gagal merevisi soal melalui AI. Pastikan API Key Gemini aktif dan coba lagi.");
+  }
+
+  const today = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  return soalTargets.map((orig, idx) => {
+    const rev = parsed.revisi?.find((r) => r.id === orig.id) || parsed.revisi?.[idx];
+    if (!rev) return orig;
+    return {
+      ...orig,
+      pertanyaan: String(rev.pertanyaan || orig.pertanyaan).trim(),
+      tingkatKesulitan: rev.tingkatKesulitan || orig.tingkatKesulitan,
+      opsi: normalizeReviewOptions(rev.opsi, orig.tingkat),
+      pembahasan: String(rev.pembahasan || orig.pembahasan).trim(),
+      tipsAdaptif: rev.tipsAdaptif ? String(rev.tipsAdaptif).trim() : orig.tipsAdaptif,
+      aiConfidence: 97,
+      statusReview: "MENUNGGU",
+      catatanReviewer: catatanGuru.trim(),
+      tanggalDibuat: today,
+    };
+  });
+}

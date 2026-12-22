@@ -51,6 +51,8 @@ interface MentorContextType {
   topikEvaluasiList: TopikEvaluasi[];
 
   // Soal Review Actions
+  addGeneratedSoalBatch: (items: SoalReview[]) => void;
+  replaceRevisedSoal: (revisedItems: SoalReview[]) => void;
   approveSoal: (soalId: number, reviewer?: string) => void;
   rejectSoal: (soalId: number, alasan: string, reviewer?: string) => void;
   editSoal: (soalId: number, updatedData: Partial<SoalReview>) => void;
@@ -340,6 +342,17 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [topikEvaluasiList]);
 
   // Actions
+  const addGeneratedSoalBatch = (items: SoalReview[]) => {
+    if (items.length === 0) return;
+    setSoalList((prev) => [...items, ...prev]);
+  };
+
+  const replaceRevisedSoal = (revisedItems: SoalReview[]) => {
+    if (revisedItems.length === 0) return;
+    const revMap = new Map(revisedItems.map((item) => [item.id, item]));
+    setSoalList((prev) => prev.map((s) => revMap.get(s.id) ?? s));
+  };
+
   const approveSoal = (soalId: number, reviewer: string = "Bu Ratna Kumalasari, S.Pd.") => {
     setSoalList((prev) =>
       prev.map((s) =>
@@ -1004,6 +1017,8 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         bimbinganError,
         topikEvaluasiList,
         approveSoal,
+        addGeneratedSoalBatch,
+        replaceRevisedSoal,
         rejectSoal,
         editSoal,
         bulkApproveSoal,

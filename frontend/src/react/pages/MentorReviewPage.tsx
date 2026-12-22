@@ -8,9 +8,7 @@ import {
   Edit3,
   Check,
   Search,
-  Filter,
   ArrowLeft,
-  Layers,
   HelpCircle,
   Lightbulb,
   CheckCircle2,
@@ -18,10 +16,17 @@ import {
   RotateCcw,
   BookOpen,
   ChevronDown,
+  Wand2,
+  Loader2,
+  RefreshCw,
 } from "lucide-react";
 import { useMentor } from "../context/MentorContext";
 import { useAuth } from "../context/AuthContext";
 import { SoalReview, StatusReview } from "../types/mentor";
+import {
+  generateExamQuestionsFromNotes,
+  reviseBankQuestionsWithNotes,
+} from "../services/aiExtractionService";
 import { EditQuestionModal } from "../components/EditQuestionModal";
 import { RejectReasonModal } from "../components/RejectReasonModal";
 import { BannerMiniBook3D } from "../components/DashboardDecorations";
@@ -31,6 +36,8 @@ export const MentorReviewPage: React.FC = () => {
   const { user } = useAuth();
   const {
     soalList,
+    addGeneratedSoalBatch,
+    replaceRevisedSoal,
     approveSoal,
     rejectSoal,
     editSoal,
@@ -42,12 +49,43 @@ export const MentorReviewPage: React.FC = () => {
   const [filterMapel, setFilterMapel] = useState<string>("SEMUA");
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Teacher topic/explanation -> AI exam question generator
+  const guruJenjangRaw = user?.role === "guru" ? user.jenjang : "SMP";
+  const defaultTingkat: "SD" | "SMP" | "SMA" =
+    guruJenjangRaw === "SD" || guruJenjangRaw === "SMA" ? guruJenjangRaw : "SMP";
+  const lockedTeacherMapel =
+    user?.role === "guru" && user.isGuruMapel && !user.isWaliKelas && user.mapelAjar
+      ? user.mapelAjar
+      : null;
+  const mapelChoices =
+    defaultTingkat === "SD"
+      ? ["Matematika", "Bahasa Indonesia", "Bahasa Inggris", "IPAS", "PPKn", "PAI"]
+      : defaultTingkat === "SMP"
+      ? ["Matematika", "Bahasa Indonesia", "Bahasa Inggris", "IPA", "IPS", "PPKn", "Informatika", "PAI"]
+      : ["Matematika", "Fisika", "Kimia", "Biologi", "Ekonomi", "Geografi", "Sosiologi", "Sejarah", "Bahasa Indonesia", "Bahasa Inggris", "Informatika", "PAI"];
+
+  const [genMapel, setGenMapel] = useState<string>(lockedTeacherMapel || mapelChoices[0]);
+  const [genTingkat, setGenTingkat] = useState<"SD" | "SMP" | "SMA">(defaultTingkat);
+  const [genTopik, setGenTopik] = useState("");
+  const [genJumlah, setGenJumlah] = useState<number>(5);
+  const [genPembahasan, setGenPembahasan] = useState("");
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
+
+  // Revision container state
+  const [isRevisionOpen, setIsRevisionOpen] = useState(false);
+  const [revisionMode, setRevisionMode] = useState<"SEBAGIAN" | "SEMUA">("SEBAGIAN");
+  const [selectedRevisionIds, setSelectedRevisionIds] = useState<number[]>([]);
+  const [catatanRevisi, setCatatanRevisi] = useState("");
+  const [isRevising, setIsRevising] = useState(false);
+  const [revisionError, setRevisionError] = useState<string | null>(null);
+
   // Modals state
   const [editTargetSoal, setEditTargetSoal] = useState<SoalReview | null>(null);
   const [rejectTargetSoal, setRejectTargetSoal] = useState<SoalReview | null>(null);
   const [notificationMsg, setNotificationMsg] = useState<string | null>(null);
 
-  const guruJenjang = user?.role === "guru" ? user.jenjang : "SMP";
+  const guruJenjang = guruJenjangRaw;
   const soalBinaan = soalList.filter((soal) => !soal.tingkat || guruJenjang === "SEMUA" || soal.tingkat === guruJenjang);
   const soalMenunggu = soalBinaan.filter((soal) => soal.statusReview === "MENUNGGU");
 
@@ -70,7 +108,79 @@ export const MentorReviewPage: React.FC = () => {
     const pendingIds = soalMenunggu.map((soal) => soal.id);
     if (pendingIds.length > 0) {
       bulkApproveSoal(pendingIds, user?.name || "Bu Ratna Kumalasari, S.Pd.");
+      setIsRevisionOpen(false);
+      setSelectedRevisionIds([]);
       showNotification(`Berhasil menyetujui sekaligus ${pendingIds.length} butir soal AI!`);
+    }
+  };
+
+  const handleGenerateFromPembahasan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!genPembahasan.trim()) {
+      setGenError("Masukkan pembahasan atau ringkasan materi yang akan diujikan terlebih dahulu.");
+      return;
+    }
+    setIsGenerating(true);
+    setGenError(null);
+    try {
+      const targetMapel = lockedTeacherMapel || genMapel;
+      const items = await generateExamQuestionsFromNotes({
+        pembahasan: genPembahasan,
+        mataPelajaran: targetMapel,
+        tingkat: genTingkat,
+        topik: genTopik,
+        jumlahSoal: genJumlah,
+      });
+      addGeneratedSoalBatch(items);
+      setActiveTab("MENUNGGU");
+      setIsRevisionOpen(false);
+      setSelectedRevisionIds([]);
+      showNotification(`AI berhasil membuat ${items.length} soal ${targetMapel} untuk diverifikasi!`);
+    } catch (err: any) {
+      setGenError(err?.message || "Gagal membuat soal dari pembahasan.");
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const toggleRevisionSelection = (soalId: number) => {
+    setSelectedRevisionIds((prev) =>
+      prev.includes(soalId) ? prev.filter((id) => id !== soalId) : [...prev, soalId]
+    );
+  };
+
+  const handleRunRevision = async () => {
+    const targets =
+      revisionMode === "SEMUA"
+        ? soalMenunggu
+        : soalMenunggu.filter((s) => selectedRevisionIds.includes(s.id));
+
+    if (targets.length === 0) {
+      setRevisionError("Pilih minimal 1 soal yang ingin direvisi terlebih dahulu.");
+      return;
+    }
+    if (!catatanRevisi.trim()) {
+      setRevisionError("Tuliskan catatan revisi spesifik agar AI dapat memperbaiki soal.");
+      return;
+    }
+
+    setIsRevising(true);
+    setRevisionError(null);
+    try {
+      const revised = await reviseBankQuestionsWithNotes({
+        soalTargets: targets,
+        catatanGuru: catatanRevisi,
+        konteksPembahasan: genPembahasan,
+      });
+      replaceRevisedSoal(revised);
+      setIsRevisionOpen(false);
+      setSelectedRevisionIds([]);
+      setCatatanRevisi("");
+      showNotification(`Berhasil merevisi ${revised.length} soal sesuai catatan guru!`);
+    } catch (err: any) {
+      setRevisionError(err?.message || "Gagal merevisi soal melalui AI.");
+    } finally {
+      setIsRevising(false);
     }
   };
 
@@ -185,6 +295,113 @@ export const MentorReviewPage: React.FC = () => {
           </div>
         </div>
 
+        {/* 1.5 Teacher Exam Generator from Pembahasan */}
+        <form
+          onSubmit={handleGenerateFromPembahasan}
+          className="bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-5 sm:p-6 shadow-sm space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2">
+                <Wand2 className="w-4 h-4 text-[#60795e]" />
+                <span>Buat Soal Ujian dari Pembahasan Guru</span>
+              </h2>
+              <p className="text-xs text-slate-500">
+                Input pembahasan materi yang akan diujikan, AI akan men-generate soal untuk Anda verifikasi sebelum masuk ujian.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-4 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Mata Pelajaran</label>
+              {lockedTeacherMapel ? (
+                <div className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl px-3 py-2 text-xs font-bold text-[#60795e]">
+                  {lockedTeacherMapel}
+                </div>
+              ) : (
+                <select
+                  value={genMapel}
+                  onChange={(e) => setGenMapel(e.target.value)}
+                  className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#84A282]"
+                >
+                  {mapelChoices.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Jenjang Ujian</label>
+              <select
+                value={genTingkat}
+                onChange={(e) => setGenTingkat(e.target.value as "SD" | "SMP" | "SMA")}
+                className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#84A282]"
+              >
+                <option value="SD">SD (3 Opsi A-C)</option>
+                <option value="SMP">SMP (4 Opsi A-D)</option>
+                <option value="SMA">SMA (5 Opsi A-E)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Topik / Bab</label>
+              <input
+                type="text"
+                value={genTopik}
+                onChange={(e) => setGenTopik(e.target.value)}
+                placeholder="Misal: Persamaan Kuadrat"
+                className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#84A282]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Jumlah Soal</label>
+              <select
+                value={genJumlah}
+                onChange={(e) => setGenJumlah(Number(e.target.value))}
+                className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#84A282]"
+              >
+                {[5, 10, 15, 20].map((n) => (
+                  <option key={n} value={n}>{n} Soal</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">Pembahasan / Kisi-kisi Materi yang Diujikan</label>
+            <textarea
+              rows={3}
+              value={genPembahasan}
+              onChange={(e) => {
+                setGenPembahasan(e.target.value);
+                if (genError) setGenError(null);
+              }}
+              placeholder="Tempel atau tulis pembahasan materi, rumus, konsep utama, dan batasan soal yang ingin diujikan..."
+              className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-2xl px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#84A282] resize-y"
+            />
+          </div>
+
+          {genError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+              {genError}
+            </div>
+          )}
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={isGenerating}
+              className="px-4 py-2.5 rounded-xl bg-[#60795e] hover:bg-[#4e634d] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 shadow-sm transition"
+            >
+              {isGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              <span>{isGenerating ? "AI sedang membuat soal..." : "Generate Soal untuk Verifikasi"}</span>
+            </button>
+          </div>
+        </form>
+
         {/* 2. Unified Filter Toolbar (Tabs + Search + Subject Dropdown) */}
         <div className="bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-4 shadow-sm space-y-3">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -227,13 +444,31 @@ export const MentorReviewPage: React.FC = () => {
             </div>
 
             {activeTab === "MENUNGGU" && pendingCount > 0 && (
-              <button
-                onClick={handleBulkApprove}
-                className="px-4 py-2 bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition"
-              >
-                <Check className="w-4 h-4" />
-                <span>Setujui Semua Soal Menunggu ({pendingCount})</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsRevisionOpen((prev) => !prev);
+                    setRevisionError(null);
+                  }}
+                  className={`px-4 py-2 text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 border transition ${
+                    isRevisionOpen
+                      ? "bg-[#F6E2E9] text-[#60795e] border-[#84A282]"
+                      : "bg-[#FEFAF3] hover:bg-[#F6E2E9]/60 text-[#60795e] border-[#B8CFB3]"
+                  }`}
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  <span>{isRevisionOpen ? "Tutup Kontainer Revisi" : "Revisi Soal AI"}</span>
+                </button>
+
+                <button
+                  onClick={handleBulkApprove}
+                  className="px-4 py-2 bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 shadow-sm transition"
+                >
+                  <Check className="w-4 h-4" />
+                  <span>Setujui Semua Soal Menunggu ({pendingCount})</span>
+                </button>
+              </div>
             )}
           </div>
 
@@ -283,6 +518,99 @@ export const MentorReviewPage: React.FC = () => {
               )}
             </div>
           </div>
+
+          {/* Kontainer Revisi Baru */}
+          {activeTab === "MENUNGGU" && isRevisionOpen && pendingCount > 0 && (
+            <div className="mt-3 p-4 sm:p-5 rounded-2xl bg-[#FEFAF3] border border-[#84A282] space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRevisionMode("SEBAGIAN");
+                      setRevisionError(null);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                      revisionMode === "SEBAGIAN"
+                        ? "bg-[#60795e] text-white shadow-sm"
+                        : "bg-white text-slate-600 border border-[#B8CFB3]"
+                    }`}
+                  >
+                    Revisi Beberapa Soal ({selectedRevisionIds.length} dipilih)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRevisionMode("SEMUA");
+                      setRevisionError(null);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                      revisionMode === "SEMUA"
+                        ? "bg-[#60795e] text-white shadow-sm"
+                        : "bg-white text-slate-600 border border-[#B8CFB3]"
+                    }`}
+                  >
+                    Revisi Semua Soal ({pendingCount})
+                  </button>
+                </div>
+
+                {revisionMode === "SEBAGIAN" && (
+                  <div className="flex items-center gap-2 text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRevisionIds(soalMenunggu.map((s) => s.id))}
+                      className="text-[#60795e] hover:underline"
+                    >
+                      Pilih Semua
+                    </button>
+                    <span className="text-slate-300">|</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRevisionIds([])}
+                      className="text-slate-500 hover:underline"
+                    >
+                      Kosongkan
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <textarea
+                rows={3}
+                value={catatanRevisi}
+                onChange={(e) => {
+                  setCatatanRevisi(e.target.value);
+                  if (revisionError) setRevisionError(null);
+                }}
+                placeholder="Announcement: Tulis catatan revisi secara spesifik (misal: ubah ke soal cerita kontekstual, naikkan tingkat kesulitan HOTS, atau perbaiki pengecoh opsi C & D) agar hasil soal AI lebih baik dari soal sebelumnya..."
+                className="w-full bg-white border border-[#B8CFB3] rounded-2xl px-3.5 py-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#60795e]"
+              />
+
+              {revisionError && (
+                <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                  {revisionError}
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={isRevising}
+                  onClick={handleRunRevision}
+                  className="px-4 py-2 rounded-xl bg-[#60795e] hover:bg-[#4e634d] disabled:opacity-60 text-white text-xs font-bold flex items-center gap-2 shadow-sm transition"
+                >
+                  {isRevising ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                  <span>
+                    {isRevising
+                      ? "AI sedang merevisi soal..."
+                      : revisionMode === "SEMUA"
+                      ? `Revisi Semua (${pendingCount} Soal)`
+                      : `Revisi Soal Terpilih (${selectedRevisionIds.length})`}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 3. Question Cards Grouped by Subject Category */}
@@ -341,6 +669,17 @@ export const MentorReviewPage: React.FC = () => {
                         {/* Card Header Meta */}
                         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#B8CFB3]/60 pb-3.5">
                           <div className="flex flex-wrap items-center gap-2">
+                            {soal.statusReview === "MENUNGGU" && isRevisionOpen && revisionMode === "SEBAGIAN" && (
+                              <label className="inline-flex items-center gap-1.5 cursor-pointer px-2 py-1 rounded-lg bg-[#FEFAF3] border border-[#84A282] text-[11px] font-bold text-[#60795e]">
+                                <input
+                                  type="checkbox"
+                                  checked={selectedRevisionIds.includes(soal.id)}
+                                  onChange={() => toggleRevisionSelection(soal.id)}
+                                  className="accent-[#60795e] w-3.5 h-3.5"
+                                />
+                                <span>Revisi</span>
+                              </label>
+                            )}
                             <span className="w-7 h-7 rounded-xl bg-[#B8CFB3]/30 border border-[#B8CFB3] text-[#60795e] font-bold text-xs flex items-center justify-center">
                               #{soal.id}
                             </span>
