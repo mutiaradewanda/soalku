@@ -85,15 +85,18 @@ export const PilihLatihanPage: React.FC = () => {
         </div>
 
         {/* Banner Header */}
-        <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-6 sm:p-8 text-white shadow-md relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-5 sm:p-8 text-white shadow-md relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
-          <div className="relative z-10 space-y-2 max-w-xl">
-            <h1 className="text-2xl sm:text-3xl font-black">Konfigurasi Mode Sesi Belajar</h1>
-            <p className="text-[#FEFAF3]/90 text-xs sm:text-sm">
+          <div aria-hidden="true" className="sm:hidden absolute right-3 bottom-2 z-0 opacity-90 pointer-events-none">
+            <BannerMiniBook3D badge="Mode CBT" />
+          </div>
+          <div className="relative z-10 space-y-2 max-w-xl pr-16 sm:pr-0">
+            <h1 className="text-xl sm:text-3xl font-black">Konfigurasi Mode Sesi Belajar</h1>
+            <p className="text-[#FEFAF3]/95 text-xs sm:text-sm leading-relaxed">
               Pilih metode simulasi yang paling sesuai dengan target belajarmu hari ini, kemudian tentukan jumlah butir soal latihan.
             </p>
           </div>
-          <div className="relative z-10 pr-2">
+          <div className="hidden sm:block relative z-10 pr-2 shrink-0">
             <BannerMiniBook3D badge="Mode CBT" />
           </div>
         </div>

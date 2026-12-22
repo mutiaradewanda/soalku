@@ -136,44 +136,47 @@ export const EvaluationPage: React.FC = () => {
         </div>
 
         {/* 1. Header Hero Banner */}
-        <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-6 sm:p-8 text-white shadow-md relative overflow-hidden">
+        <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-5 sm:p-8 text-white shadow-md relative overflow-hidden">
           <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
+          <div aria-hidden="true" className="sm:hidden absolute right-3 bottom-2 z-0 opacity-85 pointer-events-none">
+            <BannerMiniBook3D badge="Rapor" />
+          </div>
           <div className="space-y-4 relative z-10">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-2">
-                <h1 className="text-2xl sm:text-3xl font-black">
+                <h1 className="text-xl sm:text-3xl font-black">
                   Analisis Titik Kelemahan & Rapor Belajar Siswa
                 </h1>
 
-                <p className="text-[#FEFAF3]/90 text-xs sm:text-sm max-w-2xl leading-relaxed">
+                <p className="text-[#FEFAF3]/95 text-xs sm:text-sm max-w-2xl leading-relaxed">
                   Algoritma adaptif SoalKu mengelompokkan riwayat jawaban salah per bagian materi (tag topik) agar siswa dan guru dapat fokus pada kompetensi dasar yang paling membutuhkan pengulangan dan remedial.
                 </p>
               </div>
-              <div className="pr-2">
+              <div className="hidden sm:block pr-2 shrink-0">
                 <BannerMiniBook3D badge="Rapor" />
               </div>
             </div>
 
             {/* Quick Stat Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3">
-              <div className="p-3.5 rounded-2xl bg-white/15 border border-white/20">
-                <span className="text-2xl font-black text-white block">{totalDikerjakan}</span>
-                <span className="text-[11px] text-[#FEFAF3]/80 font-medium">Total Soal Dikerjakan</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-2">
+              <div className="p-3.5 rounded-2xl bg-white/10 sm:bg-white/15 border border-white/25 drop-shadow-sm flex flex-col justify-between">
+                <span className="text-xl sm:text-2xl font-black text-white leading-tight">{totalDikerjakan}</span>
+                <span className="text-[11px] text-[#FEFAF3]/90 font-medium mt-1">Total Soal Dikerjakan</span>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-white/15 border border-white/20">
-                <span className="text-2xl font-black text-white block">{akurasiRataRata}%</span>
-                <span className="text-[11px] text-[#FEFAF3]/80 font-medium">Akurasi Rata-rata</span>
+              <div className="p-3.5 rounded-2xl bg-white/10 sm:bg-white/15 border border-white/25 drop-shadow-sm flex flex-col justify-between">
+                <span className="text-xl sm:text-2xl font-black text-white leading-tight">{akurasiRataRata}%</span>
+                <span className="text-[11px] text-[#FEFAF3]/90 font-medium mt-1">Akurasi Rata-rata</span>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-white/15 border border-white/20">
-                <span className="text-2xl font-black text-[#F6E2E9] block">{topikRemedialCount} Topik</span>
-                <span className="text-[11px] text-[#FEFAF3]/80 font-medium">Perlu Remedial Intensif</span>
+              <div className="p-3.5 rounded-2xl bg-white/10 sm:bg-white/15 border border-white/25 drop-shadow-sm flex flex-col justify-between">
+                <span className="text-xl sm:text-2xl font-black text-[#F6E2E9] leading-tight whitespace-nowrap">{topikRemedialCount} Topik</span>
+                <span className="text-[11px] text-[#FEFAF3]/90 font-medium mt-1">Perlu Remedial Intensif</span>
               </div>
 
-              <div className="p-3.5 rounded-2xl bg-white/15 border border-white/20">
-                <span className="text-2xl font-black text-white block">Level PAS</span>
-                <span className="text-[11px] text-[#FEFAF3]/80 font-medium">Status Kesiapan Ujian</span>
+              <div className="p-3.5 rounded-2xl bg-white/10 sm:bg-white/15 border border-white/25 drop-shadow-sm flex flex-col justify-between">
+                <span className="text-xl sm:text-2xl font-black text-white leading-tight whitespace-nowrap">Level PAS</span>
+                <span className="text-[11px] text-[#FEFAF3]/90 font-medium mt-1">Status Kesiapan Ujian</span>
               </div>
             </div>
           </div>

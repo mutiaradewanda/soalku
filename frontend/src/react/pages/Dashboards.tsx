@@ -701,7 +701,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
         {/* Welcome Header */}
         <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-5 sm:p-8 text-white shadow-xl relative overflow-hidden">
           <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
-          <div aria-hidden="true" className="sm:hidden absolute right-2 bottom-2 z-0 opacity-75 pointer-events-none">
+          <div aria-hidden="true" className="sm:hidden absolute right-3 bottom-2 z-0 opacity-90 pointer-events-none">
             <BannerMiniBook3D badge={level === "SMA" ? "CBT SMA" : "CBT SMP"} />
           </div>
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
@@ -723,13 +723,13 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               <div className="hidden sm:block">
                 <BannerMiniBook3D badge={level === "SMA" ? "CBT SMA" : "CBT SMP"} />
               </div>
-              <div className="grid grid-cols-[1fr_auto_1fr] sm:flex items-center gap-3 sm:gap-4 bg-[#4F6A4E]/75 sm:bg-white/20 p-3.5 sm:p-4 rounded-2xl border border-white/30 backdrop-blur-md w-full md:w-auto shadow-sm">
-                <div className="text-center">
+              <div className="grid grid-cols-[1fr_auto_1fr] sm:flex items-center gap-3 sm:gap-4 bg-white/10 sm:bg-white/20 p-3.5 sm:p-4 rounded-2xl border border-white/30 sm:backdrop-blur-md w-full md:w-auto shadow-sm">
+                <div className="text-center drop-shadow-sm">
                   <span className="text-2xl font-black text-white">{akurasiSiswa > 0 ? `${akurasiSiswa}%` : "0%"}</span>
                   <p className="text-[10.5px] text-[#FEFAF3] whitespace-nowrap">Akurasi Rata-rata</p>
                 </div>
                 <div className="w-px h-8 bg-white/25 justify-self-center"></div>
-                <div className="text-center">
+                <div className="text-center drop-shadow-sm">
                   <span className="text-2xl font-black text-white">{totalSoalDikerjakan}</span>
                   <p className="text-[10.5px] text-[#FEFAF3] whitespace-nowrap">Soal Dikerjakan</p>
                 </div>
@@ -1800,15 +1800,15 @@ export const GuruDashboard: React.FC = () => {
                   <BannerMiniBook3D badge="Panel Guru" />
                 </div>
                 <div className="grid grid-cols-3 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-2.5">
-                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[100px] backdrop-blur-md">
+                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/10 sm:bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[100px] sm:backdrop-blur-md drop-shadow-sm">
                     <span className="text-xl sm:text-2xl font-black text-emerald-300 block">{activeStudents.length}</span>
                     <span className="text-[9px] sm:text-[9.5px] font-bold text-emerald-100 uppercase">Siswa Binaan</span>
                   </div>
-                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[100px] backdrop-blur-md">
+                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/10 sm:bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[100px] sm:backdrop-blur-md drop-shadow-sm">
                     <span className="text-xl sm:text-2xl font-black text-emerald-200 block">{avgAkurasi}</span>
                     <span className="text-[9px] sm:text-[9.5px] font-bold text-emerald-100 uppercase">Akurasi Kelas</span>
                   </div>
-                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[108px] backdrop-blur-md">
+                  <div className="p-2.5 sm:p-3 rounded-2xl bg-white/10 sm:bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[108px] sm:backdrop-blur-md drop-shadow-sm">
                     <span className="text-xl sm:text-2xl font-black text-amber-300 block">{pendingCount}</span>
                     <span className="text-[9px] sm:text-[9.5px] font-bold text-amber-100 uppercase">Menunggu Review</span>
                   </div>
