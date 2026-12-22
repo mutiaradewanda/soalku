@@ -1108,8 +1108,6 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     tingkat: "SD" | "SMP" | "SMA" = "SMP",
     customTopik?: string
   ): SesiLatihan => {
-    const targetCount = tingkat === "SD" ? 10 : 20;
-
     let wrongQuestions: SoalQuiz[] = [];
     try {
       const raw = localStorage.getItem(STORAGE_KEY_WRONG_QUESTIONS);
@@ -1120,13 +1118,25 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn("Gagal membaca soal salah:", e);
     }
 
+    // Filter soal salah sesuai jenjang & topik remedial yang dipilih
+    const byLevel = wrongQuestions.filter((q) => !q.tingkat || q.tingkat === tingkat);
+    const topicLower = (customTopik || "").trim().toLowerCase();
+    const byTopic = topicLower
+      ? byLevel.filter(
+          (q) =>
+            (q.topik || "").toLowerCase().includes(topicLower) ||
+            topicLower.includes((q.topik || "").toLowerCase())
+        )
+      : [];
+    const matchedWrong = byTopic.length > 0 ? byTopic : byLevel.length > 0 ? byLevel : wrongQuestions;
+
     let detectedTopic = customTopik || "";
-    if (!detectedTopic && wrongQuestions.length > 0) {
-      detectedTopic = wrongQuestions[0].topik || "";
+    if (!detectedTopic && matchedWrong.length > 0) {
+      detectedTopic = matchedWrong[0].topik || "";
     }
 
     const combinedWrongText = (
-      detectedTopic + " " + wrongQuestions.map((q) => q.pertanyaan + " " + q.topik).join(" ")
+      detectedTopic + " " + matchedWrong.map((q) => q.pertanyaan + " " + q.topik).join(" ")
     ).toLowerCase();
 
     const isVocabWeakness =
@@ -1139,42 +1149,24 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       combinedWrongText.includes("kosa kata") ||
       combinedWrongText.includes("inggris");
 
-    // Pool awal: gunakan butir soal yang sebelumnya dijawab salah
-    let remedialPool: SoalQuiz[] = wrongQuestions.map((q, idx) => ({
+    // Gunakan tepat sejumlah soal yang keliru agar jumlah dan mapel remedial sesuai kesalahan siswa
+    let remedialPool: SoalQuiz[] = matchedWrong.map((q, idx) => ({
       ...q,
       id: q.id + 50000 + idx,
       insightKelemahan: `Target Remedial: Evaluasi butir soal yang sebelumnya belum tepat dijawab.`,
     }));
 
-    // Generate bank soal penguatan kosakata/topik terkait
-    const drillQuestions = generateVocabularyDrills(tingkat);
-    const existingPertanyaan = new Set(remedialPool.map((q) => q.pertanyaan.trim().toLowerCase()));
-
-    drillQuestions.forEach((q) => {
-      if (!existingPertanyaan.has(q.pertanyaan.trim().toLowerCase())) {
-        remedialPool.push(q);
-        existingPertanyaan.add(q.pertanyaan.trim().toLowerCase());
-      }
-    });
-
-    if (remedialPool.length < targetCount) {
-      let multiplier = 1;
-      const basePool = [...remedialPool];
-      while (remedialPool.length < targetCount) {
-        const slice = basePool.slice(0, targetCount - remedialPool.length).map((q, idx) => ({
-          ...q,
-          id: q.id + 20000 * multiplier + idx,
-        }));
-        remedialPool = [...remedialPool, ...slice];
-        multiplier++;
-      }
-    } else if (remedialPool.length > targetCount) {
-      remedialPool = remedialPool.slice(0, targetCount);
+    // Hanya tambahkan latihan vocab Bahasa Inggris jika topik remedialnya memang Bahasa Inggris dan pool kosong
+    if (remedialPool.length === 0 && isVocabWeakness) {
+      remedialPool = generateVocabularyDrills(tingkat);
     }
 
+    const targetCount = remedialPool.length;
     const subjectTitle = isVocabWeakness
       ? "Vocabulary & Daily Expressions (Bahasa Inggris)"
       : detectedTopic || "Materi Remedial Adaptif";
+    const kelasLabel =
+      tingkat === "SD" ? "Kelas 4 SD" : tingkat === "SMP" ? "Kelas 8 SMP" : "Kelas 10 SMA";
 
     return startSession(
       "FOKUS_KELEMAHAN",
@@ -1182,7 +1174,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       tingkat,
       remedialPool,
       `Remedial: ${subjectTitle}`,
-      `Kelas ${tingkat === "SD" ? "4 SD" : "8 SMP"} • Remedial Adaptif AI`
+      `${kelasLabel} • Remedial Adaptif AI`
     );
   };
 

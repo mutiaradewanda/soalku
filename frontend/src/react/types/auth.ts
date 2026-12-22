@@ -72,7 +72,6 @@ export interface RegisterSmaPayload {
 }
 
 export interface RegisterGuruPayload {
-  kodePendaftaran: string;
   role: "guru";
   fullNameWithTitle: string;
   nipOrNuptk: string;

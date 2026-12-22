@@ -51,8 +51,7 @@ public class AuthService {
         // Hash before taking the invitation lock, keeping the critical section short.
         String hash = passwords.encode(request.password());
         KodeUndanganEntity invitation = null;
-        if (request.role() == Role.MENTOR) {
-            if (request.kodeUndangan() == null || request.kodeUndangan().isBlank()) throw invalidInvitation();
+        if (request.role() == Role.MENTOR && request.kodeUndangan() != null && !request.kodeUndangan().isBlank()) {
             invitation = invitations.findForRegistration(request.kodeUndangan().strip()).orElseThrow(AuthService::invalidInvitation);
             boolean mentorIssuer = users.findById(invitation.getDibuatOleh())
                     .map(user -> user.getRole() == Role.MENTOR).orElse(false);

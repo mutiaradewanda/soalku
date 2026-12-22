@@ -239,7 +239,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         password: payload.password,
         role: portal === "GURU" ? "MENTOR" : "SISWA",
         jenjangSiswa: portal === "GURU" ? undefined : portal,
-        kodeUndangan: payload.role === "guru" ? payload.kodePendaftaran : undefined,
       });
       if (accountRole(registered) !== payload.role) throw new Error("Jenjang pendaftaran belum terverifikasi.");
       const loginRes = await authApi.login({ email, password: payload.password, portal });
