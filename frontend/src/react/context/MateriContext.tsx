@@ -131,7 +131,15 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         isBenar: o.isBenar,
       }));
       if (tingkat === "SD" && opsi.length > 3) {
-        opsi = opsi.slice(0, 3);
+        const correctOpt = opsi.find((o) => o.isBenar) || opsi[0];
+        const wrongOpts = opsi.filter((o) => o !== correctOpt).slice(0, 2);
+        opsi = [correctOpt, ...wrongOpts]
+          .sort((a, b) => a.label.localeCompare(b.label))
+          .map((o, i) => ({
+            label: (["A", "B", "C"][i] || "A") as "A" | "B" | "C",
+            teks: o.teks,
+            isBenar: o.isBenar,
+          }));
       } else if (tingkat === "SMA" && opsi.length < 5) {
         opsi = [...opsi, { label: "E" as const, teks: "Tidak ada jawaban yang tepat", isBenar: false }];
       }

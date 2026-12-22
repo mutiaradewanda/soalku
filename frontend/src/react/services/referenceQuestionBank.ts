@@ -1,22 +1,22 @@
 export interface ReferenceQuestion {
   id: string;
   mataPelajaran:
-    | "Matematika"
-    | "Bahasa Inggris"
-    | "Bahasa Indonesia"
-    | "IPA"
-    | "IPAS"
-    | "PPKn"
-    | "Informatika"
-    | "IPS"
-    | "PAI"
-    | "Fisika"
-    | "Kimia"
-    | "Biologi"
-    | "Ekonomi"
-    | "Geografi"
-    | "Sosiologi"
-    | "Sejarah";
+  | "Matematika"
+  | "Bahasa Inggris"
+  | "Bahasa Indonesia"
+  | "IPA"
+  | "IPAS"
+  | "PPKn"
+  | "Informatika"
+  | "IPS"
+  | "PAI"
+  | "Fisika"
+  | "Kimia"
+  | "Biologi"
+  | "Ekonomi"
+  | "Geografi"
+  | "Sosiologi"
+  | "Sejarah";
   jenjang: "SD" | "SMP" | "SMA" | "SEMUA";
   kelas?: number[];
   topikUtama: string;
@@ -41,7 +41,7 @@ export const REFERENCE_QUESTION_BANK: ReferenceQuestion[] = [];
 
 const SUPABASE_DATASET_URL =
   (import.meta as any).env?.VITE_DATASET_JSON_URL ||
-  "https://txfrreunsslmkhahtdun.supabase.co/storage/v1/object/public/Soalku-project/bank_soal_master.json";
+  "https://mapnncqfmcoqlgngwrhw.supabase.co/storage/v1/object/public/Soalku-project/bank_soal_master.json";
 
 let remoteQuestionsCache: ReferenceQuestion[] | null = null;
 let remoteFetchPromise: Promise<ReferenceQuestion[]> | null = null;
@@ -51,6 +51,13 @@ function normalizeSubjectName(subject: string): ReferenceQuestion["mataPelajaran
   if (s.includes("matematika") || s === "mtk") return "Matematika";
   if (s.includes("inggris") || s.includes("english")) return "Bahasa Inggris";
   if (s.includes("indonesia")) return "Bahasa Indonesia";
+  if (s.includes("fisika")) return "Fisika";
+  if (s.includes("kimia")) return "Kimia";
+  if (s.includes("biologi")) return "Biologi";
+  if (s.includes("ekonomi")) return "Ekonomi";
+  if (s.includes("geografi")) return "Geografi";
+  if (s.includes("sosiologi")) return "Sosiologi";
+  if (s.includes("sejarah")) return "Sejarah";
   if (s === "ipas") return "IPAS";
   if (s.includes("ipa")) return "IPA";
   if (s.includes("ips")) return "IPS";
@@ -64,16 +71,18 @@ function mapRemoteItemToReference(raw: any, index: number): ReferenceQuestion | 
   if (!raw || !raw.question || !raw.options) return null;
 
   const gradeNum = typeof raw.grade === "number" ? raw.grade : parseInt(raw.grade, 10);
-  const jenjang: "SD" | "SMP" | "SEMUA" =
+  const jenjang: "SD" | "SMP" | "SMA" | "SEMUA" =
     !isNaN(gradeNum) && gradeNum >= 1 && gradeNum <= 6
       ? "SD"
       : !isNaN(gradeNum) && gradeNum >= 7 && gradeNum <= 9
       ? "SMP"
+      : !isNaN(gradeNum) && gradeNum >= 10 && gradeNum <= 12
+      ? "SMA"
       : "SEMUA";
 
   const correctKey = String(raw.correct_answer || "A").trim().toUpperCase();
   const rawOptions = raw.options || {};
-  const labels: ("A" | "B" | "C" | "D")[] = ["A", "B", "C", "D"];
+  const labels: ("A" | "B" | "C" | "D" | "E")[] = ["A", "B", "C", "D", "E"];
   let opsi = labels
     .filter((lbl) => typeof rawOptions[lbl] === "string" && rawOptions[lbl].trim().length > 0)
     .map((lbl) => ({
@@ -265,7 +274,7 @@ export function getRemoteMathQuestions(
   maxCount: number = 10
 ): ReferenceQuestion[] {
   if (!remoteQuestionsCache || remoteQuestionsCache.length === 0) {
-    loadRemoteDatasetQuestions().catch(() => {});
+    loadRemoteDatasetQuestions().catch(() => { });
     return [];
   }
   const allMath = remoteQuestionsCache.filter((q) =>
