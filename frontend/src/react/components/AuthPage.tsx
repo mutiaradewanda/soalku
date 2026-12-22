@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { AuthMode, UserRole } from "../types/auth";
+import { warmUpBackend } from "../services/apiClient";
 
 interface AuthPageProps {
   initialMode?: AuthMode;
@@ -54,6 +55,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [showPassword, setShowPassword] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
 
   const ROLE_TABS: { id: UserRole; label: string }[] = [
     { id: "sd", label: "Siswa SD" },

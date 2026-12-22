@@ -12,6 +12,9 @@ function canUseLocalSession(err: unknown): boolean {
   if (!isBackendUnavailable(err)) return false;
   if (import.meta.env.DEV) return true;
   if (err instanceof ApiError && err.code === "API_NOT_CONFIGURED") throw err;
+  if (err instanceof ApiError && (err.status === 504 || err.status === 408)) {
+    throw new Error("Server sedang bangun dari mode hemat (cold start). Tunggu beberapa detik lalu klik Masuk lagi.");
+  }
   throw new Error("Layanan akun SoalKu belum dapat dihubungi. Coba lagi nanti.");
 }
 

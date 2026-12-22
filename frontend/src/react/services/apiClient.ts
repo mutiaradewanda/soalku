@@ -18,6 +18,19 @@ const API_BASE_URL = import.meta.env.VITE_SOALKU_SAME_ORIGIN === "1"
   ? ""
   : (import.meta.env.VITE_API_BASE_URL?.trim() ?? "").replace(/\/+$/, "");
 
+let warmUpSent = false;
+
+/** Bangunkan backend (Render free tier) di background sebelum user selesai mengisi form login. */
+export function warmUpBackend(): void {
+  if (warmUpSent || typeof window === "undefined") return;
+  warmUpSent = true;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 55000);
+  fetch(`${API_BASE_URL}/api/auth/me`, { method: "GET", signal: controller.signal })
+    .catch(() => {})
+    .finally(() => window.clearTimeout(timer));
+}
+
 export function getToken(): string | null {
   try {
     return localStorage.getItem(TOKEN_KEY);
@@ -56,7 +69,7 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
 
   const url = endpoint.startsWith("http") ? endpoint : `${API_BASE_URL}${endpoint}`;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 45000);
+  const timeoutId = setTimeout(() => controller.abort(), 60000);
 
   try {
     const response = await fetch(url, {
@@ -101,7 +114,7 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
       throw err;
     }
     if (err.name === "AbortError") {
-      throw new ApiError("Koneksi ke server timeout (melebihi 45 detik)", 408, "TIMEOUT");
+      throw new ApiError("Koneksi ke server timeout (melebihi 60 detik)", 408, "TIMEOUT");
     }
     throw new ApiError(err.message || "Gagal menghubungi server", 0, "NETWORK_ERROR");
   }

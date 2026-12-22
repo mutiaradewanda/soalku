@@ -1,5 +1,6 @@
 const CACHE_PREFIX = "soalku-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v6";
+const CACHE_VERSION = "__SOALKU_SW_VERSION__";
+const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
 const STATIC_ASSETS = [
   "/",
   "/index.html",

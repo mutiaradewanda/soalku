@@ -55,7 +55,7 @@ export default {
         headers,
         body: request.body ? await request.arrayBuffer() : undefined,
         redirect: "manual",
-        signal: AbortSignal.timeout(15000),
+        signal: AbortSignal.timeout(55000),
       });
       if (upstream.status >= 300 && upstream.status < 400) {
         return errorResponse(502, "INVALID_BACKEND_RESPONSE", "Pengalihan dari backend SoalKu tidak didukung.");
