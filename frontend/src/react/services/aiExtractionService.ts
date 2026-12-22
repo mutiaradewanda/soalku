@@ -1,6 +1,7 @@
 import { Materi, BagianMateri, SoalMateri, TingkatMateri } from "../types/materi";
 import { SoalReview } from "../types/mentor";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
+import { apiFetch, getToken } from "./apiClient";
 import {
   getStrictMatchingQuestions,
   getStrictMatchingQuestionsAsync,
@@ -212,6 +213,99 @@ export const extractAndProcessDocument = async (
       detectedText = nextBabMatch
         ? afterStart.slice(0, activeBabRestriction.length + 10 + nextBabMatch.index).trim()
         : afterStart.trim();
+    }
+  }
+
+  // 0. Coba Generate Nyata via Backend Proxy (/api/ai/extract-materi) agar GEMINI_API_KEY tetap aman di server
+  if (getToken()) {
+    try {
+      const targetSoalCount = tingkat === "SD" ? 10 : tingkat === "SMP" ? 20 : 25;
+      const backendParsed = await apiFetch<GeminiExtractedResponse & { mapel?: string }>("/api/ai/extract-materi", {
+        method: "POST",
+        body: JSON.stringify({
+          title: cleanTitle,
+          tingkat,
+          textContent: (detectedText || "").slice(0, 38000),
+        }),
+      });
+      if (backendParsed && backendParsed.isValidKurikulum === false) {
+        throw new CurriculumValidationError(
+          backendParsed.alasanPenolakan ||
+            `Modul yang Anda unggah berada di luar cakupan materi pelajaran ${tingkat}.`
+        );
+      }
+      if (backendParsed && backendParsed.bagianMateri && backendParsed.bagianMateri.length > 0) {
+        let sectionCounter = 1;
+        const mappedBagian: BagianMateri[] = backendParsed.bagianMateri.map((bm: any, idx: number) => {
+          const bmId = materiId + idx + 1;
+          const soalList: SoalMateri[] = (bm.generatedSoal || []).map((s: any, sIdx: number) => {
+            const validOpsi = (s.opsi || []).map((o: any, oIdx: number) => ({
+              label: (["A", "B", "C", "D", "E"][oIdx] || "A") as "A" | "B" | "C" | "D" | "E",
+              teks: o.teks || "",
+              isBenar: !!o.isBenar,
+            }));
+            if (!validOpsi.some((o: any) => o.isBenar) && validOpsi.length > 0) {
+              validOpsi[0].isBenar = true;
+            }
+            const correctLabel = validOpsi.find((o: any) => o.isBenar)?.label || "A";
+            return {
+              id: bmId * 100 + sIdx + 1,
+              bagianMateriId: bmId,
+              pertanyaan: s.pertanyaan || `Pertanyaan materi ${bm.judulBagian || cleanTitle}`,
+              opsi: validOpsi,
+              kunciJawaban: correctLabel,
+              pembahasan: s.pembahasan || `Pembahasan materi ${cleanTitle}.`,
+              tingkatKesulitan: s.tingkatKesulitan || "SEDANG",
+            };
+          });
+          return {
+            id: bmId,
+            materiId,
+            judulBagian: bm.judulBagian || `Unit #${sectionCounter} ${cleanTitle}`,
+            teksRingkasan: bm.teksRingkasan || bm.ringkasanAI || `Ringkasan analisis AI untuk ${cleanTitle}.`,
+            urutan: sectionCounter++,
+            status: "DIGENERATE",
+            generatedSoal: soalList,
+          };
+        });
+        const resolvedMapel = backendParsed.mataPelajaran || backendParsed.mapel || "Tematik Terpadu";
+        const currentTotalSoal = mappedBagian.reduce((sum, b) => sum + (b.generatedSoal?.length || 0), 0);
+        if (currentTotalSoal < targetSoalCount && mappedBagian.length > 0) {
+          const deficit = targetSoalCount - currentTotalSoal;
+          const extra = await getStrictMatchingQuestionsAsync(resolvedMapel, tingkat, detectedText || cleanTitle, deficit);
+          if (extra.length > 0) {
+            const firstBm = mappedBagian[0];
+            if (!firstBm.generatedSoal) firstBm.generatedSoal = [];
+            extra.forEach((ex, eIdx) => {
+              firstBm.generatedSoal!.push({
+                id: firstBm.id * 100 + firstBm.generatedSoal!.length + eIdx + 1,
+                bagianMateriId: firstBm.id,
+                pertanyaan: ex.pertanyaan,
+                opsi: ex.opsi,
+                kunciJawaban: ex.opsi.find((o) => o.isBenar)?.label || "A",
+                pembahasan: ex.pembahasan,
+                tingkatKesulitan: ex.tingkatKesulitan,
+              });
+            });
+          }
+        }
+        return {
+          id: materiId,
+          judul: cleanTitle,
+          tingkat,
+          bab: mappedBagian[0]?.judulBagian || cleanTitle,
+          mataPelajaran: resolvedMapel,
+          deskripsi: mappedBagian[0]?.teksRingkasan || `Ringkasan materi ${cleanTitle}`,
+          akurasi: 0,
+          status: "DIGENERATE",
+          namaFileAsli: fileName,
+          tanggalUpload: new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+          poinKunci: (backendParsed.bagianMateri[0] as any)?.poinKunci || [],
+          bagianMateri: mappedBagian,
+        };
+      }
+    } catch (err) {
+      if (err instanceof CurriculumValidationError) throw err;
     }
   }
 
@@ -1699,7 +1793,26 @@ Aturan wajib:
 4. Kembalikan HANYA JSON valid dengan format:
 {"soal":[{"pertanyaan":"...","tingkatKesulitan":"SEDANG","opsi":[{"label":"A","teks":"...","isBenar":true}],"pembahasan":"...","tipsAdaptif":"..."}]}`;
 
-  const parsed = await callGeminiJson<{ soal?: RawBankSoal[] }>(prompt);
+  let parsed: { soal?: RawBankSoal[] } | null = null;
+  if (getToken()) {
+    try {
+      parsed = await apiFetch<{ soal?: RawBankSoal[] }>("/api/mentor/soal/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          pembahasan,
+          mataPelajaran,
+          tingkat,
+          topik: cleanTopic,
+          jumlahSoal,
+        }),
+      });
+    } catch {
+      parsed = null;
+    }
+  }
+  if (!parsed) {
+    parsed = await callGeminiJson<{ soal?: RawBankSoal[] }>(prompt);
+  }
   const baseId = Date.now();
 
   if (parsed?.soal && parsed.soal.length > 0) {
