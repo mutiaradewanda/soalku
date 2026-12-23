@@ -6,7 +6,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @org.springframework.core.annotation.Order(org.springframework.core.Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice(assignableTypes=MaterialGenerationController.class)
+@RestControllerAdvice(assignableTypes={MaterialGenerationController.class, AiProxyController.class})
 class GenerationErrors {
     @ExceptionHandler({org.springframework.dao.PessimisticLockingFailureException.class,
             org.springframework.dao.QueryTimeoutException.class,org.springframework.transaction.TransactionTimedOutException.class})

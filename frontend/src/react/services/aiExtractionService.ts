@@ -215,6 +215,99 @@ export const extractAndProcessDocument = async (
     }
   }
 
+  // 0. Coba Generate Nyata via Backend Proxy (/api/ai/extract-materi) agar GEMINI_API_KEY tetap aman di server
+  if (getToken()) {
+    try {
+      const targetSoalCount = tingkat === "SD" ? 10 : tingkat === "SMP" ? 20 : 25;
+      const backendParsed = await apiFetch<GeminiExtractedResponse & { mapel?: string }>("/api/ai/extract-materi", {
+        method: "POST",
+        body: JSON.stringify({
+          title: cleanTitle,
+          tingkat,
+          textContent: (detectedText || "").slice(0, 38000),
+        }),
+      });
+      if (backendParsed && backendParsed.isValidKurikulum === false) {
+        throw new CurriculumValidationError(
+          backendParsed.alasanPenolakan ||
+            `Modul yang Anda unggah berada di luar cakupan materi pelajaran ${tingkat}.`
+        );
+      }
+      if (backendParsed && backendParsed.bagianMateri && backendParsed.bagianMateri.length > 0) {
+        let sectionCounter = 1;
+        const mappedBagian: BagianMateri[] = backendParsed.bagianMateri.map((bm: any, idx: number) => {
+          const bmId = materiId + idx + 1;
+          const soalList: SoalMateri[] = (bm.generatedSoal || []).map((s: any, sIdx: number) => {
+            const validOpsi = (s.opsi || []).map((o: any, oIdx: number) => ({
+              label: (["A", "B", "C", "D", "E"][oIdx] || "A") as "A" | "B" | "C" | "D" | "E",
+              teks: o.teks || "",
+              isBenar: !!o.isBenar,
+            }));
+            if (!validOpsi.some((o: any) => o.isBenar) && validOpsi.length > 0) {
+              validOpsi[0].isBenar = true;
+            }
+            const correctLabel = validOpsi.find((o: any) => o.isBenar)?.label || "A";
+            return {
+              id: bmId * 100 + sIdx + 1,
+              bagianMateriId: bmId,
+              pertanyaan: s.pertanyaan || `Pertanyaan materi ${bm.judulBagian || cleanTitle}`,
+              opsi: validOpsi,
+              kunciJawaban: correctLabel,
+              pembahasan: s.pembahasan || `Pembahasan materi ${cleanTitle}.`,
+              tingkatKesulitan: s.tingkatKesulitan || "SEDANG",
+            };
+          });
+          return {
+            id: bmId,
+            materiId,
+            judulBagian: bm.judulBagian || `Unit #${sectionCounter} ${cleanTitle}`,
+            teksRingkasan: bm.teksRingkasan || bm.ringkasanAI || `Ringkasan analisis AI untuk ${cleanTitle}.`,
+            urutan: sectionCounter++,
+            status: "DIGENERATE",
+            generatedSoal: soalList,
+          };
+        });
+        const resolvedMapel = backendParsed.mataPelajaran || backendParsed.mapel || "Tematik Terpadu";
+        const currentTotalSoal = mappedBagian.reduce((sum, b) => sum + (b.generatedSoal?.length || 0), 0);
+        if (currentTotalSoal < targetSoalCount && mappedBagian.length > 0) {
+          const deficit = targetSoalCount - currentTotalSoal;
+          const extra = await getStrictMatchingQuestionsAsync(resolvedMapel, tingkat, detectedText || cleanTitle, deficit);
+          if (extra.length > 0) {
+            const firstBm = mappedBagian[0];
+            if (!firstBm.generatedSoal) firstBm.generatedSoal = [];
+            extra.forEach((ex, eIdx) => {
+              firstBm.generatedSoal!.push({
+                id: firstBm.id * 100 + firstBm.generatedSoal!.length + eIdx + 1,
+                bagianMateriId: firstBm.id,
+                pertanyaan: ex.pertanyaan,
+                opsi: ex.opsi,
+                kunciJawaban: ex.opsi.find((o) => o.isBenar)?.label || "A",
+                pembahasan: ex.pembahasan,
+                tingkatKesulitan: ex.tingkatKesulitan,
+              });
+            });
+          }
+        }
+        return {
+          id: materiId,
+          judul: cleanTitle,
+          tingkat,
+          bab: mappedBagian[0]?.judulBagian || cleanTitle,
+          mataPelajaran: resolvedMapel,
+          deskripsi: mappedBagian[0]?.teksRingkasan || `Ringkasan materi ${cleanTitle}`,
+          akurasi: 0,
+          status: "DIGENERATE",
+          namaFileAsli: fileName,
+          tanggalUpload: new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" }),
+          poinKunci: (backendParsed.bagianMateri[0] as any)?.poinKunci || [],
+          bagianMateri: mappedBagian,
+        };
+      }
+    } catch (err) {
+      if (err instanceof CurriculumValidationError) throw err;
+    }
+  }
+
   const apiKey = getGeminiApiKey();
 
   // 1. Coba Generate Nyata via Google Gemini API
@@ -1816,7 +1909,10 @@ export async function reviseBankQuestionsWithNotes(params: {
   const token = getToken();
   if (token && !token.startsWith("local_token_")) {
     try {
-      const serverRes = await apiFetch<{ soal?: (RawBankSoal & { id?: number })[] }>("/api/mentor/soal/revise", {
+      const serverRes = await apiFetch<{
+        revisi?: (RawBankSoal & { id?: number })[];
+        soal?: (RawBankSoal & { id?: number })[];
+      }>("/api/mentor/soal/revise", {
         method: "POST",
         body: JSON.stringify({
           soalTargets: serializedTargets,
@@ -1824,8 +1920,9 @@ export async function reviseBankQuestionsWithNotes(params: {
           konteksPembahasan,
         }),
       });
-      if (serverRes?.soal && serverRes.soal.length > 0) {
-        return mergeRevised(serverRes.soal);
+      const revisedList = serverRes?.revisi ?? serverRes?.soal;
+      if (revisedList && revisedList.length > 0) {
+        return mergeRevised(revisedList);
       }
     } catch (err) {
       console.warn("Backend AI revise tidak tersedia, mencoba fallback:", err);
