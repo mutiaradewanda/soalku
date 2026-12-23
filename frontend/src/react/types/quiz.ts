@@ -8,6 +8,7 @@ export interface OpsiQuiz {
 export interface SoalQuiz {
   id: number;
   tingkat: "SD" | "SMP" | "SMA";
+  kelas?: string;
   bagianMateriId: number;
   topik: string;
   pertanyaan: string;

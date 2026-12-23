@@ -265,31 +265,42 @@ export async function getStrictMatchingQuestionsAsync(
   return getStrictMatchingQuestions(mataPelajaran, jenjang, extractedContentText, maxCount);
 }
 
+function parseGradeNumber(kelas?: string): number | null {
+  if (!kelas) return null;
+  const match = kelas.match(/\b(1[0-2]|[1-9])\b/);
+  return match ? parseInt(match[1], 10) : null;
+}
+
 /**
  * Mengambil soal Matematika langsung dari dataset remote (Google Drive / Supabase)
- * untuk keperluan fallback default ketika siswa belum mengunggah modul.
+ * secara ketat per jenjang dan kelas siswa (tanpa mencampur kelas di bawah/atasnya).
  */
 export function getRemoteMathQuestions(
   jenjang: "SD" | "SMP" | "SMA",
-  maxCount: number = 10
+  maxCount: number = 10,
+  kelas?: string
 ): ReferenceQuestion[] {
   if (!remoteQuestionsCache || remoteQuestionsCache.length === 0) {
     loadRemoteDatasetQuestions().catch(() => { });
     return [];
   }
-  const allMath = remoteQuestionsCache.filter((q) =>
-    q.mataPelajaran.toLowerCase().includes("matematika")
+  const kelasNum = parseGradeNumber(kelas);
+  const byLevel = remoteQuestionsCache.filter(
+    (q) =>
+      q.mataPelajaran.toLowerCase().includes("matematika") &&
+      (q.jenjang === jenjang || q.jenjang === "SEMUA")
   );
-  const exactJenjang = allMath.filter(
-    (q) => q.jenjang === "SEMUA" || q.jenjang === jenjang
-  );
-  return (exactJenjang.length > 0 ? exactJenjang : allMath).slice(0, maxCount);
+  if (kelasNum !== null) {
+    return byLevel.filter((q) => Array.isArray(q.kelas) && q.kelas.includes(kelasNum)).slice(0, maxCount);
+  }
+  return byLevel.slice(0, maxCount);
 }
 
 export async function getRemoteMathQuestionsAsync(
   jenjang: "SD" | "SMP" | "SMA",
-  maxCount: number = 10
+  maxCount: number = 10,
+  kelas?: string
 ): Promise<ReferenceQuestion[]> {
   await loadRemoteDatasetQuestions();
-  return getRemoteMathQuestions(jenjang, maxCount);
+  return getRemoteMathQuestions(jenjang, maxCount, kelas);
 }

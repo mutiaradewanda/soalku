@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   CheckCircle,
@@ -27,6 +27,7 @@ import {
   generateExamQuestionsFromNotes,
   reviseBankQuestionsWithNotes,
 } from "../services/aiExtractionService";
+import { warmUpBackend } from "../services/apiClient";
 import { EditQuestionModal } from "../components/EditQuestionModal";
 import { RejectReasonModal } from "../components/RejectReasonModal";
 import { BannerMiniBook3D } from "../components/DashboardDecorations";
@@ -65,12 +66,15 @@ export const MentorReviewPage: React.FC = () => {
       : ["Matematika", "Fisika", "Kimia", "Biologi", "Ekonomi", "Geografi", "Sosiologi", "Sejarah", "Bahasa Indonesia", "Bahasa Inggris", "Informatika", "PAI"];
 
   const [genMapel, setGenMapel] = useState<string>(lockedTeacherMapel || mapelChoices[0]);
-  const [genTingkat, setGenTingkat] = useState<"SD" | "SMP" | "SMA">(defaultTingkat);
   const [genTopik, setGenTopik] = useState("");
   const [genJumlah, setGenJumlah] = useState<number>(5);
   const [genPembahasan, setGenPembahasan] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [genError, setGenError] = useState<string | null>(null);
+
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
 
   // Revision container state
   const [isRevisionOpen, setIsRevisionOpen] = useState(false);
@@ -86,7 +90,11 @@ export const MentorReviewPage: React.FC = () => {
   const [notificationMsg, setNotificationMsg] = useState<string | null>(null);
 
   const guruJenjang = guruJenjangRaw;
-  const soalBinaan = soalList.filter((soal) => !soal.tingkat || guruJenjang === "SEMUA" || soal.tingkat === guruJenjang);
+  const soalBinaan = soalList.filter((soal) => {
+    const levelMatch = !soal.tingkat || guruJenjang === "SEMUA" || soal.tingkat === guruJenjang;
+    const mapelMatch = !lockedTeacherMapel || soal.mataPelajaran.toLowerCase() === lockedTeacherMapel.toLowerCase();
+    return levelMatch && mapelMatch;
+  });
   const soalMenunggu = soalBinaan.filter((soal) => soal.statusReview === "MENUNGGU");
 
   const showNotification = (msg: string) => {
@@ -127,7 +135,7 @@ export const MentorReviewPage: React.FC = () => {
       const items = await generateExamQuestionsFromNotes({
         pembahasan: genPembahasan,
         mataPelajaran: targetMapel,
-        tingkat: genTingkat,
+        tingkat: defaultTingkat,
         topik: genTopik,
         jumlahSoal: genJumlah,
       });
@@ -333,16 +341,10 @@ export const MentorReviewPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Jenjang Ujian</label>
-              <select
-                value={genTingkat}
-                onChange={(e) => setGenTingkat(e.target.value as "SD" | "SMP" | "SMA")}
-                className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#84A282]"
-              >
-                <option value="SD">SD (3 Opsi A-C)</option>
-                <option value="SMP">SMP (4 Opsi A-D)</option>
-                <option value="SMA">SMA (5 Opsi A-E)</option>
-              </select>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Jenjang Ujian (Sesuai Akun Guru)</label>
+              <div className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl px-3 py-2 text-xs font-bold text-[#60795e]">
+                {defaultTingkat === "SD" ? "SD (3 Opsi A-C)" : defaultTingkat === "SMA" ? "SMA (5 Opsi A-E)" : "SMP (4 Opsi A-D)"}
+              </div>
             </div>
 
             <div>

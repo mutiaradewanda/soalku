@@ -1018,6 +1018,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     })();
 
+    const studentGrade = user && user.role !== "guru" ? user.grade : undefined;
     const wrongQuestions: SoalQuiz[] = [];
     session.daftarSoal.forEach((soal) => {
       const jawaban = session.jawabanMap[soal.id];
@@ -1025,7 +1026,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
         benar++;
       } else {
         salah++;
-        wrongQuestions.push(soal);
+        wrongQuestions.push(studentGrade && !soal.kelas ? { ...soal, kelas: studentGrade } : soal);
         // Soal salah atau belum dijawab dicatat ke riwayat kelemahan siswa
         const curr = mistakeMap[soal.id]?.countSalah || 0;
         mistakeMap[soal.id] = {
@@ -1118,8 +1119,11 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       console.warn("Gagal membaca soal salah:", e);
     }
 
-    // Filter soal salah sesuai jenjang & topik remedial yang dipilih
-    const byLevel = wrongQuestions.filter((q) => !q.tingkat || q.tingkat === tingkat);
+    // Filter ketat per jenjang dan kelas siswa agar soal dari kelas lain tidak bercampur
+    const studentGrade = user && user.role !== "guru" ? user.grade : undefined;
+    const byLevel = wrongQuestions.filter(
+      (q) => q.tingkat === tingkat && (!studentGrade || !q.kelas || q.kelas === studentGrade)
+    );
     const topicLower = (customTopik || "").trim().toLowerCase();
     const byTopic = topicLower
       ? byLevel.filter(
@@ -1128,7 +1132,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
             topicLower.includes((q.topik || "").toLowerCase())
         )
       : [];
-    const matchedWrong = byTopic.length > 0 ? byTopic : byLevel.length > 0 ? byLevel : wrongQuestions;
+    const matchedWrong = byTopic.length > 0 ? byTopic : byLevel;
 
     let detectedTopic = customTopik || "";
     if (!detectedTopic && matchedWrong.length > 0) {

@@ -1,5 +1,6 @@
 import { Materi, BagianMateri, SoalMateri, TingkatMateri } from "../types/materi";
 import { SoalReview } from "../types/mentor";
+import { apiFetch, getToken } from "./apiClient";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import {
   getStrictMatchingQuestions,
@@ -27,8 +28,7 @@ const GEMINI_MODELS = Array.from(
   new Set([
     ...(envModel ? [envModel] : []),
     "gemini-3.1-flash-lite",
-    "gemini-3.5-flash-lite",
-    "gemini-4-hydrogen",
+    "gemini-2.5-flash",
   ])
 );
 
@@ -1683,6 +1683,46 @@ export async function generateExamQuestionsFromNotes(params: {
   const optionLabels = ["A", "B", "C", "D", "E"].slice(0, maxOpts).join(", ");
   const cleanTopic = topik.trim() || `${mataPelajaran} ${tingkat}`;
   const today = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  const baseId = Date.now();
+
+  const mapRawToReview = (items: RawBankSoal[], confidence: number): SoalReview[] =>
+    items.slice(0, jumlahSoal).map((item, idx) => ({
+      id: baseId + idx + 1,
+      pertanyaan: String(item.pertanyaan || `Soal ${cleanTopic} #${idx + 1}`).trim(),
+      tingkat,
+      mataPelajaran,
+      topik: cleanTopic,
+      modulAsal: "Input Pembahasan Guru",
+      tingkatKesulitan: item.tingkatKesulitan || "SEDANG",
+      opsi: normalizeReviewOptions(item.opsi, tingkat),
+      pembahasan: String(item.pembahasan || pembahasan.slice(0, 220)).trim(),
+      tipsAdaptif: item.tipsAdaptif ? String(item.tipsAdaptif).trim() : undefined,
+      aiConfidence: confidence,
+      statusReview: "MENUNGGU",
+      tanggalDibuat: today,
+    }));
+
+  // 1. Prioritas utama (Cara A): lewat backend Render agar GEMINI_API_KEY aman di server
+  const token = getToken();
+  if (token && !token.startsWith("local_token_")) {
+    try {
+      const serverRes = await apiFetch<{ soal?: RawBankSoal[] }>("/api/mentor/soal/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          pembahasan,
+          mataPelajaran,
+          tingkat,
+          topik: cleanTopic,
+          jumlahSoal,
+        }),
+      });
+      if (serverRes?.soal && serverRes.soal.length > 0) {
+        return mapRawToReview(serverRes.soal, 96);
+      }
+    } catch (err) {
+      console.warn("Backend AI generate tidak tersedia, mencoba fallback:", err);
+    }
+  }
 
   const prompt = `Anda adalah pembuat soal ujian profesional kurikulum Indonesia untuk jenjang ${tingkat}, mata pelajaran ${mataPelajaran}.
 Buat tepat ${jumlahSoal} soal pilihan ganda HANYA berdasarkan pembahasan materi yang diinput guru berikut ini:
@@ -1700,24 +1740,8 @@ Aturan wajib:
 {"soal":[{"pertanyaan":"...","tingkatKesulitan":"SEDANG","opsi":[{"label":"A","teks":"...","isBenar":true}],"pembahasan":"...","tipsAdaptif":"..."}]}`;
 
   const parsed = await callGeminiJson<{ soal?: RawBankSoal[] }>(prompt);
-  const baseId = Date.now();
-
   if (parsed?.soal && parsed.soal.length > 0) {
-    return parsed.soal.slice(0, jumlahSoal).map((item, idx) => ({
-      id: baseId + idx + 1,
-      pertanyaan: String(item.pertanyaan || `Soal ${cleanTopic} #${idx + 1}`).trim(),
-      tingkat,
-      mataPelajaran,
-      topik: cleanTopic,
-      modulAsal: "Input Pembahasan Guru",
-      tingkatKesulitan: item.tingkatKesulitan || "SEDANG",
-      opsi: normalizeReviewOptions(item.opsi, tingkat),
-      pembahasan: String(item.pembahasan || pembahasan.slice(0, 220)).trim(),
-      tipsAdaptif: item.tipsAdaptif ? String(item.tipsAdaptif).trim() : undefined,
-      aiConfidence: 95,
-      statusReview: "MENUNGGU",
-      tanggalDibuat: today,
-    }));
+    return mapRawToReview(parsed.soal, 95);
   }
 
   const refQuestions = await getStrictMatchingQuestionsAsync(
@@ -1744,7 +1768,7 @@ Aturan wajib:
   }
 
   throw new Error(
-    "API Key Gemini belum aktif atau tidak dapat dihubungi, dan tidak ada soal referensi yang cocok. Pastikan API Key Gemini sudah diatur."
+    "Layanan AI backend/Gemini belum tersedia atau tidak ada soal referensi yang sesuai untuk jenjang ini."
   );
 }
 
@@ -1769,6 +1793,45 @@ export async function reviseBankQuestionsWithNotes(params: {
     pembahasan: s.pembahasan,
   }));
 
+  const today = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+  const mergeRevised = (revisedList: (RawBankSoal & { id?: number })[]): SoalReview[] =>
+    soalTargets.map((orig, idx) => {
+      const rev = revisedList.find((r) => r.id === orig.id) || revisedList[idx];
+      if (!rev) return orig;
+      return {
+        ...orig,
+        pertanyaan: String(rev.pertanyaan || orig.pertanyaan).trim(),
+        tingkatKesulitan: rev.tingkatKesulitan || orig.tingkatKesulitan,
+        opsi: normalizeReviewOptions(rev.opsi, orig.tingkat),
+        pembahasan: String(rev.pembahasan || orig.pembahasan).trim(),
+        tipsAdaptif: rev.tipsAdaptif ? String(rev.tipsAdaptif).trim() : orig.tipsAdaptif,
+        aiConfidence: 97,
+        statusReview: "MENUNGGU",
+        catatanReviewer: catatanGuru.trim(),
+        tanggalDibuat: today,
+      };
+    });
+
+  // 1. Prioritas utama (Cara A): lewat backend Render
+  const token = getToken();
+  if (token && !token.startsWith("local_token_")) {
+    try {
+      const serverRes = await apiFetch<{ soal?: (RawBankSoal & { id?: number })[] }>("/api/mentor/soal/revise", {
+        method: "POST",
+        body: JSON.stringify({
+          soalTargets: serializedTargets,
+          catatanGuru,
+          konteksPembahasan,
+        }),
+      });
+      if (serverRes?.soal && serverRes.soal.length > 0) {
+        return mergeRevised(serverRes.soal);
+      }
+    } catch (err) {
+      console.warn("Backend AI revise tidak tersedia, mencoba fallback:", err);
+    }
+  }
+
   const prompt = `Anda adalah asisten revisi soal ujian kurikulum Indonesia.
 Revisi setiap soal berikut berdasarkan catatan spesifik dari guru agar kualitasnya lebih baik dari versi sebelumnya.
 
@@ -1789,24 +1852,8 @@ Aturan wajib:
 
   const parsed = await callGeminiJson<{ revisi?: (RawBankSoal & { id?: number })[] }>(prompt);
   if (!parsed?.revisi || parsed.revisi.length === 0) {
-    throw new Error("Gagal merevisi soal melalui AI. Pastikan API Key Gemini aktif dan coba lagi.");
+    throw new Error("Gagal merevisi soal melalui AI. Pastikan layanan AI backend/Gemini aktif dan coba lagi.");
   }
 
-  const today = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
-  return soalTargets.map((orig, idx) => {
-    const rev = parsed.revisi?.find((r) => r.id === orig.id) || parsed.revisi?.[idx];
-    if (!rev) return orig;
-    return {
-      ...orig,
-      pertanyaan: String(rev.pertanyaan || orig.pertanyaan).trim(),
-      tingkatKesulitan: rev.tingkatKesulitan || orig.tingkatKesulitan,
-      opsi: normalizeReviewOptions(rev.opsi, orig.tingkat),
-      pembahasan: String(rev.pembahasan || orig.pembahasan).trim(),
-      tipsAdaptif: rev.tipsAdaptif ? String(rev.tipsAdaptif).trim() : orig.tipsAdaptif,
-      aiConfidence: 97,
-      statusReview: "MENUNGGU",
-      catatanReviewer: catatanGuru.trim(),
-      tanggalDibuat: today,
-    };
-  });
+  return mergeRevised(parsed.revisi);
 }

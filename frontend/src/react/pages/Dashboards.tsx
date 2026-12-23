@@ -91,9 +91,10 @@ export const SdDashboard: React.FC = () => {
     }
     setUploadError(null);
     try {
-      await addDefaultMathModule("SD");
+      const studentGrade = user && user.role !== "guru" ? user.grade : undefined;
+      await addDefaultMathModule("SD", studentGrade);
       setUploadSuccess(
-        "Modul Matematika SD dari dataset remote telah dimuat untuk observasi. Catatan: Untuk menguji sinkronisasi guru, buat akun Guru dengan pengaturan default (mapel default: Matematika)."
+        `Modul Matematika ${studentGrade || "SD"} dari dataset remote telah dimuat untuk observasi. Catatan: Untuk menguji sinkronisasi guru, buat akun Guru dengan pengaturan default (mapel default: Matematika).`
       );
     } catch (err: any) {
       setUploadError(err?.message || "Gagal memuat modul Matematika dari dataset remote.");
@@ -547,9 +548,10 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
     }
     setUploadError(null);
     try {
-      await addDefaultMathModule(level);
+      const studentGrade = user && user.role !== "guru" ? user.grade : undefined;
+      await addDefaultMathModule(level, studentGrade);
       setUploadSuccess(
-        `Modul Matematika ${level} dari dataset remote telah dimuat untuk observasi. Catatan: Untuk menguji sinkronisasi guru, buat akun Guru dengan pengaturan default (mapel default: Matematika).`
+        `Modul Matematika ${studentGrade || level} dari dataset remote telah dimuat untuk observasi. Catatan: Untuk menguji sinkronisasi guru, buat akun Guru dengan pengaturan default (mapel default: Matematika).`
       );
     } catch (err: any) {
       setUploadError(err?.message || "Gagal memuat modul Matematika dari dataset remote.");

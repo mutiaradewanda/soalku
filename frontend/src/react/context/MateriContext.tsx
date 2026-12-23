@@ -14,7 +14,7 @@ interface MateriContextType {
     customTitle?: string,
     bahasaPengantar?: "SESUAI_MODUL" | "INDONESIA"
   ) => Promise<Materi>;
-  addDefaultMathModule: (tingkat: TingkatMateri) => Promise<Materi>;
+  addDefaultMathModule: (tingkat: TingkatMateri, kelas?: string) => Promise<Materi>;
   deleteMateri: (id: number) => void;
   regenerateBagianMateri: (materiId: number, bagianId: number) => Promise<void>;
   resetToDefaultMateri: () => void;
@@ -112,13 +112,13 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return newMateri;
   };
 
-  const addDefaultMathModule = async (tingkat: TingkatMateri): Promise<Materi> => {
+  const addDefaultMathModule = async (tingkat: TingkatMateri, kelas?: string): Promise<Materi> => {
     const targetCount = tingkat === "SD" ? 10 : tingkat === "SMP" ? 20 : 25;
-    const remoteMath = await getRemoteMathQuestionsAsync(tingkat, targetCount);
+    const remoteMath = await getRemoteMathQuestionsAsync(tingkat, targetCount, kelas);
 
     if (remoteMath.length === 0) {
       throw new Error(
-        "Dataset Matematika remote belum tersedia. Pastikan koneksi internet aktif atau unggah file modul."
+        `Dataset Matematika untuk ${kelas || tingkat} belum tersedia di Supabase. Silakan unggah file modul pelajaran Anda atau perbarui dataset.`
       );
     }
 

@@ -26,11 +26,13 @@ function syncDriveToSupabase() {
   }
 
   const rootFolder = DriveApp.getFolderById(DRIVE_FOLDER_ID);
-  const files = collectFilesRecursive(rootFolder);
+  const fileEntries = collectFilesRecursive(rootFolder, "");
   const questions = [];
 
-  for (let i = 0; i < files.length; i++) {
-    const file = files[i];
+  for (let i = 0; i < fileEntries.length; i++) {
+    const entry = fileEntries[i];
+    const file = entry.file;
+    const folderPath = entry.folderPath;
     const mime = file.getMimeType();
     const name = file.getName();
 
@@ -51,7 +53,7 @@ function syncDriveToSupabase() {
     const text = extractTextFromDriveFile(file);
     if (!text || text.trim().length < 30) continue;
 
-    const extracted = extractQuestionsWithGemini(text, name, geminiKey);
+    const extracted = extractQuestionsWithGemini(text, name, folderPath, geminiKey);
     for (let k = 0; k < extracted.length; k++) {
       if (isValidQuestionItem(extracted[k])) questions.push(extracted[k]);
     }
@@ -67,14 +69,18 @@ function syncDriveToSupabase() {
   Logger.log("Sukses upload " + questions.length + " soal ke Supabase Storage.");
 }
 
-function collectFilesRecursive(folder) {
+function collectFilesRecursive(folder, prefix) {
   const result = [];
   const fileIter = folder.getFiles();
-  while (fileIter.hasNext()) result.push(fileIter.next());
+  while (fileIter.hasNext()) {
+    result.push({ file: fileIter.next(), folderPath: prefix });
+  }
 
   const subIter = folder.getFolders();
   while (subIter.hasNext()) {
-    const nested = collectFilesRecursive(subIter.next());
+    const sub = subIter.next();
+    const nextPrefix = prefix ? prefix + "/" + sub.getName() : sub.getName();
+    const nested = collectFilesRecursive(sub, nextPrefix);
     for (let i = 0; i < nested.length; i++) result.push(nested[i]);
   }
   return result;
@@ -100,10 +106,13 @@ function extractTextFromDriveFile(file) {
   return "";
 }
 
-function extractQuestionsWithGemini(text, fileName, apiKey) {
+function extractQuestionsWithGemini(text, fileName, folderPath, apiKey) {
+  const locationInfo = folderPath ? folderPath + "/" + fileName : fileName;
   const prompt =
-    "Ekstrak semua soal pilihan ganda dari teks dokumen berikut (" + fileName + ") menjadi JSON array.\n" +
-    "Format tiap item: {\"id\":\"...\",\"subject\":\"Matematika|Bahasa Inggris|Bahasa Indonesia|IPA|IPAS|IPS|PAI|PPKn|Informatika|Fisika|Kimia|Biologi|Ekonomi|Geografi|Sosiologi|Sejarah\",\"grade\":4,\"chapter\":\"...\",\"category\":\"...\",\"difficulty\":\"Mudah|Sedang|Sulit\",\"question\":\"...\",\"options\":{\"A\":\"...\",\"B\":\"...\",\"C\":\"...\",\"D\":\"...\"},\"correct_answer\":\"A\",\"explanation\":\"...\"}.\n" +
+    "Ekstrak semua soal pilihan ganda dari teks dokumen berikut (" + locationInfo + ") menjadi JSON array.\n" +
+    "Aturan wajib grade (kelas): tentukan field \"grade\" sebagai angka bulat sesuai jenjang/kelas dokumen atau materi (1-6 untuk SD, 7-9 untuk SMP, 10-12 untuk SMA). Jangan menyamaratakan ke grade 4.\n" +
+    "Format tiap item: {\"id\":\"...\",\"subject\":\"Matematika|Bahasa Inggris|Bahasa Indonesia|IPA|IPAS|IPS|PAI|PPKn|Informatika|Fisika|Kimia|Biologi|Ekonomi|Geografi|Sosiologi|Sejarah\",\"grade\":<angka_kelas_1_sampai_12>,\"chapter\":\"...\",\"category\":\"...\",\"difficulty\":\"Mudah|Sedang|Sulit\",\"question\":\"...\",\"options\":{\"A\":\"...\",\"B\":\"...\",\"C\":\"...\",\"D\":\"...\"},\"correct_answer\":\"A\",\"explanation\":\"...\"}.\n" +
+    "Untuk SMA sertakan opsi E jika tersedia di dokumen.\n" +
     "Kembalikan HANYA JSON array tanpa markdown.\n\nTEKS:\n" + text.slice(0, 24000);
 
   const res = UrlFetchApp.fetch(
