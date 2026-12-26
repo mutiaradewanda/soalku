@@ -1,0 +1,43 @@
+name: Drive dataset sync (private inbox)
+on:
+  schedule:
+    - cron: '23 19 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list and compare revisions; do not write'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: soalku-dataset-drive-sync
+  cancel-in-progress: false
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON }}
+      SOALKU_DATASET_DB_URL: ${{ secrets.SOALKU_DATASET_DB_URL }}
+    steps:
+      - name: Check configuration
+        run: |
+          test -n "$GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON" && test -n "$SOALKU_DATASET_DB_URL" || { echo "::error::Configure both read-only Drive and restricted Supabase inbox credentials"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scripts/dataset/requirements-sync.txt
+      - run: python -m pip install -r scripts/dataset/requirements-sync.txt
+      - run: python -m unittest discover -s scripts/dataset -p 'test_*.py'
+      - name: Sync changed documents
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            python scripts/dataset/scheduled_sync.py --dry-run
+          else
+            python scripts/dataset/scheduled_sync.py
+          fi
