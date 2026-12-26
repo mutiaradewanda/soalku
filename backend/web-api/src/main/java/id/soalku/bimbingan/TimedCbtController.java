@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import static id.soalku.bimbingan.TimedCbtDtos.*;
 
 @RestController
-@RequestMapping("/api/latihan/cbt-berwaktu")
+@RequestMapping({"/api/latihan/cbt-berwaktu", "/api/latihan/cbt"})
 @PreAuthorize("hasRole('SISWA')")
 class TimedCbtController {
     private static final Logger log = LoggerFactory.getLogger(TimedCbtController.class);
@@ -37,6 +37,14 @@ class TimedCbtController {
         return sessions.active(studentId(student)).map(TimedCbtController::response)
                 .orElseGet(() -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
     }
+
+    @GetMapping("/terakhir")
+    ResponseEntity<Session> latest(@AuthenticationPrincipal Jwt student) {
+        return sessions.latest(studentId(student)).map(TimedCbtController::response).orElseGet(() -> ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build());
+    }
+
+    @GetMapping("/kelemahan")
+    java.util.List<Weakness> weaknesses(@AuthenticationPrincipal Jwt student) { return sessions.weaknesses(studentId(student)); }
 
     @GetMapping("/{id}")
     ResponseEntity<Session> get(@AuthenticationPrincipal Jwt student, @PathVariable UUID id) {

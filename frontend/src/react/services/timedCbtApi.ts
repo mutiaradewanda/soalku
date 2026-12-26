@@ -2,12 +2,12 @@ import { ApiError, apiFetch, getToken } from "./apiClient";
 import type { JawabanUser, SesiLatihan, SoalQuiz } from "../types/quiz";
 
 type Draft = Partial<Pick<JawabanUser, "selectedOpsiIndex" | "isRaguRagu">>;
-type SessionSource = Pick<SesiLatihan, "tingkat" | "mapel" | "subjek" | "daftarSoal">;
+type SessionSource = Pick<SesiLatihan, "tingkat" | "mapel" | "subjek" | "daftarSoal" | "mode">;
 
 export type TimedCbt = SessionSource & {
   id: string;
   mulaiAt: string;
-  berakhirAt: string;
+  berakhirAt: string | null;
   serverTime: string;
   selesaiAt: string | null;
   totalPelanggaran: number;
@@ -15,17 +15,19 @@ export type TimedCbt = SessionSource & {
   jawaban: Record<string, Required<Draft>>;
 };
 
-const endpoint = "/api/latihan/cbt-berwaktu";
+const endpoint = "/api/latihan/cbt";
 
 function put<T>(path: string, body: object) {
   return apiFetch<T>(endpoint + path, { method: "PUT", body: JSON.stringify(body) });
 }
 
 export const timedCbtApi = {
+  weaknesses: () => apiFetch<{soal:SoalQuiz;mapel:string;countSalah:number;lastSalahAt:string}[]>(endpoint + "/kelemahan"),
+  latest: () => apiFetch<TimedCbt|null>(endpoint + "/terakhir"),
   active: () => apiFetch<TimedCbt | null>(endpoint + "/aktif"),
   get: (id: string) => apiFetch<TimedCbt>(endpoint + "/" + id),
-  start: (id: string, { tingkat, mapel, subjek, daftarSoal }: SessionSource) =>
-    put<TimedCbt>("/" + id, { tingkat, mapel, subjek, daftarSoal }),
+  start: (id: string, { tingkat, mapel, subjek, daftarSoal, mode }: SessionSource) =>
+    put<TimedCbt>("/" + id, { tingkat, mapel:mapel.slice(0,150), subjek:subjek.slice(0,255), daftarSoal:daftarSoal.map(({kelas:_,mapel:__,...soal})=>soal), mode }),
   finish: (id: string, isAutoSubmitPelanggaran: boolean, totalPelanggaran: number) =>
     put<TimedCbt>("/" + id + "/selesai", { isAutoSubmitPelanggaran, totalPelanggaran }),
 };

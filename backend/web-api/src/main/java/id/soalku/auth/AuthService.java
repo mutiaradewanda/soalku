@@ -22,14 +22,16 @@ public class AuthService {
     private final JwtService tokens;
     private final Clock clock;
     private final String dummyHash;
+    private final ProfileService profiles;
 
     public AuthService(PenggunaRepository users, KodeUndanganRepository invitations,
-                       PasswordEncoder passwords, JwtService tokens, Clock clock) {
+                       PasswordEncoder passwords, JwtService tokens, Clock clock, ProfileService profiles) {
         this.users = users;
         this.invitations = invitations;
         this.passwords = passwords;
         this.tokens = tokens;
         this.clock = clock;
+        this.profiles = profiles;
         this.dummyHash = passwords.encode(UUID.randomUUID().toString());
     }
 
@@ -63,13 +65,18 @@ public class AuthService {
         if (invitation != null) invitation.markUsed();
         log.atInfo().addKeyValue("event", "auth.register").addKeyValue("user_id", user.getId())
                 .addKeyValue("role", user.getRole()).log("Registration succeeded");
-        return UserResponse.from(user);
+        return UserResponse.from(user, request.profil() == null ? null : profiles.save(user, request.profil()));
     }
 
     @Transactional(readOnly = true)
     public TokenResponse login(LoginRequest request) {
         checkPasswordLength(request.password());
         var user = users.findByNormalizedEmail(normalizeEmail(request.email()));
+        if(user.isEmpty() && !request.email().contains("@")) {
+            Long id=profiles.findIdentity(request.email().strip(),request.portal()==LoginRequest.Portal.GURU?Role.MENTOR:Role.SISWA);
+            if(id!=null) user=users.findById(id);
+            else user=users.findByNormalizedEmail(normalizeEmail(request.email())+(request.portal()==LoginRequest.Portal.GURU?"@guru.soalku.id":"@siswa.soalku.id"));
+        }
         boolean matches = passwords.matches(request.password(), user.map(PenggunaEntity::getPasswordHash).orElse(dummyHash));
         if (user.isEmpty() || !matches) {
             throw new AuthFailure(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Email atau password salah.");
@@ -91,7 +98,14 @@ public class AuthService {
                 new AuthFailure(HttpStatus.UNAUTHORIZED, "INVALID_ACCOUNT", "Akun tidak tersedia."));
         portalOf(user);
         log.atDebug().addKeyValue("event", "auth.me").addKeyValue("user_id", userId).log("Account identity read");
-        return UserResponse.from(user);
+        return UserResponse.from(user, profiles.get(userId));
+    }
+
+    @Transactional
+    public UserResponse saveProfile(long userId, ProfileService.Profile profile) {
+        var user=users.findById(userId).orElseThrow(()->new AuthFailure(HttpStatus.UNAUTHORIZED,"INVALID_ACCOUNT","Akun tidak tersedia."));
+        portalOf(user);
+        return UserResponse.from(user, profiles.save(user, profile));
     }
 
     private static String normalizeEmail(String email) { return email.strip().toLowerCase(Locale.ROOT); }

@@ -102,20 +102,20 @@ export const MentorReviewPage: React.FC = () => {
     setTimeout(() => setNotificationMsg(null), 3000);
   };
 
-  const handleApprove = (soalId: number) => {
-    approveSoal(soalId, user?.name || "Bu Ratna Kumalasari, S.Pd.");
-    showNotification("Soal berhasil disetujui dan ditambahkan ke Bank Soal Siswa!");
+  const handleApprove = async (soalId: number) => {
+    try { await approveSoal(soalId, user?.name || "Guru");
+    showNotification("Soal berhasil disetujui dan ditambahkan ke Bank Soal Siswa!"); }catch(e){showNotification(e instanceof Error?e.message:"Gagal menyetujui soal.");}
   };
 
-  const handleRejectConfirm = (soalId: number, alasan: string) => {
-    rejectSoal(soalId, alasan, user?.name || "Bu Ratna Kumalasari, S.Pd.");
+  const handleRejectConfirm = async (soalId: number, alasan: string) => {
+    await rejectSoal(soalId, alasan, user?.name || "Bu Ratna Kumalasari, S.Pd.");
     showNotification("Soal telah ditolak dan dicatat ke log penolakan.");
   };
 
-  const handleBulkApprove = () => {
+  const handleBulkApprove = async () => {
     const pendingIds = soalMenunggu.map((soal) => soal.id);
     if (pendingIds.length > 0) {
-      bulkApproveSoal(pendingIds, user?.name || "Bu Ratna Kumalasari, S.Pd.");
+      try { await bulkApproveSoal(pendingIds, user?.name || "Guru"); }catch(e){showNotification(e instanceof Error?e.message:"Gagal menyetujui soal.");return;}
       setIsRevisionOpen(false);
       setSelectedRevisionIds([]);
       showNotification(`Berhasil menyetujui sekaligus ${pendingIds.length} butir soal AI!`);
@@ -139,7 +139,7 @@ export const MentorReviewPage: React.FC = () => {
         topik: genTopik,
         jumlahSoal: genJumlah,
       });
-      addGeneratedSoalBatch(items);
+      await addGeneratedSoalBatch(items);
       setActiveTab("MENUNGGU");
       setIsRevisionOpen(false);
       setSelectedRevisionIds([]);
@@ -180,7 +180,7 @@ export const MentorReviewPage: React.FC = () => {
         catatanGuru: catatanRevisi,
         konteksPembahasan: genPembahasan,
       });
-      replaceRevisedSoal(revised);
+      await replaceRevisedSoal(revised);
       setIsRevisionOpen(false);
       setSelectedRevisionIds([]);
       setCatatanRevisi("");
@@ -254,7 +254,7 @@ export const MentorReviewPage: React.FC = () => {
             </Link>
 
             <button
-              onClick={resetBankSoal}
+              onClick={async()=>{if(!window.confirm("Hapus seluruh bank soal Anda?"))return;try{await resetBankSoal();showNotification("Bank soal dihapus.");}catch(e){showNotification(e instanceof Error?e.message:"Gagal menghapus bank soal.");}}}
               className="text-xs text-slate-600 hover:text-slate-900 bg-white border border-[#B8CFB3] px-3 py-2 rounded-xl transition shadow-sm"
               title="Reset data review ke kondisi awal"
             >
@@ -852,8 +852,8 @@ export const MentorReviewPage: React.FC = () => {
         soal={editTargetSoal}
         isOpen={!!editTargetSoal}
         onClose={() => setEditTargetSoal(null)}
-        onSave={(soalId, updated) => {
-          editSoal(soalId, updated);
+        onSave={async (soalId, updated) => {
+          await editSoal(soalId, updated);
           setEditTargetSoal(null);
           showNotification("Perubahan butir soal berhasil disimpan!");
         }}

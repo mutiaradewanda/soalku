@@ -73,6 +73,9 @@ class BimbinganService {
     @Transactional
     public Tiket hubungkan(long siswa, Hubungkan request) {
         checkTingkat(request.tingkat());
+        checkStudentLevel(siswa, request.tingkat());
+        String profilKelas = jdbc.query("SELECT kelas FROM profil_pengguna WHERE pengguna_id=? AND kelas IS NOT NULL",(r,n)->r.getString(1),siswa).stream().findFirst().orElse(null);
+        if(profilKelas != null && !kelas(profilKelas).equals(kelas(request.kelas()))) throw bad("Kelas tidak sesuai profil siswa.");
         var locked = jdbc.query("SELECT id FROM tiket_bimbingan WHERE kode=? FOR UPDATE",
                 (rs, row) -> rs.getObject("id", UUID.class), request.kode().strip().toUpperCase(Locale.ROOT));
         if (locked.isEmpty()) throw notFound();
@@ -80,6 +83,7 @@ class BimbinganService {
         Tiket tiket = jdbc.queryForObject(TICKETS + " WHERE t.id=?", this::tiket, id);
         Long pemakai = jdbc.query("SELECT siswa_id FROM relasi_bimbingan WHERE tiket_id=?",
                 (rs, row) -> rs.getLong(1), id).stream().findFirst().orElse(null);
+        if ("DICABUT".equals(tiket.status())) throw new ResponseStatusException(HttpStatus.CONFLICT,"Kode undangan telah dicabut.");
         if (pemakai != null && pemakai == siswa) return tiket;
         if (!"AKTIF".equals(tiket.status())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Kode undangan sudah dipakai, dicabut, atau kedaluwarsa.");
@@ -95,16 +99,37 @@ class BimbinganService {
         return jdbc.queryForObject(TICKETS + " WHERE t.id=?", this::tiket, id);
     }
 
+    @Transactional
+    public void putuskan(long siswa,String kode) {
+        jdbc.update("UPDATE tiket_bimbingan t SET dicabut=TRUE WHERE t.kode=? AND EXISTS(SELECT 1 FROM relasi_bimbingan r WHERE r.tiket_id=t.id AND r.siswa_id=?)",kode.strip().toUpperCase(Locale.ROOT),siswa);
+    }
+
+    private void checkStudentLevel(long siswa, Tingkat tingkat) {
+        var level = jdbc.query("SELECT jenjang_siswa FROM pengguna WHERE id=? AND role='SISWA' AND jenjang_siswa IS NOT NULL", (r,n)->r.getString(1), siswa).stream().findFirst().orElse(null);
+        if(level==null || !level.equals(tingkat.name())) throw bad("Jenjang tidak sesuai akun siswa.");
+    }
+
+    @Transactional
     public void hasil(long siswa, String sesi, SimpanHasil request) {
         checkTingkat(request.tingkat());
+        checkStudentLevel(siswa, request.tingkat());
         if (!sesi.matches("[a-zA-Z0-9_-]{1,90}") || request.totalBenar() > request.totalSoal()) {
             throw bad("Ringkasan hasil latihan tidak valid.");
         }
+        // The legacy queue may retry a server-managed ID: never overwrite server results.
+        if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM sesi_cbt_berwaktu WHERE siswa_id=? AND CAST(id AS text)=?)",Boolean.class,siswa,sesi))) return;
         jdbc.update("""
                 INSERT INTO hasil_cbt_browser(siswa_id,id_sesi,tingkat,mode,mapel,topik,total_soal,total_benar)
                 VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (siswa_id,id_sesi) DO NOTHING
                 """, siswa, sesi, request.tingkat().name(), request.mode().name(),
                 request.mapel().strip(), request.topik().strip(), request.totalSoal(), request.totalBenar());
+    }
+
+    void hasilServer(long siswa, String sesi, SimpanHasil request) {
+        jdbc.update("""
+                INSERT INTO hasil_cbt_browser(siswa_id,id_sesi,tingkat,mode,mapel,topik,total_soal,total_benar)
+                VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (siswa_id,id_sesi) DO UPDATE SET tingkat=EXCLUDED.tingkat,mode=EXCLUDED.mode,mapel=EXCLUDED.mapel,topik=EXCLUDED.topik,total_soal=EXCLUDED.total_soal,total_benar=EXCLUDED.total_benar
+                """, siswa, sesi, request.tingkat().name(), request.mode().name(), request.mapel(), request.topik(), request.totalSoal(), request.totalBenar());
     }
 
     public List<Hasil> riwayat(long siswa, int page) {

@@ -1,5 +1,8 @@
 import { uniqueQuestions } from "../services/learningIntegrity";
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef } from "react";
+import { useAuth } from "./AuthContext";
+import { workspaceApi } from "../services/workspaceApi";
+import { getToken } from "../services/apiClient";
 import { Materi, TingkatMateri } from "../types/materi";
 import { extractAndProcessDocument } from "../services/aiExtractionService";
 import { getRemoteMathQuestionsAsync } from "../services/referenceQuestionBank";
@@ -16,56 +19,31 @@ interface MateriContextType {
     bahasaPengantar?: "SESUAI_MODUL" | "INDONESIA"
   ) => Promise<Materi>;
   addDefaultMathModule: (tingkat: TingkatMateri, kelas?: string) => Promise<Materi>;
-  deleteMateri: (id: number) => void;
+  deleteMateri: (id: number) => Promise<void>;
+  materiError: string|null;
+  materiLoading: boolean;
   regenerateBagianMateri: (materiId: number, bagianId: number) => Promise<void>;
-  resetToDefaultMateri: () => void;
+  resetToDefaultMateri: () => Promise<void>;
 }
-
-// Awal login siswa bersih tanpa modul bawaan/dummy
-const SEED_MATERI_LIST: Materi[] = [];
-
-const DUMMY_TITLES = [
-  "biologi sistem pencernaan",
-  "aljabar dasar & faktorisasi",
-  "aljabar dasar dan faktorisasi",
-  "sistem peredaran darah manusia",
-  "mengenal bagian tumbuhan & fotosintesis",
-  "mengenal bagian tumbuhan dan fotosintesis",
-  "tumbuhan sahabat kita",
-];
 
 const MateriContext = createContext<MateriContextType | undefined>(undefined);
 
 export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [materiList, setMateriList] = useState<Materi[]>(() => {
-    try {
-      const saved = localStorage.getItem("soalku_materi_list");
-      if (saved) {
-        const parsed: Materi[] = JSON.parse(saved);
-        // Bersihkan modul mock/dummy bawaan (ids: 1, 2, 3, 4 atau judul dummy)
-        return parsed.filter(
-          (m) =>
-            ![1, 2, 3, 4].includes(m.id) &&
-            !DUMMY_TITLES.includes(m.judul.toLowerCase().trim())
-        );
-      }
-      return SEED_MATERI_LIST;
-    } catch {
-      return SEED_MATERI_LIST;
-    }
-  });
-
-  const [activeMateri, setActiveMateri] = useState<Materi | null>(() => {
-    return materiList.length > 0 ? materiList[0] : null;
-  });
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("soalku_materi_list", JSON.stringify(materiList));
-    } catch (e) {
-      console.error("Gagal menyimpan materi ke localStorage", e);
-    }
-  }, [materiList]);
+  const {user}=useAuth(); const owner=user?.role!=="guru"?user?.id:undefined;
+  const [data,setData]=useState<{owner:string;items:Materi[]}|null>(null);
+  const [activeId,setActiveId]=useState<number|null>(null);
+  const [materiError,setMateriError]=useState<string|null>(null);
+  const [materiLoading,setMateriLoading]=useState(false);
+  const ownerRef=useRef(owner);ownerRef.current=owner;
+  const revision=useRef(0);
+  const materiList=data?.owner===owner?data?.items??[]:[];
+  const activeMateri=materiList.find(m=>m.id===activeId)??null;
+  const setActiveMateri=(m:Materi|null)=>setActiveId(m?.id??null);
+  useEffect(()=>{let active=true;setMateriError(null);setActiveId(null);if(!owner){setData(null);return;}
+    const load=async()=>{const seq=++revision.current;setMateriLoading(true);try{const items=await workspaceApi.modules();if(active&&ownerRef.current===owner&&seq===revision.current){setData({owner,items});setMateriError(null);}}catch(e){if(active)setMateriError(e instanceof Error?e.message:"Materi belum dapat dimuat.");}finally{if(active)setMateriLoading(false);}};
+    void load();window.addEventListener("focus",load);return()=>{active=false;window.removeEventListener("focus",load);};
+  },[owner]);
+  const persist=async(m:Materi,expectedToken:string|null)=>{if(!owner||!expectedToken||getToken()!==expectedToken||ownerRef.current!==owner)throw new Error("Akun siswa telah berubah.");const saved=await workspaceApi.saveModule(m);if(ownerRef.current!==owner)throw new Error("Akun siswa telah berubah.");revision.current++;setData(prev=>({owner,items:[saved,...(prev?.owner===owner?prev.items.filter(item=>item.id!==saved.id):[])]}));setActiveMateri(saved);return saved;};
 
   const uploadMateri = async (
     file: File | null,
@@ -74,6 +52,7 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     customTitle?: string,
     bahasaPengantar: "SESUAI_MODUL" | "INDONESIA" = "SESUAI_MODUL"
   ): Promise<Materi> => {
+    const expectedToken=getToken();
     let fileName = customTitle || "Materi Mandiri Siswa.pdf";
     let fileSizeKb = 150;
     let contentToProcess = manualText;
@@ -104,20 +83,11 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const newMateri = {...processed, bagianMateri: processed.bagianMateri.map(b => ({...b,
       generatedSoal: (b.generatedSoal ?? []).filter(q => unique.has(q.id)).map(q => {const normalized = unique.get(q.id)!; unique.delete(q.id); return {...normalized, kunciJawaban: normalized.opsi.find(o => o.isBenar)?.label ?? normalized.kunciJawaban};}),
     }))};
-    setMateriList((prev) => {
-      const updated = [newMateri, ...prev];
-      try {
-        localStorage.setItem("soalku_materi_list", JSON.stringify(updated));
-      } catch (e) {
-        console.error("Gagal menyimpan materi ke localStorage", e);
-      }
-      return updated;
-    });
-    setActiveMateri(newMateri);
-    return newMateri;
+    return persist(newMateri,expectedToken);
   };
 
   const addDefaultMathModule = async (tingkat: TingkatMateri, kelas?: string): Promise<Materi> => {
+    const expectedToken=getToken();
     const targetCount = tingkat === "SD" ? 10 : tingkat === "SMP" ? 20 : 25;
     const remoteMath = await getRemoteMathQuestionsAsync(tingkat, targetCount, kelas);
 
@@ -194,89 +164,19 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       ],
     };
 
-    setMateriList((prev) => {
-      const updated = [newMateri, ...prev];
-      try {
-        localStorage.setItem("soalku_materi_list", JSON.stringify(updated));
-      } catch (e) {
-        console.error("Gagal menyimpan materi ke localStorage", e);
-      }
-      return updated;
-    });
-    setActiveMateri(newMateri);
-    return newMateri;
+    return persist(newMateri,expectedToken);
   };
 
-  const deleteMateri = (id: number) => {
-    setMateriList((prev) => prev.filter((m) => m.id !== id));
-    if (activeMateri?.id === id) {
-      setActiveMateri(null);
-    }
-  };
-
-  const regenerateBagianMateri = async (materiId: number, bagianId: number) => {
-    // Delay simulasi AI regeneration
-    await new Promise((resolve) => setTimeout(resolve, 600));
-
-    setMateriList((prev) =>
-      prev.map((m) => {
-        if (m.id !== materiId) return m;
-
-        const updatedBagian = m.bagianMateri.map((bm) => {
-          if (bm.id !== bagianId) return bm;
-
-          const newSoalId = Date.now();
-          const regeneratedSoal: typeof bm.generatedSoal = [
-            {
-              id: newSoalId,
-              bagianMateriId: bm.id,
-              pertanyaan: `[Variasi AI Baru] Berdasarkan konsep ${bm.judulBagian}, manakah pernyataan analisis yang paling akurat?`,
-              opsi:
-                m.tingkat === "SD"
-                  ? [
-                      { label: "A", teks: "Materi ini dapat diterapkan dalam kehidupan harian dengan baik", isBenar: true },
-                      { label: "B", teks: "Materi ini bertentangan dengan fakta sains alam", isBenar: false },
-                      { label: "C", teks: "Hasil pengamatan tidak memiliki kegunaan", isBenar: false },
-                    ]
-                  : [
-                      { label: "A", teks: "Mekanisme proses ini menjaga homeostasis dan keseimbangan sistemik tubuh", isBenar: true },
-                      { label: "B", teks: "Proses ini berlangsung secara pasif tanpa memerlukan energi seluler", isBenar: false },
-                      { label: "C", teks: "Terjadi penurunan drastis pada laju metabolisme basal organ", isBenar: false },
-                      { label: "D", teks: "Reaksi ini mengeliminasi seluruh enzim pencernaan", isBenar: false },
-                    ],
-              kunciJawaban: "A",
-              pembahasan: "Butir soal telah di-generate ulang dengan variasi tingkat kognitif analitis baru.",
-              tingkatKesulitan: "SEDANG",
-            },
-          ];
-
-          return {
-            ...bm,
-            status: "DIGENERATE" as const,
-            teksRingkasan: `${bm.teksRingkasan} (Telah diperbarui oleh AI Gemini Engine)`,
-            generatedSoal: regeneratedSoal,
-          };
-        });
-
-        const updatedMateri = { ...m, bagianMateri: updatedBagian };
-        if (activeMateri?.id === materiId) {
-          setActiveMateri(updatedMateri);
-        }
-        return updatedMateri;
-      })
-    );
-  };
-
-  const resetToDefaultMateri = () => {
-    setMateriList([]);
-    setActiveMateri(null);
-    localStorage.removeItem("soalku_materi_list");
-  };
+  const deleteMateri=async(id:number)=>{if(!owner)throw new Error("Masuk sebagai siswa.");await workspaceApi.deleteModule(id);if(ownerRef.current!==owner)return;revision.current++;setData(prev=>prev?.owner===owner?{owner,items:prev.items.filter(m=>m.id!==id)}:prev);if(activeId===id)setActiveId(null);};
+  const regenerateBagianMateri=async(materiId:number,bagianId:number)=>{const token=getToken();const m=materiList.find(item=>item.id===materiId);const part=m?.bagianMateri.find(b=>b.id===bagianId);if(!m||!part)throw new Error("Materi tidak ditemukan.");const fresh=await extractAndProcessDocument(part.judulBagian,part.teksRingkasan,m.tingkat);const items=uniqueQuestions(fresh.bagianMateri.flatMap(b=>b.generatedSoal??[])).map(q=>({...q,bagianMateriId:part.id}));if(!items.length)throw new Error("AI belum menghasilkan soal.");await persist({...m,bagianMateri:m.bagianMateri.map(b=>b.id===bagianId?{...b,generatedSoal:items}:b)},token);};
+  const resetToDefaultMateri=async()=>{for(const m of materiList)await deleteMateri(m.id);};
 
   return (
     <MateriContext.Provider
       value={{
         materiList,
+        materiError,
+        materiLoading,
         activeMateri,
         setActiveMateri,
         uploadMateri,

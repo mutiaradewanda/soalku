@@ -6,7 +6,7 @@ interface EditQuestionModalProps {
   isOpen: boolean;
   onClose: () => void;
   soal: SoalReview | null;
-  onSave: (soalId: number, updatedData: Partial<SoalReview>) => void;
+  onSave: (soalId: number, updatedData: Partial<SoalReview>) => Promise<void>;
 }
 
 export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
@@ -15,13 +15,11 @@ export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
   soal,
   onSave,
 }) => {
-  if (!isOpen || !soal) return null;
-
-  const [pertanyaan, setPertanyaan] = useState(soal.pertanyaan);
-  const [opsiList, setOpsiList] = useState(soal.opsi);
-  const [pembahasan, setPembahasan] = useState(soal.pembahasan);
-  const [tipsAdaptif, setTipsAdaptif] = useState(soal.tipsAdaptif || "");
-  const [tingkatKesulitan, setTingkatKesulitan] = useState<"MUDAH" | "SEDANG" | "SULIT">(soal.tingkatKesulitan);
+  const [pertanyaan, setPertanyaan] = useState(soal?.pertanyaan??"");
+  const [opsiList, setOpsiList] = useState(soal?.opsi??[]);
+  const [pembahasan, setPembahasan] = useState(soal?.pembahasan??"");
+  const [tipsAdaptif, setTipsAdaptif] = useState(soal?.tipsAdaptif || "");
+  const [tingkatKesulitan, setTingkatKesulitan] = useState<"MUDAH" | "SEDANG" | "SULIT">(soal?.tingkatKesulitan??"SEDANG");
 
   useEffect(() => {
     if (soal) {
@@ -29,7 +27,7 @@ export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
       setOpsiList(soal.opsi);
       setPembahasan(soal.pembahasan);
       setTipsAdaptif(soal.tipsAdaptif || "");
-      setTingkatKesulitan(soal.tingkatKesulitan);
+      setTingkatKesulitan(soal?.tingkatKesulitan??"SEDANG");
     }
   }, [soal]);
 
@@ -47,20 +45,25 @@ export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
     setOpsiList(updated);
   };
 
-  const handleSave = () => {
-    onSave(soal.id, {
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
+  if(!isOpen||!soal)return null;
+  const handleSave = async () => {
+    setSaving(true);setError("");
+    try { await onSave(soal.id, {
       pertanyaan,
       opsi: opsiList,
       pembahasan,
       tipsAdaptif: tipsAdaptif.trim() || undefined,
       tingkatKesulitan,
     });
-    onClose();
+    onClose(); } catch(e) {setError(e instanceof Error?e.message:"Gagal menyimpan soal.");}finally{setSaving(false);}
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto">
       <div className="max-w-2xl w-full bg-white border border-[#B8CFB3] rounded-3xl p-6 sm:p-7 shadow-2xl text-slate-800 space-y-5 my-8">
+        {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#B8CFB3]/60 pb-4">
           <div className="flex items-center gap-3">
@@ -217,7 +220,7 @@ export const EditQuestionModal: React.FC<EditQuestionModalProps> = ({
             Batal
           </button>
           <button
-            onClick={handleSave}
+            disabled={saving} onClick={handleSave}
             className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#84A282] hover:bg-[#739071] text-white flex items-center gap-1.5 shadow-sm transition"
           >
             <Save className="w-4 h-4" />

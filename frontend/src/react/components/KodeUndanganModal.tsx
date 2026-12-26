@@ -129,8 +129,9 @@ export const KodeUndanganModal: React.FC<KodeUndanganModalProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => {
-                      removeConnectedGuru(conn.kode);
+                    onClick={async () => {
+                      if(!window.confirm("Putuskan hubungan bimbingan ini?"))return;
+                      try{await removeConnectedGuru(conn.kode);}catch(e){window.alert(e instanceof Error?e.message:"Gagal memutuskan bimbingan.");}
                       setFeedback({
                         type: "success",
                         message: `Tiket ${conn.kode} (${conn.dibuatOleh}) berhasil dihapus.`,

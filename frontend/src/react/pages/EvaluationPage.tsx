@@ -89,8 +89,8 @@ export const EvaluationPage: React.FC = () => {
     (t) => !t.statusPenguasaan.startsWith("Tuntas") && t.persentaseAkurasi < 70
   ).length;
 
-  const handleLaunchRemedial = (topik: TopikEvaluasi) => {
-    try { startRemedialSession(topik.tingkat, topik.namaTopik); navigate("/latihan/quiz"); }
+  const handleLaunchRemedial = async (topik: TopikEvaluasi) => {
+    try { await startRemedialSession(topik.tingkat, topik.namaTopik); navigate("/latihan/quiz"); }
     catch (error) { setRemedialError(error instanceof Error ? error.message : "Remedial belum tersedia."); }
   };
 

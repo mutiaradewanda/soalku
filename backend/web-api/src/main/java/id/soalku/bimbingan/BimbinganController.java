@@ -61,6 +61,11 @@ class BimbinganController {
         return service.hubungkan(id(jwt), request);
     }
 
+    @DeleteMapping("/siswa/bimbingan/guru/{kode}")
+    @PreAuthorize("hasRole('SISWA')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void putuskan(@AuthenticationPrincipal Jwt jwt,@PathVariable String kode) {service.putuskan(id(jwt),kode);}
+
     @PutMapping("/siswa/bimbingan/hasil/{sesi}")
     @PreAuthorize("hasRole('SISWA')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
