@@ -32,6 +32,7 @@ export interface JawabanUser {
 
 export interface SesiLatihan {
   syncId?: string;
+  serverBacked?: boolean;
   ownerId?: string;
   idSesi: string; // e.g. #CBT-BIO-8824
   mode: ModeLatihan;

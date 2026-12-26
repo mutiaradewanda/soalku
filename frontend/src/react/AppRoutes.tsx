@@ -12,6 +12,7 @@ import { PilihLatihanPage } from "./pages/PilihLatihanPage";
 import { QuizPage } from "./pages/QuizPage";
 import { SessionResultPage } from "./pages/SessionResultPage";
 import { MentorReviewPage } from "./pages/MentorReviewPage";
+import { ProfilePage } from "./pages/ProfilePage";
 import { EvaluationPage } from "./pages/EvaluationPage";
 import { PwaInstallPrompt } from "./components/PwaInstallPrompt";
 import { PageTransition } from "./components/PageTransition";
@@ -68,6 +69,7 @@ export const AppRoutes: React.FC = () => {
 
                     {/* Protected Latihan & CBT Routes */}
                     <Route element={<ProtectedRoute allowedRoles={["sd", "smp", "sma", "guru"]} />}>
+                      <Route path="/profil" element={<ProfilePage />} />
                       <Route path="/latihan" element={<PilihLatihanPage />} />
                       <Route path="/latihan/pilih" element={<PilihLatihanPage />} />
                       <Route path="/latihan/quiz" element={<QuizPage />} />

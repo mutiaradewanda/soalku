@@ -60,6 +60,26 @@ class SessionMigrationIT {
             } finally { execute(c,"ROLLBACK");execute(c,"DROP SCHEMA "+schema+" CASCADE"); }
         }
     }
+    @Test void workspaceMigrationPreservesExistingTimedSessionsAndAllowsUntimedPractice() throws Exception {
+        String url=System.getenv("SOALKU_TEST_DATABASE_URL");
+        assertNotNull(url);assertTrue(url.matches("jdbc:postgresql://(127\\.0\\.0\\.1|localhost):[0-9]+/[a-z0-9_]+_test"));
+        String user=System.getenv().getOrDefault("SOALKU_TEST_DATABASE_USERNAME","soalku_test"),password=System.getenv().getOrDefault("SOALKU_TEST_DATABASE_PASSWORD","");
+        String schema="soalku_it_workspace_"+UUID.randomUUID().toString().replace("-","");
+        try(var c=DriverManager.getConnection(url,user,password)) {
+            execute(c,"CREATE SCHEMA "+schema);c.setSchema(schema);
+            try {
+                var old=Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration").configuration(Map.of("flyway.postgresql.transactional.lock","false")).target("8").load();old.migrate();
+                execute(c,"INSERT INTO pengguna(id,nama,email,password_hash,role,jenjang_siswa) VALUES (1,'Siswa','siswa@example.test','fixture','SISWA','SMA')");
+                execute(c,"INSERT INTO sesi_cbt_berwaktu(siswa_id,id,tingkat,mapel,subjek,daftar_soal,created_at,berakhir_at,selesai_at) VALUES(1,gen_random_uuid(),'SMA','Matematika','Aljabar','[{}]',now(),now()+interval '15 minutes',now())");
+                var latest=Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration").configuration(Map.of("flyway.postgresql.transactional.lock","false")).target("9").load();
+                assertEquals(1,latest.migrate().migrationsExecuted);
+                assertEquals(0,latest.migrate().migrationsExecuted);
+                try(var rs=c.createStatement().executeQuery("SELECT mode,berakhir_at FROM sesi_cbt_berwaktu")){assertTrue(rs.next());assertEquals("BERWAKTU",rs.getString(1));assertNotNull(rs.getTimestamp(2));}
+                execute(c,"INSERT INTO sesi_cbt_berwaktu(siswa_id,id,tingkat,mapel,subjek,daftar_soal,created_at,mode) VALUES(1,gen_random_uuid(),'SMA','Matematika','Aljabar','[{}]',now(),'ACAK')");
+                rejected(c,"23514","INSERT INTO sesi_cbt_berwaktu(siswa_id,id,tingkat,mapel,subjek,daftar_soal,created_at,mode) VALUES(1,gen_random_uuid(),'SMA','Matematika','Aljabar','[{}]',now(),'BERWAKTU')");
+            }finally{execute(c,"DROP SCHEMA "+schema+" CASCADE");}
+        }
+    }
     private static void execute(Connection c,String sql) throws SQLException { try(var st=c.createStatement()) { st.execute(sql); } }
     private static void rejected(Connection c,String state,String sql) { assertEquals(state,assertThrows(SQLException.class,()->execute(c,sql)).getSQLState()); }
 }

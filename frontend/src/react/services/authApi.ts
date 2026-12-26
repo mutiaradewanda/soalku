@@ -9,6 +9,10 @@ export interface BackendLoginRequest {
   portal: BackendPortal;
 }
 
+export interface BackendProfile {
+  identitas?: string; jenjang?: "SD"|"SMP"|"SMA"|"SEMUA"; kelas?: string; namaOrtu?: string; kontak?: string; mapel?: string; waliKelas?: boolean; kelasWali?: string; guruMapel?: boolean; mapelAjar?: string;
+}
+
 export interface BackendRegisterRequest {
   nama: string;
   email: string;
@@ -16,6 +20,7 @@ export interface BackendRegisterRequest {
   role: "SISWA" | "MENTOR";
   jenjangSiswa?: BackendStudentLevel;
   kodeUndangan?: string;
+  profil?: BackendProfile;
 }
 
 export interface BackendTokenResponse {
@@ -30,6 +35,7 @@ export interface BackendUserResponse {
   email: string;
   role: "SISWA" | "MENTOR";
   jenjangSiswa: BackendStudentLevel | null;
+  profil?: BackendProfile | null;
 }
 
 export const authApi = {
@@ -52,6 +58,10 @@ export const authApi = {
       method: "GET",
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
+  },
+
+  async profile(profil: BackendProfile, token?: string): Promise<BackendUserResponse> {
+    return apiFetch("/api/auth/me/profile", {method:"PUT", body:JSON.stringify(profil), headers:token?{Authorization:`Bearer ${token}`}:undefined});
   },
 
   logout(): void {

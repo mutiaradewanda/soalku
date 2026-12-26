@@ -6,7 +6,7 @@ interface RejectReasonModalProps {
   isOpen: boolean;
   onClose: () => void;
   soal: SoalReview | null;
-  onConfirmReject: (soalId: number, alasan: string) => void;
+  onConfirmReject: (soalId: number, alasan: string) => Promise<void>;
 }
 
 export const RejectReasonModal: React.FC<RejectReasonModalProps> = ({
@@ -17,6 +17,8 @@ export const RejectReasonModal: React.FC<RejectReasonModalProps> = ({
 }) => {
   const [alasan, setAlasan] = useState("");
 
+  const [saving,setSaving]=useState(false);
+  const [error,setError]=useState("");
   if (!isOpen || !soal) return null;
 
   const quickReasons = [
@@ -26,16 +28,19 @@ export const RejectReasonModal: React.FC<RejectReasonModalProps> = ({
     "Tingkat kesulitan tidak proporsional dengan tingkat pendidikan siswa.",
   ];
 
-  const handleConfirm = () => {
+  const handleConfirm = async () => {
+    setSaving(true);setError("");
+    try {
     const finalReason = alasan.trim() || "Ditolak oleh kurator mentor tanpa catatan spesifik.";
-    onConfirmReject(soal.id, finalReason);
+    await onConfirmReject(soal.id, finalReason);
     setAlasan("");
-    onClose();
+    onClose(); }catch(e){setError(e instanceof Error?e.message:"Gagal menolak soal.");}finally{setSaving(false);}
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150">
       <div className="max-w-md w-full bg-white border border-rose-300 rounded-3xl p-6 shadow-2xl text-slate-800 space-y-4">
+        {error && <p role="alert" className="text-red-700 text-sm">{error}</p>}
         {/* Header */}
         <div className="flex items-start justify-between border-b border-[#B8CFB3]/60 pb-3">
           <div className="flex items-center gap-3">
@@ -100,7 +105,7 @@ export const RejectReasonModal: React.FC<RejectReasonModalProps> = ({
             Batal
           </button>
           <button
-            onClick={handleConfirm}
+            disabled={saving} onClick={handleConfirm}
             className="px-5 py-2.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white flex items-center gap-1.5 shadow-sm transition"
           >
             <XCircle className="w-4 h-4" />

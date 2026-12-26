@@ -14,7 +14,7 @@ final class TimedCbtDtos {
             @NotNull BimbinganDtos.Tingkat tingkat,
             @NotBlank @Size(max = 150) String mapel,
             @NotBlank @Size(max = 255) String subjek,
-            @NotEmpty @Size(max = 50) List<@NotNull @Valid Question> daftarSoal) {}
+            @NotEmpty @Size(max = 50) List<@NotNull @Valid Question> daftarSoal, BimbinganDtos.Mode mode) {}
 
     record Option(@NotBlank @Pattern(regexp = "[A-E]") String label,
                   @NotBlank @Size(max = 5000) String teks) {}
@@ -40,8 +40,10 @@ final class TimedCbtDtos {
 
     record Finish(boolean isAutoSubmitPelanggaran, @Min(0) @Max(3) int totalPelanggaran) {}
 
+    record Weakness(Question soal, String mapel, int countSalah, Instant lastSalahAt) {}
+
     record Session(
-            UUID id, BimbinganDtos.Tingkat tingkat, String mapel, String subjek,
+            UUID id, BimbinganDtos.Tingkat tingkat, String mapel, String subjek, BimbinganDtos.Mode mode,
             List<Question> daftarSoal, Map<Long, Answer> jawaban, Instant mulaiAt,
             Instant berakhirAt, Instant serverTime, Instant selesaiAt,
             int totalPelanggaran, boolean isAutoSubmitPelanggaran) {}

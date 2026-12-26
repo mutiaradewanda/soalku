@@ -61,7 +61,7 @@ import {
 export const SdDashboard: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { materiList, deleteMateri, uploadMateri, addDefaultMathModule } = useMateri();
+  const { materiList, deleteMateri, uploadMateri, addDefaultMathModule, materiError } = useMateri();
   const { startSession } = useQuiz();
   const { getSiswaByNama, guruTerhubung, bimbinganError } = useMentor();
   const currentSiswa = user?.name ? getSiswaByNama(user.name) : undefined;
@@ -153,7 +153,7 @@ export const SdDashboard: React.FC = () => {
     }
   };
 
-  const handleStartPracticeFromMateri = (materi: Materi) => {
+  const handleStartPracticeFromMateri = async (materi: Materi) => {
     const questions: SoalQuiz[] = [];
     materi.bagianMateri.forEach((bm) => {
       (bm.generatedSoal || []).forEach((s) => {
@@ -171,8 +171,7 @@ export const SdDashboard: React.FC = () => {
       });
     });
 
-    startSession("ACAK", 10, "SD", questions, materi.mataPelajaran || materi.judul, materi.judul);
-    navigate("/latihan/quiz");
+    try { await startSession("ACAK", 10, "SD", questions, materi.mataPelajaran || materi.judul, materi.judul); navigate("/latihan/quiz"); } catch(error) { setUploadError(error instanceof Error?error.message:"Gagal memulai latihan."); }
   };
 
   return (
@@ -187,6 +186,8 @@ export const SdDashboard: React.FC = () => {
       />
 
       <div className="max-w-6xl mx-auto space-y-6">
+        {materiError && <p role="alert" className="text-sm text-rose-700">{materiError}</p>}
+        <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/latihan/pilih" className="text-sm font-semibold text-[#60795e]">Latihan bank soal</Link></div>
         <StudentDashboardHeader
           name={user?.name}
           connectedCodes={connectedCodes}
@@ -482,7 +483,7 @@ export const SdDashboard: React.FC = () => {
                       <span>Buka Modul</span>
                     </button>
                     <button
-                      onClick={() => deleteMateri(materi.id)}
+                      onClick={async () => {if(!window.confirm("Hapus modul ini?"))return;try{await deleteMateri(materi.id);}catch(error){setUploadError(error instanceof Error?error.message:"Gagal menghapus modul.");}}}
                       className="p-2 text-slate-500 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition"
                       title="Hapus Modul"
                     >
@@ -518,7 +519,7 @@ export const SdDashboard: React.FC = () => {
 const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }) => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { materiList, deleteMateri, uploadMateri, addDefaultMathModule } = useMateri();
+  const { materiList, deleteMateri, uploadMateri, addDefaultMathModule, materiError } = useMateri();
   const { startSession, startRemedialSession } = useQuiz();
   const { topikEvaluasiList, getSiswaByNama, guruTerhubung, bimbinganError } = useMentor();
   const currentSiswa = user?.name ? getSiswaByNama(user.name) : undefined;
@@ -649,7 +650,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
     }
   };
 
-  const handleStartPracticeFromMateri = (materi: Materi) => {
+  const handleStartPracticeFromMateri = async (materi: Materi) => {
     const questions: SoalQuiz[] = [];
     materi.bagianMateri.forEach((bm) => {
       (bm.generatedSoal || []).forEach((s) => {
@@ -667,8 +668,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
       });
     });
 
-    startSession("ACAK", 20, level, questions, materi.mataPelajaran || materi.judul, materi.judul);
-    navigate("/latihan/quiz");
+    try { await startSession("ACAK", 20, level, questions, materi.mataPelajaran || materi.judul, materi.judul); navigate("/latihan/quiz"); } catch(error) { setUploadError(error instanceof Error?error.message:"Gagal memulai latihan."); }
   };
 
   return (
@@ -683,6 +683,8 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
       />
 
       <div className="max-w-6xl mx-auto space-y-6">
+        {materiError && <p role="alert" className="text-sm text-rose-700">{materiError}</p>}
+        <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/latihan/pilih" className="text-sm font-semibold text-[#60795e]">Latihan bank soal</Link></div>
         <StudentDashboardHeader
           name={user?.name}
           connectedCodes={connectedCodes}
@@ -764,9 +766,9 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                 </div>
               </div>
               <button
-                onClick={() => {
+                onClick={async () => {
                   try {
-                    startRemedialSession(level, topikKelemahanAktif.namaTopik);
+                    await startRemedialSession(level, topikKelemahanAktif.namaTopik);
                     navigate("/latihan/quiz");
                   } catch (error) { setUploadError(error instanceof Error ? error.message : "Remedial belum tersedia."); }
                 }}
@@ -1091,7 +1093,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                       <span>Ringkasan & Soal AI</span>
                     </button>
                     <button
-                      onClick={() => deleteMateri(materi.id)}
+                      onClick={async () => {if(!window.confirm("Hapus modul ini?"))return;try{await deleteMateri(materi.id);}catch(error){setUploadError(error instanceof Error?error.message:"Gagal menghapus modul.");}}}
                       className="p-2 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition"
                       title="Hapus Modul"
                     >
@@ -1282,9 +1284,9 @@ export const GuruDashboard: React.FC = () => {
     }
   };
 
-  const handleQuickApprove = (soalId: number) => {
-    approveSoal(soalId, user?.name || "Bu Ratna Kumalasari, S.Pd.");
-    showToast("Soal berhasil disetujui masuk ke Bank Soal Siswa!");
+  const handleQuickApprove = async (soalId: number) => {
+    try { await approveSoal(soalId, user?.name || "Guru");
+    showToast("Soal berhasil disetujui masuk ke Bank Soal Siswa!"); } catch(error){showToast(error instanceof Error?error.message:"Gagal menyetujui soal.");}
   };
 
   const profileClass = (user as any)?.kelasWali as string | undefined;
@@ -1487,6 +1489,7 @@ export const GuruDashboard: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-2.5">
+              <Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link>
               <button
                 onClick={logout}
                 className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 border-b-2 border-b-rose-300 rounded-xl text-xs font-semibold transition shadow-sm active:translate-y-0.5"
@@ -1708,6 +1711,7 @@ export const GuruDashboard: React.FC = () => {
       )}
 
       <div className="max-w-6xl mx-auto space-y-6">
+        <div className="flex justify-end"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link></div>
         {/* Top Navbar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-4 shadow-lg shadow-black/8">
           <div className="flex items-center gap-3">
@@ -2334,8 +2338,8 @@ export const GuruDashboard: React.FC = () => {
         isOpen={!!editingSoal}
         onClose={() => setEditingSoal(null)}
         soal={editingSoal}
-        onSave={(soalId, updated) => {
-          editSoal(soalId, updated);
+        onSave={async (soalId, updated) => {
+          await editSoal(soalId, updated);
           showToast("Perubahan soal berhasil disimpan!");
         }}
       />
@@ -2345,8 +2349,8 @@ export const GuruDashboard: React.FC = () => {
         isOpen={!!rejectingSoal}
         onClose={() => setRejectingSoal(null)}
         soal={rejectingSoal}
-        onConfirmReject={(soalId, alasan) => {
-          rejectSoal(soalId, alasan, user?.name || "Bu Ratna Kumalasari, S.Pd.");
+        onConfirmReject={async (soalId, alasan) => {
+          await rejectSoal(soalId, alasan, user?.name || "Bu Ratna Kumalasari, S.Pd.");
           showToast("Soal telah ditolak.");
         }}
       />

@@ -20,6 +20,9 @@ public class AuthController {
     @PostMapping("/login")
     public TokenResponse login(@Valid @RequestBody LoginRequest request) { return auth.login(request); }
 
+    @PutMapping("/me/profile")
+    public UserResponse saveProfile(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProfileService.Profile profile) { return auth.saveProfile(Long.parseLong(jwt.getSubject()), profile); }
+
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal Jwt jwt) { return auth.me(Long.parseLong(jwt.getSubject())); }
 }

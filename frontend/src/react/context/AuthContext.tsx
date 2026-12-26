@@ -1,344 +1,60 @@
-/// <reference types="vite/client" />
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { AuthUser, BaseUser, GuruUser, LoginPayload, RegisterPayload, UserRole } from "../types/auth";
-import { authApi, BackendPortal, BackendUserResponse } from "../services/authApi";
+import { AuthUser, LoginPayload, RegisterPayload, UserRole } from "../types/auth";
+import { authApi, BackendPortal, BackendProfile, BackendUserResponse } from "../services/authApi";
 import { ApiError, clearToken, getToken, setToken } from "../services/apiClient";
 
-const isBackendUnavailable = (err: unknown): boolean => {
-  return err instanceof ApiError && [0, 404, 405, 408, 502, 503, 504].includes(err.status);
-};
-
-function canUseLocalSession(err: unknown): boolean {
-  if (!isBackendUnavailable(err)) return false;
-  if (import.meta.env.DEV) return true;
-  if (err instanceof ApiError && err.code === "API_NOT_CONFIGURED") throw err;
-  if (err instanceof ApiError && (err.status === 504 || err.status === 408)) {
-    throw new Error("Server sedang bangun dari mode hemat (cold start). Tunggu beberapa detik lalu klik Masuk lagi.");
-  }
-  throw new Error("Layanan akun SoalKu belum dapat dihubungi. Coba lagi nanti.");
-}
-
 interface AuthContextType {
-  user: AuthUser | null;
-  isAuthenticated: boolean;
-  isCheckingSession: boolean;
-  login: (payload: LoginPayload) => Promise<AuthUser>;
-  register: (payload: RegisterPayload) => Promise<AuthUser>;
-  logout: () => void;
-  getDashboardRoute: (role: UserRole) => string;
+  user: AuthUser | null; isAuthenticated: boolean; isCheckingSession: boolean;
+  login: (payload:LoginPayload)=>Promise<AuthUser>; register:(payload:RegisterPayload)=>Promise<AuthUser>;
+  logout:()=>void; getDashboardRoute:(role:UserRole)=>string; updateProfile:(profile:BackendProfile)=>Promise<void>;
 }
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
-
-const USERS_STORAGE_KEY = "soalku_registered_users";
-
-const saveRegisteredProfile = (identifier: string, user: AuthUser) => {
-  try {
-    const raw = localStorage.getItem(USERS_STORAGE_KEY);
-    const map = raw ? JSON.parse(raw) : {};
-    map[identifier.toLowerCase().trim()] = { ...user, token: "" };
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // Ignore storage errors
-  }
-};
-
-const getRegisteredProfile = (identifier: string): AuthUser | null => {
-  try {
-    const raw = localStorage.getItem(USERS_STORAGE_KEY);
-    const map: Record<string, AuthUser> = raw ? JSON.parse(raw) : {};
-    const key = identifier.toLowerCase().trim();
-    if (map[key]) return map[key];
-    return (
-      Object.values(map).find((u) => {
-        if (!u) return false;
-        if (u.name?.toLowerCase().trim() === key) return true;
-        if (u.role === "guru") {
-          return (
-            u.email?.toLowerCase().trim() === key ||
-            u.nuptkOrNip?.toLowerCase().trim() === key
-          );
-        }
-        return (
-          u.nisn?.toLowerCase().trim() === key ||
-          ("contact" in u && u.contact?.toLowerCase().trim() === key)
-        );
-      }) || null
-    );
-  } catch {
-    return null;
-  }
-};
-
-const portals: Record<UserRole, BackendPortal> = {
-  sd: "SD",
-  smp: "SMP",
-  sma: "SMA",
-  guru: "GURU",
-};
-
-function accountRole(account: BackendUserResponse): UserRole | null {
-  if (account.role === "MENTOR") return "guru";
-  if (account.jenjangSiswa === "SD") return "sd";
-  if (account.jenjangSiswa === "SMP") return "smp";
-  if (account.jenjangSiswa === "SMA") return "sma";
-  return null;
+const AuthContext=createContext<AuthContextType|undefined>(undefined);
+const portals:Record<UserRole,BackendPortal>={sd:"SD",smp:"SMP",sma:"SMA",guru:"GURU"};
+function accountRole(a:BackendUserResponse):UserRole|null {return a.role==="MENTOR"?"guru":a.jenjangSiswa?a.jenjangSiswa.toLowerCase() as UserRole:null;}
+function profileFromLegacy(user:AuthUser):BackendProfile {
+  if(user.role==="guru")return {identitas:user.nuptkOrNip,jenjang:user.jenjang,mapel:user.subject,waliKelas:user.isWaliKelas,kelasWali:user.kelasWali,guruMapel:user.isGuruMapel,mapelAjar:user.mapelAjar};
+  return {identitas:user.nisn,jenjang:portals[user.role] as "SD"|"SMP"|"SMA",kelas:user.grade,...(user.role==="sd"?{namaOrtu:user.parentName}:{kontak:user.contact})};
 }
-
-function sessionProfile(
-  base: BaseUser,
-  identifier: string,
-  email: string,
-  saved: AuthUser | null,
-  mentorLevel?: GuruUser["jenjang"],
-): AuthUser {
-  if (saved?.role === base.role && saved.id === base.id) {
-    return { ...saved, id: base.id, name: base.name, token: base.token, portalVerified: base.portalVerified };
-  }
-  switch (base.role) {
-    case "sd":
-      return { ...base, role: "sd", nisn: identifier, grade: "Kelas 4 SD", parentName: "-" };
-    case "smp":
-      return { ...base, role: "smp", nisn: identifier, grade: "Kelas 8 SMP", contact: email };
-    case "sma":
-      return { ...base, role: "sma", nisn: identifier, grade: "Kelas 10 SMA", contact: email };
-    case "guru":
-      return { ...base, role: "guru", nuptkOrNip: identifier, subject: "Guru Pembimbing", jenjang: mentorLevel ?? "SD", email };
-  }
+function legacyProfiles():AuthUser[]{try{return Object.values(JSON.parse(localStorage.getItem("soalku_registered_users")||"{}"));}catch{return [];}}
+function matchingLegacy(account:BackendUserResponse):AuthUser|undefined {return legacyProfiles().find(p=>p.id===String(account.id)&&p.role===accountRole(account));}
+function profileFromAccount(account:BackendUserResponse,token:string):AuthUser {
+  const role=accountRole(account);if(!role)throw new Error("Jenjang akun belum ditetapkan.");const p=account.profil;
+  const base={id:String(account.id),name:account.nama,token,portalVerified:true,profileComplete:Boolean(p)};
+  if(role==="guru")return {...base,role,nuptkOrNip:p?.identitas||"",subject:p?.mapel||"Guru Pembimbing",email:account.email,jenjang:p?.jenjang||"SD",isWaliKelas:p?.waliKelas,kelasWali:p?.kelasWali,isGuruMapel:p?.guruMapel,mapelAjar:p?.mapelAjar};
+  const student={...base,nisn:p?.identitas||"",grade:p?.kelas|| (role==="sd"?"Kelas 4 SD":role==="smp"?"Kelas 8 SMP":"Kelas 10 SMA")};
+  return role==="sd"?{...student,role,parentName:p?.namaOrtu||""}:{...student,role,contact:p?.kontak||account.email};
 }
-
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<AuthUser | null>(() => {
-    try {
-      const saved = localStorage.getItem("soalku_auth_user");
-      const token = getToken();
-      if (import.meta.env.PROD && token?.startsWith("local_token_")) {
-        clearToken();
-        return null;
-      }
-      return saved && token ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
-
-  const [isCheckingSession, setIsCheckingSession] = useState(() =>
-    Boolean(user && !getToken()?.startsWith("local_token_"))
-  );
-
-  useEffect(() => {
-    if (user) {
-      localStorage.setItem("soalku_auth_user", JSON.stringify(user));
-    } else {
-      localStorage.removeItem("soalku_auth_user");
-    }
-  }, [user]);
-
-  useEffect(() => {
-    const token = getToken();
-    const cached = user;
-    if (!cached || !token || token.startsWith("local_token_")) return;
-
-    let active = true;
-    authApi.me(token).then((account) => {
-      if (!active || getToken() !== token) return;
-      const role = accountRole(account);
-      if (!role || String(account.id) !== cached.id) {
-        clearToken();
-        setUser(null);
-        return;
-      }
-      setUser(sessionProfile(
-        { id: String(account.id), name: account.nama, role, token, portalVerified: true },
-        account.email, account.email, cached,
-      ));
-    }).catch((error) => {
-      const currentToken = getToken();
-      if (!active || (currentToken !== null && currentToken !== token)) return;
-      if ((error instanceof ApiError && [401, 403, 409].includes(error.status)) || !cached.portalVerified) {
-        clearToken();
-        setUser(null);
-      } else {
-        console.warn("Gagal memeriksa sesi akun.", error);
-      }
-    }).finally(() => {
-      if (active) setIsCheckingSession(false);
-    });
-    return () => { active = false; };
-  }, []);
-
-  const getDashboardRoute = (role: UserRole): string => {
-    switch (role) {
-      case "sd":
-        return "/dashboard/sd";
-      case "smp":
-        return "/dashboard/smp";
-      case "sma":
-        return "/dashboard/sma";
-      case "guru":
-        return "/dashboard/guru";
-    }
-  };
-
-  const login = async (payload: LoginPayload): Promise<AuthUser> => {
-    const identifier = payload.identifier.trim();
-    const savedProfile = getRegisteredProfile(identifier);
-    const savedEmail = savedProfile?.role === "guru"
-      ? savedProfile.email
-      : savedProfile && savedProfile.role !== "sd" && savedProfile.contact?.includes("@")
-        ? savedProfile.contact
-        : undefined;
-    const email = identifier.includes("@") ? identifier
-      : savedEmail ?? `${identifier}@${payload.role === "guru" ? "guru" : "siswa"}.soalku.id`;
-
-    let loggedInUser: AuthUser;
-    try {
-      const { accessToken } = await authApi.login({ email, password: payload.password, portal: portals[payload.role] });
-      const account = await authApi.me(accessToken);
-      const role = accountRole(account);
-      if (role !== payload.role) throw new Error("Pilih portal yang sesuai dengan akun Anda.");
-      loggedInUser = sessionProfile(
-        { id: String(account.id), name: account.nama, role, token: accessToken, portalVerified: true },
-        identifier, account.email, savedProfile, payload.jenjang,
-      );
-    } catch (error) {
-      if (!canUseLocalSession(error)) throw error;
-      if (!savedProfile || !savedProfile.id.startsWith("usr_") || savedProfile.role !== payload.role) {
-        throw new Error("Layanan login SoalKu belum dapat dihubungi. Coba lagi nanti.");
-      }
-      loggedInUser = { ...savedProfile, token: "local_token_" + Math.random().toString(36).substring(2) };
-    }
-
-    setToken(loggedInUser.token);
-    setUser(loggedInUser);
-    return loggedInUser;
-  };
-
-  const register = async (payload: RegisterPayload): Promise<AuthUser> => {
-    let email = "";
-    let name = "";
-    if (payload.role === "sd") {
-      name = payload.fullName;
-      email = `${payload.nisn}@siswa.soalku.id`;
-    } else if (payload.role === "smp" || payload.role === "sma") {
-      name = payload.fullName;
-      email = payload.contact.includes("@") ? payload.contact : `${payload.nisn}@siswa.soalku.id`;
-    } else {
-      name = payload.fullNameWithTitle;
-      email = payload.email;
-    }
-
-    let id = "usr_" + Date.now();
-    let accessToken = "";
-    let portalVerified = false;
-    const portal = portals[payload.role];
-    try {
-      const registered = await authApi.register({
-        nama: name,
-        email,
-        password: payload.password,
-        role: portal === "GURU" ? "MENTOR" : "SISWA",
-        jenjangSiswa: portal === "GURU" ? undefined : portal,
-      });
-      if (accountRole(registered) !== payload.role) throw new Error("Jenjang pendaftaran belum terverifikasi.");
-      const loginRes = await authApi.login({ email, password: payload.password, portal });
-      id = String(registered.id);
-      accessToken = loginRes.accessToken;
-      portalVerified = true;
-    } catch (err: any) {
-      if (!canUseLocalSession(err)) {
-        throw err;
-      }
-      console.warn("Backend register unavailable, using local fallback session:", err);
-      accessToken = "local_token_" + Math.random().toString(36).substring(2);
-    }
-    setToken(accessToken);
-    const base = { id, token: accessToken, portalVerified };
-
-    let newUser: AuthUser;
-    if (payload.role === "sd") {
-      newUser = {
-        ...base,
-        role: "sd",
-        name: payload.fullName,
-        nisn: payload.nisn,
-        grade: payload.grade,
-        parentName: payload.parentName,
-      };
-      saveRegisteredProfile(email, newUser);
-      saveRegisteredProfile(payload.nisn, newUser);
-    } else if (payload.role === "smp") {
-      newUser = {
-        ...base,
-        role: "smp",
-        name: payload.fullName,
-        nisn: payload.nisn,
-        grade: payload.grade,
-        contact: payload.contact,
-      };
-      saveRegisteredProfile(email, newUser);
-      saveRegisteredProfile(payload.nisn, newUser);
-    } else if (payload.role === "sma") {
-      newUser = {
-        ...base,
-        role: "sma",
-        name: payload.fullName,
-        nisn: payload.nisn,
-        grade: payload.grade,
-        contact: payload.contact,
-      };
-      saveRegisteredProfile(email, newUser);
-      saveRegisteredProfile(payload.nisn, newUser);
-    } else {
-      newUser = {
-        ...base,
-        role: "guru",
-        name: payload.fullNameWithTitle,
-        nuptkOrNip: payload.nipOrNuptk,
-        subject: payload.subject,
-        email: payload.email,
-        jenjang: payload.jenjang || "SMP",
-        isWaliKelas: payload.isWaliKelas,
-        kelasWali: payload.kelasWali,
-        isGuruMapel: payload.isGuruMapel,
-        mapelAjar: payload.mapelAjar,
-      };
-      saveRegisteredProfile(email, newUser);
-      saveRegisteredProfile(payload.nipOrNuptk, newUser);
-      saveRegisteredProfile(payload.fullNameWithTitle, newUser);
-    }
-
-    setUser(newUser);
-    return newUser;
-  };
-
-  const logout = () => {
-    authApi.logout();
-    setUser(null);
-    localStorage.removeItem("soalku_auth_user");
-  };
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        isAuthenticated: !!user && !isCheckingSession,
-        isCheckingSession,
-        login,
-        register,
-        logout,
-        getDashboardRoute,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
-};
-
-export const useAuth = () => {
-  const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error("useAuth harus digunakan di dalam AuthProvider");
+async function hydrate(account:BackendUserResponse,token:string,cache?:AuthUser|null) {
+  if(!account.profil){const candidate=matchingLegacy(account)??(cache?.id===String(account.id)&&cache.role===accountRole(account)?cache:undefined);
+    // Only migrate a profile if account identity was verified by the backend.
+    if(candidate && !candidate.profileComplete){try{account=await authApi.profile(profileFromLegacy(candidate),token);}catch(error){console.warn("Profil lama belum dapat dimigrasi; lengkapi profil di dasbor.",error);}}
   }
-  return context;
+  return profileFromAccount(account,token);
+}
+export const AuthProvider:React.FC<{children:React.ReactNode}>=({children})=>{
+  const [user,setUser]=useState<AuthUser|null>(null);
+  const [isCheckingSession,setChecking]=useState(Boolean(getToken()));
+  useEffect(()=>{let active=true;const token=getToken();if(!token||token.startsWith("local_token_")){if(token)clearToken();setChecking(false);return;}
+    let cache:AuthUser|null=null;try{cache=JSON.parse(localStorage.getItem("soalku_auth_user")||"null");}catch{}
+    authApi.me(token).then(a=>hydrate(a,token,cache)).then(u=>{if(active&&getToken()===token)setUser(u);}).catch(error=>{if(active&&getToken()===token){if(error instanceof ApiError&&[401,403,409].includes(error.status))clearToken();console.warn("Sesi belum dapat diverifikasi.",error);}}).finally(()=>{if(active)setChecking(false);});return()=>{active=false;};
+  },[]);
+  // Keep only the JWT in browser storage; profile lives in the authenticated database.
+  useEffect(()=>{if(user?.profileComplete)localStorage.removeItem("soalku_auth_user");},[user]);
+  const login=async(p:LoginPayload)=>{
+    const identifier=p.identifier.trim();const legacy=legacyProfiles().find(u=>u.role===p.role&&(u.role==="guru"?(u.nuptkOrNip===identifier||u.name===identifier||u.email===identifier):u.nisn===identifier));
+    const email=identifier.includes("@")?identifier:legacy?.role==="guru"?legacy.email:legacy&&legacy.role!=="sd"&&legacy.contact.includes("@")?legacy.contact:identifier;
+    const {accessToken}=await authApi.login({email,password:p.password,portal:portals[p.role]});
+    const a=await authApi.me(accessToken);if(accountRole(a)!==p.role)throw new Error("Pilih portal yang sesuai akun Anda.");
+    const u=await hydrate(a,accessToken);setToken(accessToken);setUser(u);return u;
+  };
+  const register=async(p:RegisterPayload)=>{
+    const guru=p.role==="guru";const email=guru?p.email:p.role==="sd"||!p.contact.includes("@")?`${p.nisn}@siswa.soalku.id`:p.contact;
+    const profil:BackendProfile=guru?{identitas:p.nipOrNuptk,jenjang:p.jenjang,mapel:p.subject,waliKelas:p.isWaliKelas,kelasWali:p.kelasWali,guruMapel:p.isGuruMapel,mapelAjar:p.mapelAjar}:{identitas:p.nisn,jenjang:portals[p.role] as "SD"|"SMP"|"SMA",kelas:p.grade,...(p.role==="sd"?{namaOrtu:p.parentName}:{kontak:p.contact})};
+    const a=await authApi.register({nama:guru?p.fullNameWithTitle:p.fullName,email,password:p.password,role:guru?"MENTOR":"SISWA",jenjangSiswa:guru?undefined:portals[p.role] as "SD"|"SMP"|"SMA",profil});
+    const result=await authApi.login({email,password:p.password,portal:portals[p.role]});const u=profileFromAccount(a,result.accessToken);setToken(result.accessToken);setUser(u);return u;
+  };
+  const updateProfile=async(profile:BackendProfile)=>{if(!user)throw new Error("Masuk kembali.");const token=user.token;const a=await authApi.profile(profile,token);if(getToken()!==token)throw new Error("Akun telah berubah.");setUser(profileFromAccount(a,token));};
+  const logout=()=>{authApi.logout();setUser(null);localStorage.removeItem("soalku_auth_user");};
+  return <AuthContext.Provider value={{user,isAuthenticated:!!user&&!isCheckingSession,isCheckingSession,login,register,logout,getDashboardRoute:r=>`/dashboard/${r}`,updateProfile}}>{children}</AuthContext.Provider>;
 };
+export function useAuth(){const value=useContext(AuthContext);if(!value)throw new Error("useAuth harus digunakan di dalam AuthProvider");return value;}

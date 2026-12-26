@@ -1,5 +1,6 @@
 import { Materi, BagianMateri, SoalMateri, TingkatMateri } from "../types/materi";
 import { SoalReview } from "../types/mentor";
+import { bimbinganApi } from "./bimbinganApi";
 import { apiFetch, getToken } from "./apiClient";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 import {
@@ -15,13 +16,8 @@ class CurriculumValidationError extends Error {
   }
 }
 
-export const getGeminiApiKey = (): string => {
-  try {
-    const local = localStorage.getItem("soalku_gemini_api_key");
-    if (local && local.trim().length > 0) return local.trim();
-  } catch {}
-  return (import.meta as any).env?.VITE_GEMINI_API_KEY || "";
-};
+// Production AI calls go through the authenticated server only.
+export const getGeminiApiKey = (): string => "";
 
 const envModel = (import.meta as any).env?.VITE_GEMINI_MODEL;
 const GEMINI_MODELS = Array.from(
@@ -190,15 +186,10 @@ export const extractAndProcessDocument = async (
   // PRE-AI GATE: Validasi Batasan Materi/Bab dari Guru Sebelum Masuk Sistem AI
   // =========================================================================
   let activeBabRestriction: string | undefined;
-  try {
-    const rawConnected = localStorage.getItem("soalku_connected_teacher");
-    if (rawConnected) {
-      const parsedConnected = JSON.parse(rawConnected);
-      if (parsedConnected?.targetBab && typeof parsedConnected.targetBab === "string") {
-        activeBabRestriction = parsedConnected.targetBab.trim();
-      }
-    }
-  } catch {}
+  if (getToken()) {
+    const teachers=await bimbinganApi.guru();
+    activeBabRestriction=teachers.find(t=>t.targetBab&&(t.targetTingkat===tingkat||t.targetTingkat==="SEMUA"))?.targetBab?.trim();
+  }
 
   if (activeBabRestriction && detectedText && detectedText.length > 50) {
     const escapedBab = activeBabRestriction.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

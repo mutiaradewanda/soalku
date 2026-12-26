@@ -29,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -194,10 +196,67 @@ class TimedCbtIT {
         assertEquals("Pelajari fungsi kuadrat kembali", students.get(0).path("catatanGuru").asText());
     }
 
+    @Test
+    void untimedSessionPersistsAndRemediationResolvesAfterCorrectAnswer() throws Exception {
+        var payload = ((com.fasterxml.jackson.databind.node.ObjectNode)json.readTree(QUESTIONS)).put("mode","ACAK").toString();
+        UUID first = UUID.randomUUID();
+        JsonNode created = body(write("/"+first,student,payload,200));
+        assertEquals("ACAK",created.path("mode").asText());
+        assertEquals(true,created.path("berakhirAt").isNull());
+        when(clock.instant()).thenReturn(start.plusSeconds(3600));
+        write("/"+first+"/jawaban/11",student,"{\"selectedOpsiIndex\":1}",204);
+        assertEquals(first.toString(),body(read("/aktif",student,200)).path("id").asText());
+        write("/"+first+"/selesai",student,"{}",200);
+        assertEquals(1,body(read("/kelemahan",student,200)).size());
+        assertEquals(0,body(read("/kelemahan",otherStudent,200)).size());
+        UUID second=UUID.randomUUID();
+        write("/"+second,student,payload,200);
+        write("/"+second+"/jawaban/11",student,"{\"selectedOpsiIndex\":0}",204);
+        when(clock.instant()).thenReturn(start.plusSeconds(3601));
+        write("/"+second+"/selesai",student,"{}",200);
+        assertEquals(0,body(read("/kelemahan",student,200)).size());
+    }
+
+    @Test
+    void personalProfileAndModuleAreScopedToAccount() throws Exception {
+        String profile="{\"identitas\":\"1122334455\",\"jenjang\":\"SMA\",\"kelas\":\"Kelas 11 SMA\"}";
+        http.perform(put("/api/auth/me/profile").header("Authorization","Bearer "+student)
+            .contentType(MediaType.APPLICATION_JSON).content(profile)).andExpect(status().isOk());
+        JsonNode account=body(http.perform(get("/api/auth/me").header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn());
+        assertEquals("Kelas 11 SMA",account.at("/profil/kelas").asText());
+        String module="{\"id\":1,\"judul\":\"Aljabar\",\"tingkat\":\"SMA\",\"mataPelajaran\":\"Matematika\",\"bagianMateri\":[]}";
+        http.perform(put("/api/siswa/modul/1").header("Authorization","Bearer "+student).contentType(MediaType.APPLICATION_JSON).content(module)).andExpect(status().isOk());
+        assertEquals(1,body(http.perform(get("/api/siswa/modul").header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
+        assertEquals(0,body(http.perform(get("/api/siswa/modul").header("Authorization","Bearer "+otherStudent)).andExpect(status().isOk()).andReturn()).size());
+        http.perform(get("/api/siswa/modul").header("Authorization","Bearer "+mentor)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void approvedTeacherBankIsRestrictedToConnectedStudentAndReviewIsServerOwned() throws Exception {
+        long guruId=account(Role.MENTOR);
+        String guru=jwt.issue(guruId,Role.MENTOR).accessToken();
+        UUID ticket=UUID.randomUUID();
+        jdbc.update("INSERT INTO tiket_bimbingan(id,kode,guru_id,tingkat,tipe,mapel) VALUES (?,?,?,'SMA','GURU_MAPEL','Matematika')",ticket,"QA-"+ticket,guruId);
+        jdbc.update("INSERT INTO relasi_bimbingan(tiket_id,siswa_id,tingkat,kelas) VALUES (?,?,'SMA','Kelas 10')",ticket,studentId);
+        String question="""
+          [{"id":123,"tingkat":"SMA","mataPelajaran":"Matematika","topik":"Aljabar","modulAsal":"Modul","pertanyaan":"1+1?","opsi":[{"label":"A","teks":"2","isBenar":true},{"label":"B","teks":"3","isBenar":false}],"pembahasan":"Dua","tingkatKesulitan":"MUDAH","tanggalDibuat":"2026-12-26","statusReview":"DISETUJUI"}]
+          """;
+        String path="/api/mentor/bank-soal";
+        JsonNode added=body(http.perform(post(path).header("Authorization","Bearer "+guru).contentType(MediaType.APPLICATION_JSON).content(question)).andExpect(status().isOk()).andReturn());
+        assertEquals("MENUNGGU",added.get(0).path("statusReview").asText());
+        http.perform(post(path+"/review").header("Authorization","Bearer "+mentor).contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[123],\"status\":\"DISETUJUI\"}")).andExpect(status().isNotFound());
+        http.perform(post(path+"/review").header("Authorization","Bearer "+guru).contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[123],\"status\":\"DISETUJUI\"}")).andExpect(status().isOk());
+        String approved="/api/siswa/bank-soal";
+        assertEquals(1,body(http.perform(get(approved).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
+        assertEquals(0,body(http.perform(get(approved).header("Authorization","Bearer "+otherStudent)).andExpect(status().isOk()).andReturn()).size());
+        jdbc.update("UPDATE tiket_bimbingan SET dicabut=TRUE WHERE id=?",ticket);
+        assertEquals(0,body(http.perform(get(approved).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
+    }
+
     private long account(Role role) {
         return jdbc.queryForObject(
-                "INSERT INTO pengguna(nama,email,password_hash,role) VALUES ('CBT test',?,'fixture',?) RETURNING id",
-                Long.class, UUID.randomUUID() + "@example.test", role.name());
+                "INSERT INTO pengguna(nama,email,password_hash,role,jenjang_siswa) VALUES ('CBT test',?,'fixture',?,?) RETURNING id",
+                Long.class, UUID.randomUUID() + "@example.test", role.name(), role == Role.SISWA ? "SMA" : null);
     }
 
     private MvcResult write(String path, String token, String payload, int code) throws Exception {

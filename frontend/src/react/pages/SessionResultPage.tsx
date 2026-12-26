@@ -43,7 +43,7 @@ export const SessionResultPage: React.FC = () => {
   const ownerId = user && user.role !== "guru" && currentSession?.ownerId === user.id ? user.id : undefined;
   const syncId = currentSession?.status === "SELESAI" ? currentSession.syncId : undefined;
   const canSync = Boolean(ownerId && syncId);
-  const alreadySaved = currentSession?.waktuBerakhir !== undefined && currentSession.status === "SELESAI";
+  const alreadySaved = currentSession?.serverBacked === true && currentSession.status === "SELESAI";
 
   useEffect(() => {
     if (!ownerId || !syncId || !currentSession || alreadySaved) return;
@@ -406,8 +406,8 @@ export const SessionResultPage: React.FC = () => {
 
           {!isLulus ? (
             <button
-              onClick={() => {
-                try { startRemedialSession(currentSession.tingkat, currentSession.daftarSoal[0]?.topik || currentSession.mapel); navigate("/latihan/quiz"); }
+              onClick={async () => {
+                try { await startRemedialSession(currentSession.tingkat, currentSession.daftarSoal[0]?.topik || currentSession.mapel); navigate("/latihan/quiz"); }
                 catch (error) { setRestartError(error instanceof Error ? error.message : "Remedial belum tersedia."); }
               }}
               className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-[#84A282]/20 transition"

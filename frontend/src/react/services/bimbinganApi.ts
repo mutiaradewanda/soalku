@@ -86,6 +86,7 @@ export const bimbinganApi = {
       method: "POST",
       body: JSON.stringify({ kode, tingkat, kelas }),
     }),
+  putuskan: (kode: string) => apiFetch<void>(`/api/siswa/bimbingan/guru/${encodeURIComponent(kode)}`, {method:"DELETE"}),
   riwayat: () => semuaHalaman<Hasil>("/api/siswa/bimbingan/hasil"),
   catatan: () => semuaHalaman<Catatan>("/api/siswa/bimbingan/catatan"),
   simpanCatatan: (id: string, catatan: string) => apiFetch<void>(`/api/mentor/bimbingan/siswa/${encodeURIComponent(id)}/catatan`, {method: "PUT", body: JSON.stringify({catatan})}),

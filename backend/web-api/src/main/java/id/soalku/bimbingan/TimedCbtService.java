@@ -55,9 +55,9 @@ class TimedCbtService {
 
     @Transactional(timeout = 5)
     public Session start(long student, UUID id, Start request) {
-        if (users.lockForSessionStart(student).filter(user -> user.getRole() == Role.SISWA).isEmpty()) {
-            throw new Failure(HttpStatus.FORBIDDEN, "FORBIDDEN", "Akun siswa aktif diperlukan.");
-        }
+        var account = users.lockForSessionStart(student).filter(user -> user.getRole() == Role.SISWA).orElseThrow(() -> new Failure(HttpStatus.FORBIDDEN, "FORBIDDEN", "Akun siswa aktif diperlukan."));
+        if (account.getJenjangSiswa() == null || !account.getJenjangSiswa().name().equals(request.tingkat().name())) throw invalid("Jenjang sesi tidak sesuai akun siswa.");
+        var mode = request.mode() == null ? BimbinganDtos.Mode.BERWAKTU : request.mode();
         var existing = jdbc.query(BY_ID, this::read, student, id).stream().findFirst().or(() -> active(student));
         if (existing.isPresent()) return existing.get();
 
@@ -71,10 +71,10 @@ class TimedCbtService {
         if (request.tingkat() == BimbinganDtos.Tingkat.SEMUA) throw invalid("Pilih jenjang siswa.");
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         jdbc.update("""
-                INSERT INTO sesi_cbt_berwaktu(siswa_id,id,tingkat,mapel,subjek,daftar_soal,created_at,berakhir_at)
-                VALUES (?,?,?,?,?,CAST(? AS jsonb),?,?)
+                INSERT INTO sesi_cbt_berwaktu(siswa_id,id,tingkat,mapel,subjek,daftar_soal,created_at,berakhir_at,mode)
+                VALUES (?,?,?,?,?,CAST(? AS jsonb),?,?,?)
                 """, student, id, request.tingkat().name(), request.mapel().strip(), request.subjek().strip(),
-                encode(request.daftarSoal()), Timestamp.from(now), Timestamp.from(now.plus(DURATION)));
+                encode(request.daftarSoal()), Timestamp.from(now), mode == BimbinganDtos.Mode.BERWAKTU ? Timestamp.from(now.plus(DURATION)) : null, mode.name());
         log.atInfo().addKeyValue("event", "cbt.started").addKeyValue("session_id", id)
                 .addKeyValue("student_id", student).log("Timed CBT session started");
         return get(student, id);
@@ -83,6 +83,10 @@ class TimedCbtService {
     public Optional<Session> active(long student) {
         return jdbc.query(OWNED_SESSIONS + " AND s.selesai_at IS NULL",
                 this::read, student).stream().findFirst();
+    }
+
+    public Optional<Session> latest(long student) {
+        return jdbc.query(OWNED_SESSIONS + " AND s.selesai_at IS NOT NULL ORDER BY s.selesai_at DESC,s.id DESC LIMIT 1",this::read,student).stream().findFirst();
     }
 
     public Session get(long student, UUID id) {
@@ -95,7 +99,7 @@ class TimedCbtService {
         if (session.selesaiAt() != null) {
             throw new Failure(HttpStatus.CONFLICT, "CBT_FINISHED", "Sesi CBT sudah dikumpulkan.");
         }
-        if (!clock.instant().isBefore(session.berakhirAt())) {
+        if (session.berakhirAt()!=null && !clock.instant().isBefore(session.berakhirAt())) {
             throw new Failure(HttpStatus.CONFLICT, "CBT_EXPIRED", "Waktu pengerjaan CBT telah berakhir.");
         }
 
@@ -127,16 +131,32 @@ class TimedCbtService {
         String topic = session.daftarSoal().getFirst().topik().strip();
         int topicLength = topic.codePointCount(0, topic.length());
         if (topicLength > 255) topic = topic.substring(0, topic.offsetByCodePoints(0, 255));
-        mentoring.hasil(student, id.toString(), new BimbinganDtos.SimpanHasil(session.tingkat(),
-                BimbinganDtos.Mode.BERWAKTU, session.mapel(), topic, session.daftarSoal().size(), correct));
+        mentoring.hasilServer(student, id.toString(), new BimbinganDtos.SimpanHasil(session.tingkat(),
+                session.mode(), session.mapel(), topic, session.daftarSoal().size(), correct));
         jdbc.update("""
                 UPDATE sesi_cbt_berwaktu SET selesai_at=?, total_pelanggaran=?, auto_submit_pelanggaran=?
                 WHERE siswa_id=? AND id=?
-                """, Timestamp.from(clock.instant()), request.totalPelanggaran(),
-                request.isAutoSubmitPelanggaran(), student, id);
+                """, Timestamp.from(clock.instant()), session.mode()==BimbinganDtos.Mode.BERWAKTU ? request.totalPelanggaran() : 0,
+                session.mode()==BimbinganDtos.Mode.BERWAKTU && request.isAutoSubmitPelanggaran(), student, id);
         log.atInfo().addKeyValue("event", "cbt.finished").addKeyValue("session_id", id)
                 .addKeyValue("student_id", student).log("Timed CBT session finished");
         return get(student, id);
+    }
+
+    public List<Weakness> weaknesses(long student) {
+        return jdbc.query("""
+            WITH attempts AS (
+                SELECT q.value AS soal,s.mapel,s.tingkat,s.selesai_at,s.id,
+                       COALESCE((s.jawaban -> (q.value->>'id') ->> 'selectedOpsiIndex')::integer = (q.value->>'kunciJawabanIndex')::integer,FALSE) AS benar,
+                       lower(btrim(q.value->>'pertanyaan')) AS prompt
+                FROM sesi_cbt_berwaktu s CROSS JOIN LATERAL jsonb_array_elements(s.daftar_soal) q
+                WHERE s.siswa_id=? AND s.selesai_at IS NOT NULL
+            ), ranked AS (
+                SELECT *,row_number() OVER(PARTITION BY tingkat,lower(mapel),prompt ORDER BY selesai_at DESC,id DESC) AS rn,
+                    count(*) FILTER(WHERE NOT benar) OVER(PARTITION BY tingkat,lower(mapel),prompt) AS salah
+                FROM attempts
+            ) SELECT soal,mapel,salah,selesai_at FROM ranked WHERE rn=1 AND NOT benar ORDER BY selesai_at DESC LIMIT 500
+            """,(r,n)->{try{return new Weakness(json.readValue(r.getString("soal"),Question.class),r.getString("mapel"),r.getInt("salah"),r.getTimestamp("selesai_at").toInstant());}catch(JsonProcessingException e){throw new SQLException("Invalid stored remedial question",e);}},student);
     }
 
     private Session find(long student, UUID id, boolean lock) {
@@ -148,10 +168,11 @@ class TimedCbtService {
     private Session read(ResultSet row, int ignored) throws SQLException {
         try {
             Timestamp finished = row.getTimestamp("selesai_at");
+            Timestamp deadline = row.getTimestamp("berakhir_at");
             return new Session(row.getObject("id", UUID.class), BimbinganDtos.Tingkat.valueOf(row.getString("tingkat")),
-                    row.getString("mapel"), row.getString("subjek"), json.readValue(row.getString("daftar_soal"), QUESTIONS),
+                    row.getString("mapel"), row.getString("subjek"), BimbinganDtos.Mode.valueOf(row.getString("mode")), json.readValue(row.getString("daftar_soal"), QUESTIONS),
                     json.readValue(row.getString("jawaban"), ANSWERS), row.getTimestamp("created_at").toInstant(),
-                    row.getTimestamp("berakhir_at").toInstant(), clock.instant(),
+                    deadline == null ? null : deadline.toInstant(), clock.instant(),
                     finished == null ? null : finished.toInstant(), row.getInt("total_pelanggaran"),
                     row.getBoolean("auto_submit_pelanggaran"));
         } catch (JsonProcessingException error) {
