@@ -58,9 +58,11 @@ export const SessionResultPage: React.FC = () => {
     return () => { active = false; };
   }, [ownerId, syncId, currentSession, retry, alreadySaved]);
 
-  // Standar KKM 70: Nilai 70 ke atas dinyatakan tuntas / lulus remedial
+  // KKM sesi: jangan mengklaim penutupan remedial atau sinkronisasi guru tanpa bukti.
   const skor = currentSession?.skor || 0;
   const isLulus = skor >= 70;
+  const isRemedial = currentSession?.subjek.startsWith("Remedial ") === true;
+  const resultSaved = alreadySaved || (canSync && syncStatus === "saved");
 
   useEffect(() => {
     if (alreadySaved && ownerId && syncId) notifyBimbinganChanged();
@@ -163,7 +165,7 @@ export const SessionResultPage: React.FC = () => {
           </div>
         )}
 
-        {/* Status Kelulusan Remedial Box */}
+        {/* Status nilai sesi */}
         {isLulus ? (
           <div className="rounded-2xl bg-emerald-50 border border-emerald-300 p-4 sm:p-5 flex items-start gap-3.5 shadow-sm">
             <div className="w-10 h-10 rounded-xl bg-emerald-100 border border-emerald-300 flex items-center justify-center text-emerald-700 shrink-0">
@@ -171,10 +173,10 @@ export const SessionResultPage: React.FC = () => {
             </div>
             <div className="space-y-1">
               <h3 className="font-bold text-emerald-950 text-sm">
-                Selamat! Anda Dinyatakan Lulus Remedial dengan Nilai {skor}
+                {isRemedial ? "Nilai sesi remedial" : "Nilai sesi latihan"} memenuhi KKM: {skor}
               </h3>
               <p className="text-xs text-emerald-800 leading-relaxed">
-                Nilai yang awalnya berstatus <b>Perlu Remedial</b> kini telah resmi diperbarui menjadi <b>TUNTAS</b>. Riwayat nilai telah disinkronkan ke Dasbor Guru bahwa Anda sudah tidak remidi lagi.
+                {resultSaved ? "Hasil sesi telah tersimpan di SoalKu." : "Hasil sesi sedang menunggu penyimpanan."} Nilai memenuhi batas tuntas 70.
               </p>
             </div>
           </div>
@@ -185,10 +187,10 @@ export const SessionResultPage: React.FC = () => {
             </div>
             <div className="space-y-1">
               <h3 className="font-bold text-amber-950 text-sm">
-                Nilai Remedial Belum Memenuhi Syarat Kelulusan Minimal 70
+                {isRemedial ? "Nilai sesi remedial" : "Nilai sesi latihan"} belum memenuhi KKM 70
               </h3>
               <p className="text-xs text-amber-800 leading-relaxed">
-                Status materi saat ini masih memerlukan penguatan. Silakan pelajari kembali ringkasan materi dan ulangi remedial hingga nilai di atas 70.
+                Pelajari kembali soal yang belum dikuasai dan ulangi latihan hingga nilai minimal 70.
               </p>
             </div>
           </div>
@@ -204,8 +206,8 @@ export const SessionResultPage: React.FC = () => {
                 </h1>
                 <p className="text-[#FEFAF3]/90 text-xs sm:text-sm mt-1.5 max-w-lg leading-relaxed">
                   {isLulus
-                    ? "Hasil evaluasi menunjukkan nilai Anda telah memenuhi kriteria kelulusan (>= 70). Status remedial telah ditutup dan tuntas!"
-                    : "Nilai di bawah 70. Algoritma AI telah mencatat butir soal yang keliru ke dalam Rapor Evaluasi untuk penguatan adaptif."}
+                    ? "Hasil sesi memenuhi batas tuntas 70. Tinjau kembali pembahasan untuk memperkuat pemahaman."
+                    : "Nilai di bawah 70. Tinjau butir soal yang keliru untuk penguatan adaptif."}
                 </p>
               </div>
 
@@ -375,7 +377,7 @@ export const SessionResultPage: React.FC = () => {
 
                       {/* Penjelasan */}
                       <div className="p-3 rounded-xl bg-white border border-[#B8CFB3] text-slate-800 space-y-1 shadow-sm">
-                        <span className="font-bold text-[#60795e] block">Pembahasan Materi AI:</span>
+                        <span className="font-bold text-[#60795e] block">Pembahasan:</span>
                         <p className="leading-relaxed text-slate-700">{soal.pembahasan}</p>
                       </div>
 
