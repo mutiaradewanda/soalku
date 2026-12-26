@@ -25,3 +25,58 @@ In the live app, check a student with a supported grade (SD 4/5, SMP 7/8, SMA 10
 ## Scheduled sync
 
 No remote Apps Script triggers were modified. The old Apps Script generator is retired in source because it could overwrite the master with incomplete data. Disable any existing trigger manually and use the audited import process. Scheduling an authorized Drive export + staged import requires configuring a runtime and protected Drive/DB credentials; never put a service-role key in a public frontend.
+
+## V2 academic review and safe scheduled intake
+
+The V2 parser adds narrowly scoped independent arithmetic, algebra, factor,
+combinatorics, polynomial and calculus checks. It also re-extracts the legacy
+English source with explicit grades and unlabeled four-choice answers. Exact
+content hashes bind manually reviewed English items and independently solved
+corrections to the original source. A changed source cannot inherit the review.
+Original keys are private provenance fields; the public export strips all
+`source_*` fields. The checks do **not** establish academic correctness for
+unrecognized grammar, missing figures, ambiguous language, unknown grade, or
+Arabic PDF extraction. Keep those rows private until a qualified reviewer has
+checked the original rendering and all choices.
+
+The scheduled intake is deliberately not a public-bank writer:
+`scheduled_sync.py` enumerates the exact shared folder (with pagination),
+compares file id, version, modified time, name and path against the private
+revision ledger, and stages changed files and candidate questions in
+`soalku.dataset_sync_inbox`. Missing files are recorded only after a complete,
+nonempty listing; unexpected mass shrink is refused. All scheduled candidates
+are quarantined pending review, with the preliminary validation status retained
+as evidence. A failed extraction does not overwrite the existing reviewed
+production bank or Storage object. The job emits counts without credentials or
+source contents. Review each changed document before merging and publishing;
+when a previously reviewed source has been modified or removed, explicitly
+check/revoke the affected approved release rows before the next export.
+
+### Activate the daily workflow
+
+1. Apply `drive_sync_schema.sql` in the intended Supabase database. Create a
+   dedicated PostgreSQL login, grant only schema USAGE, SELECT/INSERT/UPDATE on
+   `dataset_sync_file`, SELECT/INSERT on `dataset_sync_inbox`, plus corresponding
+   RLS policies. Do not allow DELETE, broad schema table access, administrative
+   roles or BYPASSRLS. Use the Supabase connection pooler if direct IPv6 access
+   is unavailable; require SSL.
+2. Enable the Drive API on an authorized Google Cloud project. Create a
+   dedicated read-only service account and grant it Viewer access to the source
+   folder only (the folder owner may need to grant it). Do not make the Drive
+   folder public or change existing sharing.
+3. In GitHub repository Settings > Secrets and variables > Actions, add
+   `GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON` and `SOALKU_DATASET_DB_URL` (the restricted
+   PostgreSQL login connection URI). Never put actual secrets in the repository
+   or frontend. The public repo contains the workflow, not raw dataset files.
+4. Run **Drive dataset sync (private inbox)** manually with `dry_run: true`.
+   Confirm the full folder count and expected revision delta. Then run it with
+   dry_run false, check inbox counts and private RLS, and re-run to test
+   idempotence. Once a successful run is observed, the cron at 02:23 WIB daily
+   is the active intake schedule. If credentials are absent, the workflow fails
+   explicitly rather than claiming successful synchronization.
+5. Review the staged revisions, reconcile question counts against their original
+   sources, independently validate any new/changed questions, then run the
+   audited merge and export steps above. Do not promote an entire inbox batch
+   automatically based on a source key alone.
+
+No Render configuration is required by this workflow.

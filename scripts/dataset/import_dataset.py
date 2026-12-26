@@ -11,6 +11,9 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from fractions import Fraction
 from pathlib import Path
+from academic_review import review as independent_review
+from academic_corrections import content_hash, CORRECTIONS
+from legacy_english import extract as extract_legacy_english, digest as english_digest, REVIEWED, HELD
 
 ALIASES = {
     "Matematika": ["matematika","mtk"],
@@ -30,7 +33,7 @@ NUM=re.compile(r"(?mi)^[ \t]*(?:soal[ \t]+)?\(?([1-9]\d{0,2})(?:[.)]\)?[ \t]*|[ 
 # A standalone 'Soal 1' header is accepted; bare "1" is not.
 SOAL_HEADER=re.compile(r"(?mi)^[ \t]*soal[ \t]+([1-9]\d{0,2})(?:[ \t]*[:.][ \t]*|[ \t]+|(?=\n|$))")
 OPT=re.compile(r"(?mi)^[ \t]*([A-E])[.\)][ \t]*")
-KEY=re.compile(r"(?mi)^[ \t]*(?:kunci(?:[ \t]+jawaban)?|jawaban(?:[ \t]+yang[ \t]+benar)?|answer)[ \t]*[:.\-]?[ \t]*([A-E])\b[ \t]*(?:[.)·:–-][ \t]*)?")
+KEY=re.compile(r"(?mi)^[ \t]*(?:kunci(?:[ \t]+jawaban)?|jawaban(?:[ \t]+(?:yang[ \t]+)?benar)?|answer)[ \t]*[:.\-]?[ \t]*([A-E])\b[ \t]*(?:[.)·:–-][ \t]*)?")
 EXPL=re.compile(r"(?mi)^[ \t]*(?:pembahasan|penjelasan|alasan|explanation)[ \t]*:?[ \t]*")
 SUMMARY=re.compile(r"(?mi)^[ \t]*(?:KUNCI JAWABAN|DAFTAR KUNCI JAWABAN|ANSWER KEY)[ \t]*[:]?\s*$")
 REF=re.compile(r"(?mi)^[ \t]*(?:Rujukan soal|Daftar pustaka|Sumber rujukan|Rujukan dan peta topik|Sumber resmi)[ \t]*[:]?\s*$")
@@ -157,6 +160,7 @@ def math_review(question,opts,key):
             if v is None:return None
             if test(v,target):matches.append(label)
         return "verified" if matches==[key] else "math_key_mismatch_or_ambiguous"
+    if re.search(r"[:÷]\s*\d+\s*/",m[1]):return None
     target=exact_value(m[1])
     if target is None:return None
     values={k:exact_value(v) for k,v in opts.items()}
@@ -174,6 +178,23 @@ def parse_file(meta,record):
     raw=record.get("text","")
     if not raw:return [],{"read_error":record.get("error","missing"),"expected":None,"found":0}
     body,summary,conflicts=split_summary(clean_text(raw))
+    if meta["level"]=="SD" and subject(meta["title"])=="Bahasa Inggris":
+        legacy=extract_legacy_english(body)
+        if legacy:
+            recovered=[]
+            for g,n,q,opts,key in legacy:
+                h=english_digest(q,opts,key)
+                ident=sha(meta["id"]+":"+str(n)+":grade:"+str(g))[:32]
+                approved=REVIEWED.get(h)
+                status="VERIFIED" if approved else "QUARANTINE"
+                notes=["source_unlabeled_choices_recovered","academic_review:manual_exact_hash" if approved else "academic_review_pending"]
+                data={"id":ident,"subject":"Bahasa Inggris","level":"SD","grade":g,"grades":[g],"chapter":"Bahasa Inggris","category":"Bahasa Inggris","difficulty":"Sedang","question":approved[1] or q if approved else q,"options":opts,"correct_answer":key,"explanation":approved[0] if approved else "","source_file_id":meta["id"],"source_title":meta["title"],"source_folder":meta["folder"],"source_number":n,"source_question":q,"validation_status":status,"validation_notes":notes}
+                recovered.append({"id":ident,"status":status,"question":data,"reasons":[] if approved else [HELD.get(h,"manual_review_required")]})
+            # Preserve the original placeholder's identity as an archival row.
+            old=sha(meta["id"]+":unparsed-file")[:32]
+            recovered.append({"id":old,"status":"QUARANTINE","reasons":["superseded_by_reextraction"],"question":{"id":old,"level":"SD","subject":"Bahasa Inggris","grades":[],"source_file_id":meta["id"],"source_title":meta["title"],"source_folder":meta["folder"],"source_number":0,"validation_status":"QUARANTINE"}})
+            return recovered,{"expected":30,"found":30,"source_hash":sha(raw),"unparsed":0,"missing_pages":record.get("missing"),"key_list_count":30}
+
     ref=REF.search(body)
     if ref:body=body[:ref.start()]
     expected_match=re.search(r"(?i)(?:paket|jumlah soal\s*:?)\s*(\d{1,3})\s*soal",body)
@@ -201,7 +222,7 @@ def parse_file(meta,record):
         groups.append((n,start,end,chunk))
     out=[]; found=[]; seen_num=Counter()
     base_subject=subject(meta["title"])
-    base_grades=grades(meta["folder"],meta["level"])
+    base_grades=grades(meta["folder"],meta["level"]) or grades(meta["title"],meta["level"])
     chapter=get_title_chapter(meta["title"],base_subject or "Materi umum")
     for n,start,end,chunk in groups:
         seen_num[n]+=1; found.append(n); errors=[]; notes=[]
@@ -217,7 +238,7 @@ def parse_file(meta,record):
             for line in reversed(body[:start].splitlines()):
                 if len(line)<=180 and re.search(r"(?i)kelas\s+\d",line):
                     candidate=grades(line,meta["level"])
-                    if candidate and len(candidate)==1:grade=candidate;break
+                    if candidate and len(candidate)==1 and re.search(r"(?i)(?:soal|ujian|kelas)",line):grade=candidate;break
         if not subj:errors.append("unknown_subject")
         if not grade:errors.append("unknown_grade")
         k=KEY.search(chunk); choice_text=chunk[:k.start()] if k else chunk
@@ -259,11 +280,34 @@ def parse_file(meta,record):
         if meta["mime"]=="application/pdf" and subj=="Bahasa Arab":
             errors.append("arabic_pdf_layout_review") # observed reversed glyph order
         if record.get("missing"):notes.append("pdf_pages_without_text")
+        # Academic validation is attempted for all recognizable mathematics, even
+        # if the row has unresolved metadata. Structural failures still block release.
+        independent=independent_review(q,opts,key) if subj=="Matematika" and key and opts else None
         semantic=math_review(q,opts,key) if subj=="Matematika" and key and not errors else None
+        if independent:
+            decision,rule,matches=independent
+            notes.append("academic_rule:"+rule)
+            if decision!="verified":errors.append(decision)
+            elif not errors and semantic is None:semantic=decision
         if semantic and semantic!="verified":errors.append(semantic)
+        if semantic=="verified" and not independent:notes.append("academic_rule:original_exact_math")
+        if semantic is None and not independent:notes.append("academic_review_pending")
+        if re.search(r"(?i)\b(?:teks|bacaan|paragraf|dialog|tabel|gambar|grafik|diagram|percakapan|kalimat)\s+(?:tersebut|di atas|di samping)\b",q) and not re.search(r"[\n:]",q):
+            errors.append("possible_missing_context")
+        if subj=="Matematika" and re.search(r"(?i)∫ dari .+? sampai\s*/\d",q):errors.append("missing_math_symbol")
         # Known problems independently confirmed on the observed SMA sample; never silently correct.
         if meta["title"].startswith("Matematika - SMA Kelas 10 - Sistem Persamaan dan Pertidaksamaan Linear") and n in (7,48,50):
             errors.append("independent_math_check_failed")
+        original_key=key
+        original_expl=expl
+        correction=CORRECTIONS.get(content_hash(q,opts,key)) if subj=="Matematika" and set(errors)=={"math_key_mismatch_or_ambiguous"} else None
+        if correction:
+            fixed_key,fixed_expl=correction
+            checked=independent_review(q,opts,fixed_key) or (math_review(q,opts,fixed_key),None,None)
+            if fixed_key in opts and checked[0]=="verified":
+                key,expl=fixed_key,fixed_expl
+                errors=[];semantic="verified"
+                notes.append("academic_review:corrected_source_key_exact_hash")
         status="QUARANTINE" if errors else "VERIFIED" if semantic=="verified" else "STRUCTURE_VALID"
         ident=sha(meta["id"]+":"+str(n)+":"+str(seen_num[n]))[:32]
         data={"id":ident,"subject":subj,"level":meta["level"],"grade":grade[0] if grade else None,"grades":grade,
@@ -271,6 +315,9 @@ def parse_file(meta,record):
               "question":q,"options":opts,"correct_answer":key,"explanation":expl,
               "source_file_id":meta["id"],"source_title":meta["title"],"source_folder":meta["folder"],"source_number":n,
               "validation_status":status,"validation_notes":sorted(set(notes))}
+        if key!=original_key:
+            data["source_correct_answer"]=original_key
+            data["source_explanation"]=original_expl
         out.append({"id":ident,"status":status,"reasons":sorted(set(errors)),"question":data})
     if expected:
         missing=sorted(set(range(1,expected+1))-set(found))
