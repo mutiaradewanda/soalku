@@ -55,7 +55,7 @@ test('dataset failures are not cached as empty and a subsequent request can reco
   try {
     globalThis.fetch = async () => {
       if (++requests === 1) return new Response('', {status:503});
-      return Response.json({questions:[{id:'valid', subject:'Matematika', grade:10, level:'SMA', question:'2 + 3?', options:{A:'1',B:'2',C:'3',D:'4',E:'5'}, correct_answer:'E'}]});
+      return Response.json({questions:[{id:'valid', validation_status:'VERIFIED', subject:'Matematika', grade:10, level:'SMA', question:'2 + 3?', options:{A:'1',B:'2',C:'3',D:'4',E:'5'}, correct_answer:'E'}]});
     };
     await assert.rejects(getRemoteMathQuestionsAsync('SMA',25,'Kelas 10 SMA'),/503/);
     assert.equal((await getRemoteMathQuestionsAsync('SMA',25,'Kelas 10 SMA'))[0].kunciJawaban,'E');
@@ -66,7 +66,7 @@ test('dataset failures are not cached as empty and a subsequent request can reco
 test('dataset rejects unknown answers, mismatched levels, and wrong-grade questions', async () => {
   const {getRemoteMathQuestionsAsync,loadRemoteDatasetQuestions} = await import('../src/react/services/referenceQuestionBank.ts?validation');
   const oldFetch=globalThis.fetch;
-  const q={id:'valid',subject:'Matematika',grade:10,level:'SMA',question:'2 + 3?',options:{A:'1',B:'2',C:'3',D:'4',E:'5'},correct_answer:'E'};
+  const q={id:'valid',validation_status:'VERIFIED',subject:'Matematika',grade:10,level:'SMA',question:'2 + 3?',options:{A:'1',B:'2',C:'3',D:'4',E:'5'},correct_answer:'E'};
   try {
     globalThis.fetch=async()=>Response.json({questions:[q,{...q,id:'invalid-answer',correct_answer:'F'},{...q,id:'wrong-level',level:'SMP'},{...q,id:'other-grade',grade:11},{...q,id:'unknown-subject',subject:'Unknown'}]});
     assert.deepEqual((await loadRemoteDatasetQuestions()).map(q=>q.id),['valid','other-grade']);

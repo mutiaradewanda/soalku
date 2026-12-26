@@ -16,7 +16,12 @@ export interface ReferenceQuestion {
   | "Ekonomi"
   | "Geografi"
   | "Sosiologi"
-  | "Sejarah";
+  | "Sejarah"
+  | "Bahasa Jawa"
+  | "Bahasa Arab"
+  | "PJOK"
+  | "Seni Budaya"
+  | "Prakarya";
   jenjang: "SD" | "SMP" | "SMA" | "SEMUA";
   kelas?: number[];
   topikUtama: string;
@@ -35,13 +40,13 @@ export interface ReferenceQuestion {
 
 /**
  * Dataset soal acuan sekarang dimuat sepenuhnya secara dinamis dari Supabase Storage
- * (bank_soal_master.json) agar selalu terbarukan tanpa data lokal statis.
+ * (bank_soal_verified.json) agar selalu terbarukan tanpa data lokal statis.
  */
 export const REFERENCE_QUESTION_BANK: ReferenceQuestion[] = [];
 
 const SUPABASE_DATASET_URL =
   (import.meta as any).env?.VITE_DATASET_JSON_URL ||
-  "https://mapnncqfmcoqlgngwrhw.supabase.co/storage/v1/object/public/Soalku-project/bank_soal_master.json";
+  "https://mapnncqfmcoqlgngwrhw.supabase.co/storage/v1/object/public/Soalku-project/bank_soal_verified.json";
 
 let remoteQuestionsCache: ReferenceQuestion[] | null = null;
 let remoteFetchPromise: Promise<ReferenceQuestion[]> | null = null;
@@ -49,6 +54,11 @@ let remoteFetchPromise: Promise<ReferenceQuestion[]> | null = null;
 function normalizeSubjectName(subject: unknown): ReferenceQuestion["mataPelajaran"] | null {
   const s = typeof subject === "string" ? subject.toLowerCase().trim() : "";
   if (s.includes("matematika") || s === "mtk") return "Matematika";
+  if (s.includes("bahasa jawa")) return "Bahasa Jawa";
+  if (s.includes("bahasa arab")) return "Bahasa Arab";
+  if (s.includes("pjok")) return "PJOK";
+  if (s.includes("seni budaya")) return "Seni Budaya";
+  if (s.includes("prakarya")) return "Prakarya";
   if (s.includes("inggris") || s.includes("english")) return "Bahasa Inggris";
   if (s.includes("indonesia")) return "Bahasa Indonesia";
   if (s.includes("fisika")) return "Fisika";
@@ -69,20 +79,20 @@ function normalizeSubjectName(subject: unknown): ReferenceQuestion["mataPelajara
 
 function mapRemoteItemToReference(raw: any, index: number): ReferenceQuestion | null {
   if (!raw || typeof raw.question !== "string" || !raw.question.trim() || !raw.options) return null;
+  // Fail closed: never serve structural-only, quarantined or unreviewed items.
+  if (!["VERIFIED", "APPROVED"].includes(raw.validation_status)) return null;
   const mataPelajaran = normalizeSubjectName(raw.subject);
   if (!mataPelajaran) return null;
 
-  const gradeNum = typeof raw.grade === "number" ? raw.grade : parseInt(raw.grade, 10);
-  const jenjang: "SD" | "SMP" | "SMA" | "SEMUA" =
-    !isNaN(gradeNum) && gradeNum >= 1 && gradeNum <= 6
-      ? "SD"
-      : !isNaN(gradeNum) && gradeNum >= 7 && gradeNum <= 9
-      ? "SMP"
-      : !isNaN(gradeNum) && gradeNum >= 10 && gradeNum <= 12
-      ? "SMA"
-      : "SEMUA";
-
-  if (jenjang === "SEMUA" || (raw.level && String(raw.level).trim().toUpperCase() !== jenjang)) return null;
+  const parseGrade = (value: unknown): number =>
+    /^\d{1,2}$/.test(String(value ?? "").trim()) ? Number(value) : NaN;
+  const gradeList = [...new Set<number>((Array.isArray(raw.grades) ? raw.grades : [raw.grade]).map(parseGrade))];
+  const gradeNum = gradeList[0];
+  const gradeLevel = (grade: number) => grade >= 1 && grade <= 6 ? "SD" : grade >= 7 && grade <= 9 ? "SMP" : grade >= 10 && grade <= 12 ? "SMA" : null;
+  const jenjang = gradeLevel(gradeNum);
+  if (!jenjang || !gradeList.every(g => Number.isInteger(g) && gradeLevel(g) === jenjang) ||
+      (raw.grade != null && !gradeList.includes(parseGrade(raw.grade))) ||
+      (raw.level && String(raw.level).trim().toUpperCase() !== jenjang)) return null;
   const correctKey = String(raw.correct_answer || "").trim().toUpperCase();
   const rawOptions = raw.options || {};
   const labels: ("A" | "B" | "C" | "D" | "E")[] = ["A", "B", "C", "D", "E"];
@@ -109,7 +119,7 @@ function mapRemoteItemToReference(raw: any, index: number): ReferenceQuestion | 
     }));
   }
 
-  if (opsi.length !== (jenjang === "SD" ? 3 : jenjang === "SMP" ? 4 : 5)) return null;
+  if (jenjang === "SD" ? opsi.length !== 3 : opsi.length < 4 || opsi.length > 5) return null;
   const finalCorrect = opsi.find((o) => o.isBenar)!.label;
   const diffRaw = String(raw.difficulty || "Sedang").toUpperCase();
   const tingkatKesulitan: "MUDAH" | "SEDANG" | "SULIT" =
@@ -130,14 +140,14 @@ function mapRemoteItemToReference(raw: any, index: number): ReferenceQuestion | 
     id: String(raw.id || `SUPA-${index + 1}`),
     mataPelajaran,
     jenjang,
-    kelas: !isNaN(gradeNum) ? [gradeNum] : undefined,
+    kelas: gradeList,
     topikUtama: chapterText,
     subTopik: [chapterText],
     kataKunci: keywords,
     pertanyaan: String(raw.question).trim(),
     opsi,
     kunciJawaban: finalCorrect,
-    pembahasan: String(raw.explanation || "Pembahasan sesuai materi kurikulum.").trim(),
+    pembahasan: String(raw.explanation || "Pembahasan belum tersedia di sumber.").trim(),
     tingkatKesulitan,
   };
 }
@@ -168,6 +178,7 @@ export async function loadRemoteDatasetQuestions(): Promise<ReferenceQuestion[]>
         .map((item: any, idx: number) => mapRemoteItemToReference(item, idx))
         .filter((q: ReferenceQuestion | null): q is ReferenceQuestion => q !== null);
 
+      if (rawList.length && mapped.length === 0) throw new Error("Dataset Supabase tidak memiliki soal terverifikasi yang valid.");
       remoteQuestionsCache = mapped;
       return mapped;
     } catch (err) {
@@ -276,32 +287,49 @@ function parseGradeNumber(kelas?: string): number | null {
  * Mengambil soal Matematika langsung dari dataset remote (Google Drive / Supabase)
  * secara ketat per jenjang dan kelas siswa (tanpa mencampur kelas di bawah/atasnya).
  */
-export function getRemoteMathQuestions(
-  jenjang: "SD" | "SMP" | "SMA",
-  maxCount: number = 10,
-  kelas?: string
+export function getRemoteSubjectQuestions(
+  jenjang: "SD" | "SMP" | "SMA", subject: string, maxCount = 10, kelas?: string
 ): ReferenceQuestion[] {
   if (remoteQuestionsCache === null) {
-    loadRemoteDatasetQuestions().catch(() => { });
+    loadRemoteDatasetQuestions().catch(() => {});
     return [];
   }
   const kelasNum = parseGradeNumber(kelas);
-  const byLevel = remoteQuestionsCache.filter(
-    (q) =>
-      q.mataPelajaran.toLowerCase().includes("matematika") &&
-      (q.jenjang === jenjang || q.jenjang === "SEMUA")
-  );
-  if (kelasNum !== null) {
-    return byLevel.filter((q) => Array.isArray(q.kelas) && q.kelas.includes(kelasNum)).slice(0, maxCount);
+  const mapel = normalizeSubjectName(subject);
+  if (!mapel || (kelas !== undefined && kelasNum === null)) return [];
+  return remoteQuestionsCache.filter(q => q.mataPelajaran === mapel && q.jenjang === jenjang &&
+    (kelasNum === null || q.kelas?.includes(kelasNum))).slice(0, maxCount);
+}
+
+export async function getRemoteSubjectQuestionsAsync(
+  jenjang: "SD" | "SMP" | "SMA", subject: string, maxCount = 10, kelas?: string
+): Promise<ReferenceQuestion[]> {
+  await loadRemoteDatasetQuestions();
+  return getRemoteSubjectQuestions(jenjang, subject, maxCount, kelas);
+}
+
+export async function getRemoteDatasetSubjectsAsync(
+  jenjang: "SD" | "SMP" | "SMA", kelas: string
+): Promise<{subject: string; count: number}[]> {
+  await loadRemoteDatasetQuestions();
+  const kelasNum = parseGradeNumber(kelas);
+  if (kelasNum === null) return [];
+  const counts = new Map<string, number>();
+  for (const q of remoteQuestionsCache ?? []) {
+    if (q.jenjang === jenjang && q.kelas?.includes(kelasNum))
+      counts.set(q.mataPelajaran, (counts.get(q.mataPelajaran) ?? 0) + 1);
   }
-  return byLevel.slice(0, maxCount);
+  return [...counts].sort(([a],[b]) => a.localeCompare(b)).map(([subject,count])=>({subject,count}));
+}
+
+export function getRemoteMathQuestions(
+  jenjang: "SD" | "SMP" | "SMA", maxCount = 10, kelas?: string
+): ReferenceQuestion[] {
+  return getRemoteSubjectQuestions(jenjang, "Matematika", maxCount, kelas);
 }
 
 export async function getRemoteMathQuestionsAsync(
-  jenjang: "SD" | "SMP" | "SMA",
-  maxCount: number = 10,
-  kelas?: string
+  jenjang: "SD" | "SMP" | "SMA", maxCount = 10, kelas?: string
 ): Promise<ReferenceQuestion[]> {
-  await loadRemoteDatasetQuestions();
-  return getRemoteMathQuestions(jenjang, maxCount, kelas);
+  return getRemoteSubjectQuestionsAsync(jenjang,"Matematika",maxCount,kelas);
 }

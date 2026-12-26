@@ -19,6 +19,7 @@ import { useAuth } from "../context/AuthContext";
 import { useQuiz } from "../context/QuizContext";
 import { workspaceApi } from "../services/workspaceApi";
 import { workspaceErrorMessage } from "../services/workspaceIntegrity";
+import { getRemoteDatasetSubjectsAsync, getRemoteSubjectQuestionsAsync } from "../services/referenceQuestionBank";
 import { ModeLatihan } from "../types/quiz";
 import {
   BannerMiniBook3D,
@@ -52,6 +53,25 @@ export const PilihLatihanPage: React.FC = () => {
     return()=>{active=false;};
   },[user?.id,tingkat]);
 
+  const kelas = user && user.role !== "guru" ? user.grade : "";
+  const [datasetSubjects, setDatasetSubjects] = useState<{subject: string; count: number}[]>([]);
+  const [datasetMapel, setDatasetMapel] = useState("");
+  const [datasetError, setDatasetError] = useState("");
+  const [datasetLoading, setDatasetLoading] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setDatasetSubjects([]); setDatasetMapel(""); setDatasetError("");
+    if (!kelas) return;
+    setDatasetLoading(true);
+    getRemoteDatasetSubjectsAsync(tingkat, kelas).then(subjects => {
+      if (!active) return;
+      setDatasetSubjects(subjects); setDatasetMapel(subjects[0]?.subject ?? "");
+    }).catch(e => {
+      if (active) setDatasetError(e instanceof Error ? e.message : "Dataset tidak tersedia.");
+    }).finally(() => { if (active) setDatasetLoading(false); });
+    return () => { active = false; };
+  }, [tingkat, kelas, user?.id]);
+
   const resumeTimed = currentSession?.status === "BERLANGSUNG";
 
   const handleStartExam = async () => {
@@ -73,6 +93,25 @@ export const PilihLatihanPage: React.FC = () => {
     } finally {
       setStarting(false);
     }
+  };
+
+  const handleStartDataset = async () => {
+    if (!kelas || !datasetMapel || resumeTimed) return;
+    setStartError(null); setStarting(true);
+    try {
+      if (selectedMode === "BERWAKTU" && !document.fullscreenElement)
+        void document.documentElement.requestFullscreen?.().catch(() => {});
+      const refs = await getRemoteSubjectQuestionsAsync(tingkat, datasetMapel, 10000, kelas);
+      if (!refs.length) throw new Error("Belum ada soal terverifikasi untuk kelas dan mata pelajaran ini.");
+      await startSession(selectedMode, selectedJumlah, tingkat, refs.map((q,i) => ({
+        id: i+1, tingkat, kelas, mapel: q.mataPelajaran, bagianMateriId: 900,
+        topik: q.topikUtama, pertanyaan: q.pertanyaan, opsi: q.opsi.map(o=>({label:o.label,teks:o.teks})),
+        kunciJawabanIndex: q.opsi.findIndex(o=>o.isBenar), pembahasan: q.pembahasan, kesulitan: q.tingkatKesulitan
+      })), datasetMapel, "Dataset terverifikasi");
+      navigate("/latihan/quiz");
+    } catch (e) {
+      setStartError(e instanceof Error ? e.message : "Dataset tidak dapat dimulai.");
+    } finally { setStarting(false); }
   };
 
   return (
@@ -269,11 +308,22 @@ export const PilihLatihanPage: React.FC = () => {
                   Mode {selectedMode}
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-white border border-[#B8CFB3] text-[10px] font-bold text-slate-700">
-                  {tingkat} ({tingkat === "SD" ? "3" : tingkat === "SMA" ? "hingga 5" : "4"} opsi)
+                  {tingkat} ({tingkat === "SD" ? "3" : "4–5"} opsi)
                 </span>
               </div>
             </div>
 
+            <div className="space-y-2 border-t border-[#B8CFB3] pt-3">
+              <label htmlFor="dataset-mapel" className="block text-sm font-semibold">Dataset soal terverifikasi</label>
+              {datasetLoading ? <p className="text-xs text-slate-600">Memuat dataset…</p> :
+                datasetError ? <p role="alert" className="text-xs text-rose-700">{datasetError}</p> :
+                datasetSubjects.length ? <>
+                  <select id="dataset-mapel" value={datasetMapel} onChange={e=>setDatasetMapel(e.target.value)} className="w-full p-2 rounded-lg border border-[#B8CFB3] bg-white text-sm">
+                    {datasetSubjects.map(({subject,count})=><option key={subject} value={subject}>{subject} ({count} soal)</option>)}
+                  </select>
+                  <button type="button" disabled={starting || isRestoringSession || resumeTimed} onClick={handleStartDataset} className="w-full px-4 py-2.5 rounded-xl border border-[#84A282] text-[#60795e] font-bold text-sm disabled:opacity-50">Mulai dari dataset</button>
+                </> : <p className="text-xs text-slate-600">Belum ada soal terverifikasi untuk kelasmu.</p>}
+            </div>
             {guruError && <p role="alert" className="text-xs text-rose-700">{guruError}</p>}
             {guruSubjects.length>0 && <div className="flex flex-wrap items-center gap-2"><label className="text-sm font-semibold">Bank soal guru <select value={guruMapel} onChange={e=>setGuruMapel(e.target.value)} className="ml-2 p-2 rounded-lg border border-[#B8CFB3]">{guruSubjects.map(m=><option key={m}>{m}</option>)}</select></label>
             <button type="button" disabled={starting||isRestoringSession||resumeTimed} className="px-4 py-2.5 rounded-xl border border-[#84A282] text-[#60795e] font-bold text-sm" onClick={async()=>{setStarting(true);setStartError(null);try{if(selectedMode==="BERWAKTU"&&!document.fullscreenElement)void document.documentElement.requestFullscreen?.().catch(()=>{});await startGuruSession(selectedMode,selectedJumlah,tingkat,guruMapel);navigate("/latihan/quiz");}catch(e){setStartError(e instanceof Error?e.message:"Soal guru belum tersedia.");}finally{setStarting(false);}}}>Mulai dari bank soal guru</button></div>}
