@@ -9,6 +9,7 @@ export interface SoalQuiz {
   id: number;
   tingkat: "SD" | "SMP" | "SMA";
   kelas?: string;
+  mapel?: string;
   bagianMateriId: number;
   topik: string;
   pertanyaan: string;

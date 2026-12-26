@@ -1,0 +1,8 @@
+# Bimbingan integrity fix — verification and rollout
+
+- New read endpoint: authenticated student GET `/api/siswa/bimbingan/hasil?page=0` returns only the principal's completed session summaries from `hasil_cbt_browser`, 50 rows per page. Existing primary key `(siswa_id,id_sesi)` makes result replay idempotent.
+- New note endpoints: mentor PUT `/api/mentor/bimbingan/siswa/{id}/catatan` upserts a single text note (maximum 4000 characters) for a currently linked student; authenticated student GET `/api/siswa/bimbingan/catatan?page=0` retrieves only their own notes. Empty text clears a note. Connection and role are checked server-side. Legacy browser notes are not automatically imported because their ownership cannot be verified from the shared cache.
+- V8 is additive and preserves previous sessions, invitations and relations. Deploy the backend and V8 before the matching frontend. Roll back application code first if necessary; leaving the additive table in place is compatible with the older backend. Do not drop the table after notes have been written without exporting them and explicit approval. No production migration was run during local QA.
+- Unit tests: `mvn -o -pl web-api -am test -Dtest=BimbinganControllerTest,JwtPropertiesTest -Dsurefire.failIfNoSpecifiedTests=false`.
+- Integration tests: run `mvn -Ppostgres-it verify` with the isolated local `_test` PostgreSQL environment required by `TimedCbtIT`. The tests cover replay, account isolation, role restrictions and teacher note read/write. No Gemini production quota is used.
+- Frontend: `cd frontend && node --test tests/learning-integrity.test.mjs && npm run build`.

@@ -65,7 +65,29 @@ class BimbinganController {
     @PreAuthorize("hasRole('SISWA')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void hasil(@AuthenticationPrincipal Jwt jwt, @PathVariable String sesi, @Valid @RequestBody SimpanHasil request) {
+        if (request.mode() == Mode.BERWAKTU) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Hasil CBT berwaktu harus dikumpulkan melalui sesi server.");
+        }
         service.hasil(id(jwt), sesi, request);
+    }
+
+    @GetMapping("/siswa/bimbingan/hasil")
+    @PreAuthorize("hasRole('SISWA')")
+    List<Hasil> riwayat(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page) {
+        return service.riwayat(id(jwt), page);
+    }
+
+    @GetMapping("/siswa/bimbingan/catatan")
+    @PreAuthorize("hasRole('SISWA')")
+    List<Catatan> catatan(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page) {
+        return service.catatan(id(jwt), page);
+    }
+
+    @PutMapping("/mentor/bimbingan/siswa/{siswa}/catatan")
+    @PreAuthorize("hasRole('MENTOR')")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void simpanCatatan(@AuthenticationPrincipal Jwt jwt, @PathVariable long siswa, @Valid @RequestBody SimpanCatatan request) {
+        service.simpanCatatan(id(jwt), siswa, request.catatan());
     }
 
     @ExceptionHandler(ResponseStatusException.class)

@@ -28,7 +28,8 @@ import { BannerMiniBook3D, PaperClipPin } from "../components/DashboardDecoratio
 export const EvaluationPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, getDashboardRoute } = useAuth();
-  const { topikEvaluasiList, siswaList } = useMentor();
+  const { topikEvaluasiList, getSiswaByNama, bimbinganError } = useMentor();
+  const [remedialError, setRemedialError] = useState<string | null>(null);
   const { startSession, startRemedialSession } = useQuiz();
 
   const defaultTingkat: "SEMUA" | "SMP" | "SD" | "SMA" =
@@ -50,13 +51,7 @@ export const EvaluationPage: React.FC = () => {
   const [filterMapel, setFilterMapel] = useState<string>("SEMUA");
 
   // Get current logged in student's notes only when connected to a teacher
-  const currentStudent = user?.name
-    ? siswaList.find(
-        (s) =>
-          s.nama.toLowerCase().trim() === user.name.toLowerCase().trim() ||
-          s.nama.toLowerCase().includes(user.name.toLowerCase().trim())
-      )
-    : undefined;
+  const currentStudent = user?.role !== "guru" && user?.name ? getSiswaByNama(user.name) : undefined;
 
   const hasConnectedTeacher = Boolean(
     currentStudent &&
@@ -95,8 +90,8 @@ export const EvaluationPage: React.FC = () => {
   ).length;
 
   const handleLaunchRemedial = (topik: TopikEvaluasi) => {
-    startRemedialSession(topik.tingkat, topik.namaTopik);
-    navigate("/latihan/quiz");
+    try { startRemedialSession(topik.tingkat, topik.namaTopik); navigate("/latihan/quiz"); }
+    catch (error) { setRemedialError(error instanceof Error ? error.message : "Remedial belum tersedia."); }
   };
 
   return (
@@ -105,6 +100,7 @@ export const EvaluationPage: React.FC = () => {
       <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#B8CFB3]/30 rounded-full blur-3xl pointer-events-none"></div>
 
       <div className="max-w-6xl mx-auto space-y-6 relative z-10">
+        {(bimbinganError || remedialError) && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{bimbinganError || remedialError}</p>}
         {/* Top Breadcrumb Header */}
         <div className="flex items-center justify-between">
           <button

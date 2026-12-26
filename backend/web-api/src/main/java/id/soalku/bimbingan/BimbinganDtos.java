@@ -25,8 +25,11 @@ final class BimbinganDtos {
                  String guruEmail, String guruId, String targetTingkat, String tipeTiket,
                  String mapelTiket, String kelasTiket, String targetBab, int totalDipakai) {}
 
-    record Hasil(String idSesi, Instant tanggal, String mapel, String topik, String mode,
+    record Hasil(String idSesi, Instant tanggal, String tingkat, String mapel, String topik, String mode,
                  int totalSoal, int totalBenar, int skor) {}
 
-    record Siswa(String id, String nama, String tingkat, String kelas, List<Hasil> riwayatPengerjaan) {}
+    record Siswa(String id, String nama, String tingkat, String kelas, String catatanGuru, List<Hasil> riwayatPengerjaan) {}
+
+    record SimpanCatatan(@NotNull @Size(max = 4000) String catatan) {}
+    record Catatan(String guruId, String namaGuru, String catatan, Instant diperbaruiAt) {}
 }

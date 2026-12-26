@@ -50,7 +50,7 @@ export const PilihLatihanPage: React.FC = () => {
     setStarting(true);
     try {
       const docEl = document.documentElement as HTMLElement & { webkitRequestFullscreen?: () => Promise<void> };
-      if (!document.fullscreenElement) {
+      if (selectedMode === "BERWAKTU" && !document.fullscreenElement) {
         if (docEl.requestFullscreen) void docEl.requestFullscreen().catch(() => {});
         else if (docEl.webkitRequestFullscreen) void docEl.webkitRequestFullscreen().catch(() => {});
       }
@@ -251,9 +251,10 @@ export const PilihLatihanPage: React.FC = () => {
                 <CheckCircle2 className="w-4 h-4 text-[#84A282] shrink-0" />
                 <span>Ringkasan sesi</span>
               </span>
-              <div className="flex flex-wrap gap-1.5 pt-1">
+              <p className="text-xs text-slate-600">Jumlah aktual mengikuti soal unik yang tersedia.</p>
+            <div className="flex flex-wrap gap-1.5 pt-1">
                 <span className="px-2.5 py-1 rounded-full bg-white border border-[#B8CFB3] text-[10px] font-bold text-slate-700">
-                  {selectedJumlah} Soal
+                  Maks. {selectedJumlah} Soal
                 </span>
                 <span className="px-2.5 py-1 rounded-full bg-white border border-[#B8CFB3] text-[10px] font-bold text-[#4A6B47]">
                   Mode {selectedMode}

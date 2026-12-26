@@ -1,9 +1,13 @@
 import { apiFetch, getToken } from "./apiClient";
 import { KodeUndangan, RiwayatPengerjaanSiswa, SiswaBinaan } from "../types/mentor";
+import { summarizeHistory, uniqueResults } from "./learningIntegrity";
 import { SesiLatihan } from "../types/quiz";
 
-type Hasil = Pick<RiwayatPengerjaanSiswa, "idSesi" | "tanggal" | "mapel" | "topik" | "mode" | "totalSoal" | "totalBenar" | "skor">;
-type Siswa = Pick<SiswaBinaan, "id" | "nama" | "kelas" | "tingkat"> & { riwayatPengerjaan: Hasil[] };
+export type Hasil = { tingkat: SiswaBinaan["tingkat"] } & Pick<RiwayatPengerjaanSiswa, "idSesi" | "tanggal" | "mapel" | "topik" | "mode" | "totalSoal" | "totalBenar" | "skor">;
+type Siswa = Pick<SiswaBinaan, "id" | "nama" | "kelas" | "tingkat"> & { riwayatPengerjaan: Hasil[]; catatanGuru?: string };
+export type Catatan = { guruId: string; namaGuru: string; catatan: string; diperbaruiAt: string };
+export const BIMBINGAN_CHANGED = "soalku:bimbingan-changed";
+export function notifyBimbinganChanged() { window.dispatchEvent(new Event(BIMBINGAN_CHANGED)); }
 type BuatTiket = Pick<KodeUndangan, "targetTingkat" | "tipeTiket" | "mapelTiket" | "kelasTiket" | "targetBab"> & { requestId: string };
 
 async function semuaHalaman<T>(endpoint: string): Promise<T[]> {
@@ -24,6 +28,7 @@ async function kirimHasil(id: string, body: string, storageKey: string) {
     method: "PUT",
     body,
   });
+  notifyBimbinganChanged();
   try {
     localStorage.removeItem(storageKey);
   } catch (error) {
@@ -81,11 +86,14 @@ export const bimbinganApi = {
       method: "POST",
       body: JSON.stringify({ kode, tingkat, kelas }),
     }),
+  riwayat: () => semuaHalaman<Hasil>("/api/siswa/bimbingan/hasil"),
+  catatan: () => semuaHalaman<Catatan>("/api/siswa/bimbingan/catatan"),
+  simpanCatatan: (id: string, catatan: string) => apiFetch<void>(`/api/mentor/bimbingan/siswa/${encodeURIComponent(id)}/catatan`, {method: "PUT", body: JSON.stringify({catatan})}),
   hasil: simpanHasil,
 };
 
 export function keSiswaBinaan(siswa: Siswa): SiswaBinaan {
-  const riwayatPengerjaan: RiwayatPengerjaanSiswa[] = siswa.riwayatPengerjaan.map((hasil) => ({
+  const riwayatPengerjaan: RiwayatPengerjaanSiswa[] = uniqueResults(siswa.riwayatPengerjaan).map((hasil) => ({
     ...hasil,
     id: hasil.idSesi,
     tanggal: new Date(hasil.tanggal).toLocaleDateString("id-ID"),
@@ -94,17 +102,16 @@ export function keSiswaBinaan(siswa: Siswa): SiswaBinaan {
     status: hasil.skor >= 70 ? "Lulus" : "Remedial",
   }));
   const terakhir = riwayatPengerjaan[0];
-  const totalSoal = riwayatPengerjaan.reduce((sum, hasil) => sum + hasil.totalSoal, 0);
-  const totalBenar = riwayatPengerjaan.reduce((sum, hasil) => sum + hasil.totalBenar, 0);
+  const summary = summarizeHistory(riwayatPengerjaan);
   return {
     ...siswa,
     riwayatPengerjaan,
     avatarColor: siswa.tingkat === "SD" ? "bg-amber-500" : "bg-[#84A282]",
-    totalLatihan: riwayatPengerjaan.length,
-    akurasiRataRata: totalSoal ? Math.round(100 * totalBenar / totalSoal) : 0,
+    totalLatihan: summary.totalLatihan,
+    akurasiRataRata: summary.akurasiRataRata,
     topikKelemahan: riwayatPengerjaan.find((hasil) => hasil.skor < 70)?.topik ?? "Belum ada topik remedial",
     statusRemedial: !terakhir ? "Bimbingan" : terakhir.skor >= 70 ? "Tuntas" : "Perlu Remedial",
-    catatanGuru: "",
+    catatanGuru: siswa.catatanGuru ?? "",
     terakhirAktif: terakhir?.tanggal ?? "Terhubung",
   };
 }

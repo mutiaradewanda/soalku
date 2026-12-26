@@ -1,3 +1,4 @@
+import { uniqueQuestions } from "../services/learningIntegrity";
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { Materi, TingkatMateri } from "../types/materi";
 import { extractAndProcessDocument } from "../services/aiExtractionService";
@@ -90,7 +91,7 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     }
 
-    const newMateri = await extractAndProcessDocument(
+    const processed = await extractAndProcessDocument(
       fileName,
       contentToProcess || fileName,
       tingkat,
@@ -99,6 +100,10 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       bahasaPengantar
     );
 
+    const unique = new Map(uniqueQuestions(processed.bagianMateri.flatMap(b => b.generatedSoal ?? [])).map(q => [q.id, q]));
+    const newMateri = {...processed, bagianMateri: processed.bagianMateri.map(b => ({...b,
+      generatedSoal: (b.generatedSoal ?? []).filter(q => unique.has(q.id)).map(q => {const normalized = unique.get(q.id)!; unique.delete(q.id); return {...normalized, kunciJawaban: normalized.opsi.find(o => o.isBenar)?.label ?? normalized.kunciJawaban};}),
+    }))};
     setMateriList((prev) => {
       const updated = [newMateri, ...prev];
       try {
@@ -140,9 +145,8 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
             teks: o.teks,
             isBenar: o.isBenar,
           }));
-      } else if (tingkat === "SMA" && opsi.length < 5) {
-        opsi = [...opsi, { label: "E" as const, teks: "Tidak ada jawaban yang tepat", isBenar: false }];
       }
+      opsi = opsi.map((o, i) => ({ ...o, label: String.fromCharCode(65+i) as typeof o.label }));
       if (!opsi.some((o) => o.isBenar) && opsi.length > 0) {
         opsi[0].isBenar = true;
       }

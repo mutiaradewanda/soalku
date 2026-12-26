@@ -143,6 +143,57 @@ class TimedCbtIT {
         assertEquals(0, finished.at("/jawaban/11/selectedOpsiIndex").asInt(-1));
     }
 
+    @Test
+    void studentHistoryIsIdempotentAndScopedToAuthenticatedStudent() throws Exception {
+        String path = "/api/siswa/bimbingan/hasil";
+        String id = UUID.randomUUID().toString();
+        String payload = """
+                {"tingkat":"SMA","mode":"ACAK","mapel":"Matematika","topik":"Fungsi Kuadrat","totalSoal":5,"totalBenar":1}
+                """;
+        for (int i = 0; i < 2; i++) {
+            http.perform(put(path + "/" + id).header("Authorization", "Bearer " + student)
+                    .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isNoContent());
+        }
+        JsonNode rows = body(http.perform(get(path).header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(1, rows.size());
+        assertEquals(5, rows.get(0).path("totalSoal").asInt());
+        assertEquals(1, rows.get(0).path("totalBenar").asInt());
+        assertEquals(0, body(http.perform(get(path).header("Authorization", "Bearer " + otherStudent))
+                .andExpect(status().isOk()).andReturn()).size());
+        http.perform(get(path).header("Authorization", "Bearer " + mentor)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void mentorNoteIsVisibleOnlyToConnectedStudentAndCanBeUpdated() throws Exception {
+        long mentorId = account(Role.MENTOR);
+        String linkedMentor = jwt.issue(mentorId, Role.MENTOR).accessToken();
+        UUID ticket = UUID.randomUUID();
+        jdbc.update("INSERT INTO tiket_bimbingan(id,kode,guru_id,tingkat,tipe) VALUES (?,?,?,'SMA','WALI_KELAS')",
+                ticket, "QA-" + ticket, mentorId);
+        jdbc.update("INSERT INTO relasi_bimbingan(tiket_id,siswa_id,tingkat,kelas) VALUES (?,?,'SMA','Kelas 10')", ticket, studentId);
+        String path = "/api/mentor/bimbingan/siswa/" + studentId + "/catatan";
+        String note = "{\"catatan\":\"Pelajari fungsi kuadrat kembali\"}";
+        http.perform(put(path).header("Authorization", "Bearer " + mentor)
+                .contentType(MediaType.APPLICATION_JSON).content(note)).andExpect(status().isNotFound());
+        http.perform(put(path).header("Authorization", "Bearer " + student)
+                .contentType(MediaType.APPLICATION_JSON).content(note)).andExpect(status().isForbidden());
+        for (int i = 0; i < 2; i++) {
+            http.perform(put(path).header("Authorization", "Bearer " + linkedMentor)
+                    .contentType(MediaType.APPLICATION_JSON).content(note)).andExpect(status().isNoContent());
+        }
+        String readPath = "/api/siswa/bimbingan/catatan";
+        JsonNode notes = body(http.perform(get(readPath).header("Authorization", "Bearer " + student))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals(1, notes.size());
+        assertEquals("Pelajari fungsi kuadrat kembali", notes.get(0).path("catatan").asText());
+        assertEquals(0, body(http.perform(get(readPath).header("Authorization", "Bearer " + otherStudent))
+                .andExpect(status().isOk()).andReturn()).size());
+        JsonNode students = body(http.perform(get("/api/mentor/bimbingan/siswa").header("Authorization", "Bearer " + linkedMentor))
+                .andExpect(status().isOk()).andReturn());
+        assertEquals("Pelajari fungsi kuadrat kembali", students.get(0).path("catatanGuru").asText());
+    }
+
     private long account(Role role) {
         return jdbc.queryForObject(
                 "INSERT INTO pengguna(nama,email,password_hash,role) VALUES ('CBT test',?,'fixture',?) RETURNING id",

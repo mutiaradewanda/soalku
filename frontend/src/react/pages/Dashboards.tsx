@@ -63,7 +63,7 @@ export const SdDashboard: React.FC = () => {
   const { user, logout } = useAuth();
   const { materiList, deleteMateri, uploadMateri, addDefaultMathModule } = useMateri();
   const { startSession } = useQuiz();
-  const { getSiswaByNama, guruTerhubung } = useMentor();
+  const { getSiswaByNama, guruTerhubung, bimbinganError } = useMentor();
   const currentSiswa = user?.name ? getSiswaByNama(user.name) : undefined;
 
   const connectedCodes = guruTerhubung
@@ -520,7 +520,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
   const { user, logout } = useAuth();
   const { materiList, deleteMateri, uploadMateri, addDefaultMathModule } = useMateri();
   const { startSession, startRemedialSession } = useQuiz();
-  const { topikEvaluasiList, getSiswaByNama, guruTerhubung } = useMentor();
+  const { topikEvaluasiList, getSiswaByNama, guruTerhubung, bimbinganError } = useMentor();
   const currentSiswa = user?.name ? getSiswaByNama(user.name) : undefined;
 
   const connectedCodes = guruTerhubung
@@ -700,6 +700,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
           onLogout={logout}
         />
 
+        {bimbinganError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">Data bimbingan belum dapat dimuat. {bimbinganError}</p>}
         {/* Welcome Header */}
         <div className="rounded-3xl bg-gradient-to-r from-[#84A282] via-[#739071] to-[#60795e] p-5 sm:p-8 text-white shadow-xl relative overflow-hidden">
           <div aria-hidden="true" className="absolute -right-10 -bottom-12 w-48 h-48 rounded-full border-[20px] border-white/10 pointer-events-none" />
@@ -727,12 +728,12 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               </div>
               <div className="grid grid-cols-[1fr_auto_1fr] sm:flex items-center gap-3 sm:gap-4 bg-white/10 sm:bg-white/20 p-3.5 sm:p-4 rounded-2xl border border-white/30 sm:backdrop-blur-md w-full md:w-auto shadow-sm">
                 <div className="text-center drop-shadow-sm">
-                  <span className="text-2xl font-black text-white">{akurasiSiswa > 0 ? `${akurasiSiswa}%` : "0%"}</span>
+                  <span className="text-2xl font-black text-white">{currentSiswa ? `${akurasiSiswa}%` : "—"}</span>
                   <p className="text-[10.5px] text-[#FEFAF3] whitespace-nowrap">Akurasi Rata-rata</p>
                 </div>
                 <div className="w-px h-8 bg-white/25 justify-self-center"></div>
                 <div className="text-center drop-shadow-sm">
-                  <span className="text-2xl font-black text-white">{totalSoalDikerjakan}</span>
+                  <span className="text-2xl font-black text-white">{currentSiswa ? totalSoalDikerjakan : "—"}</span>
                   <p className="text-[10.5px] text-[#FEFAF3] whitespace-nowrap">Soal Dikerjakan</p>
                 </div>
               </div>
@@ -764,8 +765,10 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               </div>
               <button
                 onClick={() => {
-                  startRemedialSession("SMP", topikKelemahanAktif.namaTopik);
-                  navigate("/latihan/quiz");
+                  try {
+                    startRemedialSession(level, topikKelemahanAktif.namaTopik);
+                    navigate("/latihan/quiz");
+                  } catch (error) { setUploadError(error instanceof Error ? error.message : "Remedial belum tersedia."); }
                 }}
                 className="px-4 py-2.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs flex items-center justify-center gap-2 shrink-0 transition shadow-sm"
               >
@@ -1284,6 +1287,8 @@ export const GuruDashboard: React.FC = () => {
     showToast("Soal berhasil disetujui masuk ke Bank Soal Siswa!");
   };
 
+  const profileClass = (user as any)?.kelasWali as string | undefined;
+  const validProfileClass = profileClass && (guruJenjang === "SMA" ? /\b(10|11|12)\b/ : guruJenjang === "SMP" ? /\b(7|8|9)\b/ : /\b[1-6]\b/).test(profileClass) ? profileClass : undefined;
   const myKodeList = kodeUndanganList.filter((tiket) => tiket.targetTingkat === "SEMUA" || tiket.targetTingkat === guruJenjang);
   const activeStudents = useMemo(
     () => siswaBinaanServer.filter((siswa) => siswa.tingkat === guruJenjang && siswa.totalLatihan > 0),
@@ -1718,7 +1723,7 @@ export const GuruDashboard: React.FC = () => {
               </div>
               <p className="text-[11px] text-slate-500">
                 {roleMode === "WALI_KELAS"
-                  ? `Mode Wali Kelas (Kelas ${(user as any)?.kelasWali || "4 SD"}) • Memantau Seluruh Mata Pelajaran`
+                  ? `Mode Wali Kelas (${validProfileClass || myKodeList.find(t => t.tipeTiket === "WALI_KELAS")?.kelasTiket || "Kelas " + (guruJenjang === "SMA" ? "10" : guruJenjang === "SMP" ? "7" : "4")}) • Memantau Seluruh Mata Pelajaran`
                   : `Mode Guru Mapel • Fokus Mata Pelajaran ${(user as any)?.mapelAjar || "Matematika"}`}
               </p>
             </div>
@@ -1936,7 +1941,7 @@ export const GuruDashboard: React.FC = () => {
                                 )}
                               </div>
                               <p className="text-[11px] text-slate-500">
-                                {siswa.kelas} • {siswa.totalLatihan} Bab Tuntas Dikerjakan
+                                {siswa.kelas} • {siswa.totalLatihan} Sesi Latihan Selesai
                               </p>
                             </div>
                           </div>
@@ -2032,7 +2037,7 @@ export const GuruDashboard: React.FC = () => {
               </div>
 
               <p className="text-[11px] text-slate-500 leading-relaxed">
-                Buat kode undangan kelas untuk menghubungkan siswa ke bimbingan Anda (berlaku 30 hari).
+                Buat kode undangan kelas untuk menghubungkan siswa ke bimbingan Anda (berlaku 7 hari).
               </p>
 
               {/* Pilihan Tipe Tiket (Wali Kelas vs Guru Mapel) */}
@@ -2306,9 +2311,9 @@ export const GuruDashboard: React.FC = () => {
       <RiwayatSiswaModal
         isOpen={!!selectedSiswaForHistory}
         onClose={() => setSelectedSiswaForHistory(null)}
-        siswa={selectedSiswaForHistory}
-        onSaveCatatan={(siswaId, catatan) => {
-          updateCatatanSiswa(siswaId, catatan);
+        siswa={siswaBinaanServer.find(s => s.id === selectedSiswaForHistory?.id) ?? selectedSiswaForHistory}
+        onSaveCatatan={async (siswaId, catatan) => {
+          await updateCatatanSiswa(siswaId, catatan);
           showToast("Catatan bimbingan berhasil diperbarui!");
         }}
       />
@@ -2317,9 +2322,9 @@ export const GuruDashboard: React.FC = () => {
       <BeriCatatanModal
         isOpen={!!selectedSiswaForNote}
         onClose={() => setSelectedSiswaForNote(null)}
-        siswa={selectedSiswaForNote}
-        onSave={(siswaId, catatan) => {
-          updateCatatanSiswa(siswaId, catatan);
+        siswa={siswaBinaanServer.find(s => s.id === selectedSiswaForNote?.id) ?? selectedSiswaForNote}
+        onSave={async (siswaId, catatan) => {
+          await updateCatatanSiswa(siswaId, catatan);
           showToast("Catatan bimbingan berhasil diperbarui!");
         }}
       />

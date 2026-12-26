@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from "react";
 import { useAuth } from "./AuthContext";
 import { ApiError } from "../services/apiClient";
-import { bimbinganApi, keSiswaBinaan } from "../services/bimbinganApi";
+import { aggregateTopics } from "../services/learningIntegrity";
+import { bimbinganApi, keSiswaBinaan, BIMBINGAN_CHANGED, notifyBimbinganChanged } from "../services/bimbinganApi";
 
 const isBackendUnavailable = (error: unknown): boolean => {
   if (error instanceof ApiError) {
@@ -21,7 +22,7 @@ const loadLocalTiketList = (): KodeUndangan[] => {
       expiredAt:
         t.expiredAt && !Number.isNaN(Date.parse(t.expiredAt))
           ? t.expiredAt
-          : new Date(Date.now() + 30 * 86400 * 1000).toISOString(),
+          : new Date(Date.now() + 7 * 86400 * 1000).toISOString(),
     }));
   } catch {
     return [];
@@ -61,7 +62,7 @@ interface MentorContextType {
   resetBankSoal: () => void;
 
   // Siswa Binaan Actions
-  updateCatatanSiswa: (siswaId: string, catatan: string) => void;
+  updateCatatanSiswa: (siswaId: string, catatan: string) => Promise<void>;
   updateStatusRemedial: (siswaId: string, status: "Perlu Remedial" | "Bimbingan" | "Tuntas") => void;
   catatHasilRemedial: (
     siswaNama: string,
@@ -169,12 +170,13 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     siswa: SiswaBinaan[];
     guru: KodeUndangan[];
     offline?: boolean;
+    currentStudent?: SiswaBinaan;
   } | null>(null);
   const [bimbinganError, setBimbinganError] = useState<string | null>(null);
   const aktif = bimbingan?.owner === user?.id ? bimbingan : null;
   const kodeUndanganList = aktif?.kodeUndangan ?? [];
   const guruTerhubung = aktif?.guru ?? [];
-  const [catatan, setCatatan] = useState<{ owner: string; isi: Record<string, string> } | null>(null);
+
   const siswaBinaanServer = useMemo(() => {
     if (!user || user.role !== "guru") return [];
     const baseList = aktif?.offline
@@ -209,24 +211,8 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return matchesTicket || matchesTeacher || matchesLocalConn;
       })
       : (aktif?.siswa ?? []);
-    return baseList.map((siswa) => ({
-      ...siswa,
-      catatanGuru:
-        catatan?.owner === user.id && catatan.isi[siswa.id] !== undefined
-          ? catatan.isi[siswa.id]
-          : siswa.catatanGuru ?? "",
-    }));
-  }, [aktif, user, siswaList, kodeUndanganList, catatan]);
-
-  useEffect(() => {
-    if (user?.role !== "guru") return;
-    try {
-      const saved = localStorage.getItem(`soalku_catatan_guru_${user.id}`);
-      setCatatan({ owner: user.id, isi: saved ? JSON.parse(saved) : {} });
-    } catch (error) {
-      console.warn("Gagal memuat catatan guru di browser.", error);
-    }
-  }, [user?.id, user?.role]);
+    return baseList;
+  }, [aktif, user, siswaList, kodeUndanganList]);
 
   useEffect(() => {
     let active = true;
@@ -237,17 +223,23 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const refresh = async () => {
       const request = ++sequence;
       try {
-        const [kodeUndangan, siswa, guru] = user.role === "guru"
-          ? await Promise.all([bimbinganApi.undangan(), bimbinganApi.siswa(), Promise.resolve([])])
-          : [[], [], await bimbinganApi.guru()];
+        const result = user.role === "guru"
+          ? await Promise.all([bimbinganApi.undangan(), bimbinganApi.siswa()]).then(([kodeUndangan, siswa]) => ({owner: user.id, kodeUndangan, siswa: siswa.map(keSiswaBinaan), guru: [] as KodeUndangan[]}))
+          : await Promise.all([bimbinganApi.guru(), bimbinganApi.riwayat(), bimbinganApi.catatan()]).then(([guru, riwayatPengerjaan, notes]) => {
+              const tingkat = user.role.toUpperCase() as SiswaBinaan["tingkat"];
+              const currentStudent = keSiswaBinaan({id: user.id, nama: user.name, kelas: user.grade, tingkat, riwayatPengerjaan,
+                catatanGuru: notes.map(note => `${note.namaGuru}: ${note.catatan}`).join("\n\n")});
+              return {owner: user.id, kodeUndangan: [], siswa: [], guru, currentStudent: {...currentStudent,
+                guruPembimbing: guru[0]?.dibuatOleh, kodeUndanganList: guru.map(item => item.kode)}};
+            });
         if (active && request === sequence) {
-          setBimbingan({ owner: user.id, kodeUndangan, siswa: siswa.map(keSiswaBinaan), guru });
-          simpanKoneksiLokal(guru);
+          setBimbingan(result);
+          if (user.role !== "guru") simpanKoneksiLokal(result.guru);
           setBimbinganError(null);
         }
       } catch (error) {
         if (active && request === sequence) {
-          if (isBackendUnavailable(error)) {
+          if (isBackendUnavailable(error) && user.token.startsWith("local_token_")) {
             setBimbinganError(null);
             if (user.role === "guru") {
               const localTickets = loadLocalTiketList().filter(
@@ -294,7 +286,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
                   targetBab: c.targetBab,
                   status: "AKTIF",
                   totalDipakai: 1,
-                  expiredAt: c.expiredAt || new Date(Date.now() + 30 * 86400 * 1000).toISOString(),
+                  expiredAt: c.expiredAt || new Date(Date.now() + 7 * 86400 * 1000).toISOString(),
                 }));
                 setBimbingan({ owner: user.id, kodeUndangan: [], siswa: [], guru: localGuru, offline: true });
               } catch {
@@ -309,13 +301,15 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     };
     void refresh();
     window.addEventListener("focus", refresh);
+    window.addEventListener(BIMBINGAN_CHANGED, refresh);
     return () => {
       active = false;
       window.removeEventListener("focus", refresh);
+      window.removeEventListener(BIMBINGAN_CHANGED, refresh);
     };
   }, [user]);
 
-  const [topikEvaluasiList, setTopikEvaluasiList] = useState<TopikEvaluasi[]>(() => {
+  const [localTopikEvaluasiList, setTopikEvaluasiList] = useState<TopikEvaluasi[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_TOPIK);
       if (saved) {
@@ -338,8 +332,18 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   }, [siswaList]);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY_TOPIK, JSON.stringify(topikEvaluasiList));
-  }, [topikEvaluasiList]);
+    localStorage.setItem(STORAGE_KEY_TOPIK, JSON.stringify(localTopikEvaluasiList));
+  }, [localTopikEvaluasiList]);
+
+  const currentStudent = aktif?.currentStudent;
+  const topikEvaluasiList = useMemo(() => {
+    if (!user) return [];
+    if (user.token.startsWith("local_token_")) return localTopikEvaluasiList;
+    const students = user.role === "guru" ? siswaBinaanServer : currentStudent ? [currentStudent] : [];
+    return aggregateTopics(students.flatMap(student => (student.riwayatPengerjaan ?? []).map(row => ({
+      ...row, idSesi: `${student.id}:${row.idSesi}`, tingkat: row.tingkat ?? student.tingkat,
+    }))));
+  }, [user, currentStudent, siswaBinaanServer, localTopikEvaluasiList]);
 
   // Actions
   const addGeneratedSoalBatch = (items: SoalReview[]) => {
@@ -423,16 +427,17 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     localStorage.removeItem(STORAGE_KEY_SISWA);
   };
 
-  const updateCatatanSiswa = (siswaId: string, isiCatatan: string) => {
-    if (user?.role === "guru" && siswaBinaanServer.some((siswa) => siswa.id === siswaId)) {
-      const isi = { ...(catatan?.owner === user.id ? catatan.isi : {}), [siswaId]: isiCatatan };
-      localStorage.setItem(`soalku_catatan_guru_${user.id}`, JSON.stringify(isi));
-      setCatatan({ owner: user.id, isi });
+  const updateCatatanSiswa = async (siswaId: string, isiCatatan: string) => {
+    if (!user || user.role !== "guru" || !siswaBinaanServer.some(siswa => siswa.id === siswaId)) {
+      throw new Error("Siswa tidak terhubung dengan akun guru ini.");
+    }
+    if (user.token.startsWith("local_token_")) {
+      setSiswaList(prev => prev.map(siswa => siswa.id === siswaId ? {...siswa, catatanGuru: isiCatatan} : siswa));
       return;
     }
-    setSiswaList((prev) =>
-      prev.map((sis) => (sis.id === siswaId ? { ...sis, catatanGuru: isiCatatan } : sis))
-    );
+    await bimbinganApi.simpanCatatan(siswaId, isiCatatan);
+    setBimbingan(prev => prev?.owner === user.id ? {...prev, siswa: prev.siswa.map(siswa => siswa.id === siswaId ? {...siswa, catatanGuru: isiCatatan} : siswa)} : prev);
+    notifyBimbinganChanged();
   };
 
   const updateStatusRemedial = (
@@ -561,6 +566,8 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const getSiswaByNama = (nama: string): SiswaBinaan | undefined => {
+    if (!user || user.role === "guru") return undefined;
+    if (!user.token.startsWith("local_token_")) return currentStudent;
     const clean = nama.toLowerCase().trim();
     return siswaList.find(
       (s) =>
@@ -809,7 +816,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       tiket = await bimbinganApi.buat(request);
     } catch (error) {
-      if (!isBackendUnavailable(error)) throw error;
+      if (!isBackendUnavailable(error) || !user?.token.startsWith("local_token_")) throw error;
       const prefix = (request.mapelTiket || "GURU").slice(0, 3).toUpperCase().replace(/[^A-Z]/g, "G");
       const rand = Math.floor(1000 + Math.random() * 9000);
       tiket = {
@@ -825,7 +832,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         targetBab: request.targetBab,
         status: "AKTIF",
         totalDipakai: 0,
-        expiredAt: new Date(Date.now() + 30 * 86400 * 1000).toISOString(),
+        expiredAt: new Date(Date.now() + 7 * 86400 * 1000).toISOString(),
       };
       const existing = loadLocalTiketList();
       saveLocalTiketList([tiket, ...existing]);
@@ -844,7 +851,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       await bimbinganApi.cabut(id);
     } catch (error) {
-      if (!isBackendUnavailable(error)) throw error;
+      if (!isBackendUnavailable(error) || !user?.token.startsWith("local_token_")) throw error;
       saveLocalTiketList(loadLocalTiketList().filter((t) => t.id !== id));
     }
     setBimbingan((prev) => prev && prev.owner === user?.id
@@ -872,11 +879,12 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     try {
       const tiket = await bimbinganApi.hubungkan(kode, tingkat, user.grade);
       const guru = await bimbinganApi.guru();
-      setBimbingan({ owner: user.id, kodeUndangan: [], siswa: [], guru });
+      setBimbingan(prev => ({ ...prev, owner: user.id, kodeUndangan: [], siswa: [], guru }));
       simpanKoneksiLokal(guru);
+      notifyBimbinganChanged();
       return tiket;
     } catch (error) {
-      if (!isBackendUnavailable(error)) throw error;
+      if (!isBackendUnavailable(error) || !user?.token.startsWith("local_token_")) throw error;
       const found = loadLocalTiketList().find((k) => k.kode.toUpperCase() === clean);
       if (!found) {
         throw new Error("Kode undangan tidak ditemukan atau belum dibuat oleh guru.");
@@ -1010,7 +1018,7 @@ export const MentorProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     <MentorContext.Provider
       value={{
         soalList,
-        siswaList,
+        siswaList: user?.token.startsWith("local_token_") ? siswaList : user?.role === "guru" ? siswaBinaanServer : currentStudent ? [currentStudent] : [],
         kodeUndanganList,
         siswaBinaanServer,
         guruTerhubung,

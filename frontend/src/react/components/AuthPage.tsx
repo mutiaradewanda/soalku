@@ -125,7 +125,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const handleInputChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value, ...(e.target.name === "guruJenjang" ? { kelasWali: e.target.value === "SMA" ? "Kelas 10" : e.target.value === "SMP" ? "Kelas 7" : "Kelas 4" } : {}) }));
     if (errorMessage) setErrorMessage(null);
   };
 

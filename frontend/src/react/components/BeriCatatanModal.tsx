@@ -6,7 +6,7 @@ interface BeriCatatanModalProps {
   isOpen: boolean;
   onClose: () => void;
   siswa: SiswaBinaan | null;
-  onSave: (siswaId: string, catatan: string) => void;
+  onSave: (siswaId: string, catatan: string) => Promise<void>;
 }
 
 export const BeriCatatanModal: React.FC<BeriCatatanModalProps> = ({
@@ -16,18 +16,24 @@ export const BeriCatatanModal: React.FC<BeriCatatanModalProps> = ({
   onSave,
 }) => {
   const [catatan, setCatatan] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (siswa) {
       setCatatan(siswa.catatanGuru || "");
+      setSaveError(null);
     }
   }, [siswa]);
 
   if (!isOpen || !siswa) return null;
 
-  const handleSave = () => {
-    onSave(siswa.id, catatan.trim());
-    onClose();
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true); setSaveError(null);
+    try { await onSave(siswa.id, catatan.trim()); onClose(); }
+    catch (error) { setSaveError(error instanceof Error ? error.message : "Catatan gagal dikirim."); }
+    finally { setSaving(false); }
   };
 
   const quickTemplates = [
@@ -80,6 +86,7 @@ export const BeriCatatanModal: React.FC<BeriCatatanModalProps> = ({
           </label>
           <textarea
             value={catatan}
+            maxLength={4000}
             onChange={(e) => setCatatan(e.target.value)}
             rows={4}
             className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl p-3 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#84A282] transition resize-none leading-relaxed"
@@ -104,6 +111,7 @@ export const BeriCatatanModal: React.FC<BeriCatatanModalProps> = ({
           </div>
         </div>
 
+        {saveError && <p role="alert" className="text-xs text-rose-700">{saveError}</p>}
         {/* Action Buttons */}
         <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[#B8CFB3]/60">
           <button
@@ -114,10 +122,11 @@ export const BeriCatatanModal: React.FC<BeriCatatanModalProps> = ({
           </button>
           <button
             onClick={handleSave}
+            disabled={saving}
             className="px-5 py-2.5 rounded-xl text-xs font-bold bg-[#84A282] hover:bg-[#739071] text-white flex items-center gap-1.5 shadow-sm transition"
           >
             <Check className="w-4 h-4" />
-            <span>Simpan Catatan</span>
+            <span>{saving ? "Menyimpan…" : "Simpan Catatan"}</span>
           </button>
         </div>
       </div>

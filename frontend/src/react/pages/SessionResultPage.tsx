@@ -1,4 +1,4 @@
-import { bimbinganApi } from "../services/bimbinganApi";
+import { bimbinganApi, notifyBimbinganChanged } from "../services/bimbinganApi";
 import React, { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import {
@@ -20,17 +20,15 @@ import {
 } from "lucide-react";
 import { useQuiz } from "../context/QuizContext";
 import { useAuth } from "../context/AuthContext";
-import { useMentor } from "../context/MentorContext";
 
 export const SessionResultPage: React.FC = () => {
   const navigate = useNavigate();
   const { currentSession, restartSession, clearSession, startRemedialSession } = useQuiz();
   const { user, getDashboardRoute } = useAuth();
-  const { catatHasilRemedial, catatAktivitasSiswa } = useMentor();
 
   const [filterMode, setFilterMode] = useState<"ALL" | "SALAH" | "BENAR">("ALL");
   const [expandedSoalId, setExpandedSoalId] = useState<number | null>(null);
-  const [hasRecordedRemedial, setHasRecordedRemedial] = useState(false);
+
   const [retry, setRetry] = useState(0);
   const [syncStatus, setSyncStatus] = useState<"saving" | "saved" | "failed">("saving");
 
@@ -65,25 +63,8 @@ export const SessionResultPage: React.FC = () => {
   const isLulus = skor >= 70;
 
   useEffect(() => {
-    if (currentSession?.status === "SELESAI" && !hasRecordedRemedial) {
-      const studentName = user?.name || "Siswa";
-      const topic =
-        currentSession.daftarSoal[0]?.topik || currentSession.subjek || "Modul Belajar";
-      catatHasilRemedial(studentName, topic, currentSession.skor);
-      catatAktivitasSiswa(studentName, {
-        idSesi: currentSession.idSesi,
-        tingkat: currentSession.tingkat,
-        mapel: currentSession.mapel,
-        mode: currentSession.mode,
-        skor: currentSession.skor,
-        totalBenar: currentSession.totalBenar,
-        totalSalah: currentSession.totalSalah,
-        totalSoal: currentSession.daftarSoal.length,
-        topik: topic,
-      });
-      setHasRecordedRemedial(true);
-    }
-  }, [currentSession, hasRecordedRemedial, user, catatHasilRemedial, catatAktivitasSiswa]);
+    if (alreadySaved && ownerId && syncId) notifyBimbinganChanged();
+  }, [alreadySaved, ownerId, syncId]);
 
   if (!currentSession) {
     return (
@@ -426,11 +407,8 @@ export const SessionResultPage: React.FC = () => {
           {!isLulus ? (
             <button
               onClick={() => {
-                startRemedialSession(
-                  currentSession.tingkat,
-                  currentSession.daftarSoal[0]?.topik || currentSession.mapel
-                );
-                navigate("/latihan/quiz");
+                try { startRemedialSession(currentSession.tingkat, currentSession.daftarSoal[0]?.topik || currentSession.mapel); navigate("/latihan/quiz"); }
+                catch (error) { setRestartError(error instanceof Error ? error.message : "Remedial belum tersedia."); }
               }}
               className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-[#84A282]/20 transition"
             >

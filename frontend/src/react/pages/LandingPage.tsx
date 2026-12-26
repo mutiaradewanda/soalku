@@ -123,8 +123,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
               </h1>
 
               <p className="mt-6 text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed">
-                SoalKu secara otomatis mendeteksi topik kelemahan belajar siswa SD
-                dan SMP, menyajikan soal berjenjang presisi, serta membantu guru
+                SoalKu secara otomatis mendeteksi topik kelemahan belajar siswa SD, SMP,
+                dan SMA, menyajikan soal berjenjang presisi, serta membantu guru
                 membuat bank soal instan melalui kecerdasan buatan.
               </p>
 
@@ -150,12 +150,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
               {/* 3 Metric Stats */}
               <div className="mt-12 pt-6 border-t border-[#B8CFB3]/50 grid grid-cols-3 gap-6 max-w-md">
                 <div>
-                  <p className="text-2xl font-black text-slate-900">82%</p>
-                  <p className="mt-0.5 text-xs text-slate-500 font-semibold">Akurasi Rata-rata</p>
+                  <p className="text-2xl font-black text-slate-900">3 Jenjang</p>
+                  <p className="mt-0.5 text-xs text-slate-500 font-semibold">SD, SMP, SMA</p>
                 </div>
                 <div>
-                  <p className="text-2xl font-black text-slate-900">10.000+</p>
-                  <p className="mt-0.5 text-xs text-slate-500 font-semibold">Bank Soal</p>
+                  <p className="text-2xl font-black text-slate-900">AI</p>
+                  <p className="mt-0.5 text-xs text-slate-500 font-semibold">Ringkasan &amp; Soal</p>
                 </div>
                 <div>
                   <p className="text-2xl font-black text-slate-900">3 Mode</p>
@@ -185,7 +185,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
             </p>
           </div>
 
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {/* Card SD */}
             <div className="rounded-3xl bg-[#FEFAF3] border border-[#B8CFB3] hover:border-[#84A282] p-8 flex flex-col justify-between transition-colors shadow-sm">
               <div>
@@ -255,6 +255,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
               >
                 Masuk Portal SMP
               </button>
+            </div>
+
+            {/* Card SMA */}
+            <div className="rounded-3xl bg-[#FEFAF3] border border-[#B8CFB3] hover:border-[#84A282] p-8 flex flex-col justify-between transition-colors shadow-sm">
+              <div>
+                <h3 className="text-xl font-bold text-slate-900 mb-3">Portal Siswa SMA</h3>
+                <p className="text-sm text-slate-600 leading-relaxed mb-6">Latihan adaptif untuk kelas 10–12, dengan materi mandiri dan evaluasi penguasaan topik.</p>
+                <ul className="space-y-2.5 text-sm text-slate-600 mb-8 font-medium">
+                  {['Latihan dan simulasi berwaktu', 'Unggah materi dan soal AI', 'Remedial & rapor belajar'].map(item => <li key={item} className="flex items-center gap-2"><span className="w-1.5 h-1.5 rounded-full bg-[#84A282]" />{item}</li>)}
+                </ul>
+              </div>
+              <button type="button" onClick={() => openAuthModal("login", "sma")} className="w-full py-3 rounded-xl border border-[#B8CFB3] bg-white hover:bg-[#F6E2E9] text-slate-800 text-sm text-center font-bold transition-colors shadow-sm">Masuk Portal SMA</button>
             </div>
 
             {/* Card Guru */}
@@ -396,6 +408,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
             <button type="button" onClick={() => openAuthModal("login", "smp")} className="hover:text-[#84A282] transition-colors">
               Portal SMP
             </button>
+            <button type="button" onClick={() => openAuthModal("login", "sma")} className="hover:text-[#84A282] transition-colors">Portal SMA</button>
             <button type="button" onClick={() => openAuthModal("login", "guru")} className="hover:text-[#84A282] transition-colors">
               Portal Guru
             </button>

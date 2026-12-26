@@ -22,7 +22,6 @@ import {
 } from "lucide-react";
 import { useQuiz } from "../context/QuizContext";
 import { useAuth } from "../context/AuthContext";
-import { useMentor } from "../context/MentorContext";
 import { DigestiveDiagram } from "../components/DigestiveDiagram";
 import { getToken } from "../services/apiClient";
 
@@ -31,7 +30,6 @@ const MAX_VIOLATIONS = 3;
 export const QuizPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { catatAktivitasSiswa } = useMentor();
   const { currentSession, answerQuestion, toggleRaguRagu, decrementTimer, finishSession,
     isRestoringSession, draftError, syncDraft } = useQuiz();
 
@@ -66,20 +64,7 @@ export const QuizPage: React.FC = () => {
     setSubmissionError(null);
     setNeedsSignIn(false);
     try {
-      const finished = await finishSession(violation, count);
-      if (finished.waktuBerakhir === undefined) {
-        catatAktivitasSiswa(user?.name || "Siswa", {
-          idSesi: finished.idSesi,
-          tingkat: finished.tingkat,
-          mapel: finished.mapel,
-          mode: finished.mode,
-          skor: finished.skor,
-          totalBenar: finished.totalBenar,
-          totalSalah: finished.totalSalah,
-          totalSoal: finished.daftarSoal.length,
-          topik: finished.daftarSoal[0]?.topik || finished.mapel,
-        });
-      }
+      await finishSession(violation, count);
       wasInFullscreenRef.current = false;
       if (document.fullscreenElement) {
         await document.exitFullscreen().catch(() => {});
@@ -116,18 +101,19 @@ export const QuizPage: React.FC = () => {
 
   // Live Timer Countdown
   const running = currentSession?.status === "BERLANGSUNG";
+  const isTimed = currentSession?.mode === "BERWAKTU";
   useEffect(() => {
-    if (!running) return;
+    if (!running || !isTimed) return;
     const interval = setInterval(decrementTimer, 1000);
     return () => clearInterval(interval);
-  }, [running, decrementTimer]);
+  }, [running, isTimed, decrementTimer]);
 
   useEffect(() => {
-    if (running && currentSession.waktuDetikSisa === 0 && !autoFinishAttempted.current && !isAutoSubmitting) {
+    if (running && isTimed && currentSession.waktuDetikSisa === 0 && !autoFinishAttempted.current && !isAutoSubmitting) {
       autoFinishAttempted.current = true;
       void submitSession();
     }
-  }, [running, currentSession?.waktuDetikSisa, isAutoSubmitting, submitSession]);
+  }, [running, isTimed, currentSession?.waktuDetikSisa, isAutoSubmitting, submitSession]);
 
   useEffect(() => {
     if (currentSession?.status === "SELESAI" && !isAutoSubmitting) {
@@ -153,7 +139,7 @@ export const QuizPage: React.FC = () => {
 
   // Auto-enter fullscreen on quiz entry (mobile & desktop) + fallback on first tap/key
   useEffect(() => {
-    if (!canUseFullscreen || !running) return;
+    if (!canUseFullscreen || !running || !isTimed) return;
     void requestFullscreenMode();
 
     const onFirstGesture = () => {
@@ -167,10 +153,11 @@ export const QuizPage: React.FC = () => {
       window.removeEventListener("pointerdown", onFirstGesture);
       window.removeEventListener("keydown", onFirstGesture);
     };
-  }, [canUseFullscreen, running]);
+  }, [canUseFullscreen, running, isTimed]);
 
   // 1 & 2. Fullscreen Exit (ESC), Tab-Switch, & Blur Violation Detection
   useEffect(() => {
+    if (!isTimed) return;
     const recordViolation = (reason: string) => {
       if (!currentSession || currentSession.status !== "BERLANGSUNG" || isAutoSubmitting || submitting.current) return;
 
@@ -232,10 +219,11 @@ export const QuizPage: React.FC = () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("blur", handleWindowBlur);
     };
-  }, [currentSession, isAutoSubmitting, submitSession]);
+  }, [currentSession, isTimed, isAutoSubmitting, submitSession]);
 
   // 3. Prevent Copy-Paste, Context Menu & DevTools Shortcuts (Anti Copy-Cheat)
   useEffect(() => {
+    if (!isTimed) return;
     const preventContextMenu = (e: MouseEvent) => {
       e.preventDefault();
       return false;
@@ -271,7 +259,7 @@ export const QuizPage: React.FC = () => {
       document.removeEventListener("paste", preventClipboard);
       window.removeEventListener("keydown", preventDevTools);
     };
-  }, []);
+  }, [isTimed]);
 
   // 4. Prevent Tab Close / Reload (beforeunload)
   useEffect(() => {
@@ -339,7 +327,7 @@ export const QuizPage: React.FC = () => {
           {/* Sesi info */}
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Anti-Cheat Violation Badge */}
-            <div
+            {isTimed && <div
               className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold border transition shadow-sm ${
                 violationsCount === 0
                   ? "bg-[#B8CFB3]/30 border-[#84A282] text-[#60795e]"
@@ -350,13 +338,13 @@ export const QuizPage: React.FC = () => {
             >
               <ShieldAlert className="w-3.5 h-3.5" />
               <span>Pelanggaran: {violationsCount} / {MAX_VIOLATIONS}</span>
-            </div>
+            </div>}
           </div>
 
           {/* Fullscreen, Streak, Timer, Selesaikan Button */}
           <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2.5 ml-auto">
             {/* Fullscreen Button */}
-            {canUseFullscreen && !isFullscreen && <button
+            {isTimed && canUseFullscreen && !isFullscreen && <button
               onClick={requestFullscreenMode}
               className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1 transition bg-[#F6E2E9] border-[#B8CFB3] text-[#739071] hover:bg-[#F6E2E9]/80"
               title="Aktifkan Layar Penuh"
@@ -366,7 +354,7 @@ export const QuizPage: React.FC = () => {
             </button>}
 
             {/* Timer Countdown */}
-            <div
+            {isTimed && <div
               className={`flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-mono font-bold ${
                 currentSession.waktuDetikSisa < 120
                   ? "bg-rose-500/20 border-rose-500 text-rose-600 animate-pulse"
@@ -376,7 +364,7 @@ export const QuizPage: React.FC = () => {
               <Clock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#84A282]" />
               <span className="hidden sm:inline">Sisa Waktu: </span>
               <span>{timerFormatted}</span>
-            </div>
+            </div>}
 
             {/* Tombol Selesaikan Ujian */}
             <button
@@ -695,7 +683,7 @@ export const QuizPage: React.FC = () => {
             <div>
               <h3 className="text-lg font-bold text-slate-900">Selesaikan Sesi Latihan?</h3>
               <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                Anda telah menjawab <b>{dijawabCount}</b> dari <b>{totalSoal}</b> butir soal ({raguCount} ragu-ragu).
+                Anda telah menjawab <b>{Object.values(currentSession.jawabanMap).filter(j => j.selectedOpsiIndex !== null).length}</b> dari <b>{totalSoal}</b> butir soal ({raguCount} ragu-ragu).
                 Jawaban Anda akan dinilai dan dimasukkan ke dalam Rapor Evaluasi Adaptif.
               </p>
             </div>

@@ -66,7 +66,7 @@ class BimbinganService {
 
     public List<Tiket> guru(long siswa, int page) {
         return jdbc.query(TICKETS + """
-                 WHERE r.siswa_id=? ORDER BY r.created_at DESC, t.id LIMIT ? OFFSET ?
+                 WHERE r.siswa_id=? AND NOT t.dicabut ORDER BY r.created_at DESC, t.id LIMIT ? OFFSET ?
                 """, this::tiket, siswa, PAGE_SIZE, offset(page));
     }
 
@@ -107,26 +107,68 @@ class BimbinganService {
                 request.mapel().strip(), request.topik().strip(), request.totalSoal(), request.totalBenar());
     }
 
+    public List<Hasil> riwayat(long siswa, int page) {
+        return jdbc.query("""
+                SELECT id_sesi, created_at, tingkat AS tingkat_hasil, mapel, topik, mode, total_soal, total_benar
+                FROM hasil_cbt_browser WHERE siswa_id=?
+                ORDER BY created_at DESC, id_sesi LIMIT ? OFFSET ?
+                """, (rs, row) -> hasilRow(rs), siswa, PAGE_SIZE, offset(page));
+    }
+
+    @Transactional
+    public void simpanCatatan(long guru, long siswa, String catatan) {
+        int updated = jdbc.update("""
+                INSERT INTO catatan_bimbingan(guru_id,siswa_id,catatan)
+                SELECT ?,?,? WHERE EXISTS (
+                    SELECT 1 FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
+                    WHERE t.guru_id=? AND r.siswa_id=? AND NOT t.dicabut
+                ) ON CONFLICT (guru_id,siswa_id) DO UPDATE
+                  SET catatan=EXCLUDED.catatan, diperbarui_at=CURRENT_TIMESTAMP
+                """, guru, siswa, catatan.strip(), guru, siswa);
+        if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Siswa tidak terhubung dengan guru ini.");
+    }
+
+    public List<Catatan> catatan(long siswa, int page) {
+        return jdbc.query("""
+                SELECT c.guru_id, p.nama, c.catatan, c.diperbarui_at
+                  FROM catatan_bimbingan c JOIN pengguna p ON p.id=c.guru_id
+                 WHERE c.siswa_id=? AND c.catatan<>'' AND EXISTS (
+                   SELECT 1 FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
+                   WHERE r.siswa_id=c.siswa_id AND t.guru_id=c.guru_id AND NOT t.dicabut
+                 ) ORDER BY c.diperbarui_at DESC, c.guru_id LIMIT ? OFFSET ?
+                """, (rs, row) -> new Catatan(rs.getString("guru_id"), rs.getString("nama"),
+                rs.getString("catatan"), rs.getTimestamp("diperbarui_at").toInstant()), siswa, PAGE_SIZE, offset(page));
+    }
+
+    private Hasil hasilRow(ResultSet rs) throws SQLException {
+        int total = rs.getInt("total_soal");
+        int benar = rs.getInt("total_benar");
+        return new Hasil(rs.getString("id_sesi"), rs.getTimestamp("created_at").toInstant(),
+                rs.getString("tingkat_hasil"), rs.getString("mapel"), rs.getString("topik"), rs.getString("mode"),
+                total, benar, (int) Math.round(100.0 * benar / total));
+    }
+
     public List<Siswa> siswa(long guru, int page) {
         return jdbc.query("""
                 WITH relasi AS (
                     SELECT r.* , t.tipe, t.mapel
                     FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
-                    WHERE t.guru_id=?
+                    WHERE t.guru_id=? AND NOT t.dicabut
                 ), daftar AS (
                     SELECT DISTINCT ON (siswa_id) siswa_id, tingkat, kelas
                     FROM relasi ORDER BY siswa_id, created_at DESC, tiket_id LIMIT ? OFFSET ?
                 )
                 SELECT d.siswa_id, p.nama, d.tingkat, d.kelas, h.id_sesi, h.created_at,
-                       h.mapel, h.topik, h.mode, h.total_soal, h.total_benar
+                       h.tingkat AS tingkat_hasil, h.mapel, h.topik, h.mode, h.total_soal, h.total_benar, COALESCE(c.catatan, '') AS catatan
                 FROM daftar d JOIN pengguna p ON p.id=d.siswa_id
+                LEFT JOIN catatan_bimbingan c ON c.siswa_id=d.siswa_id AND c.guru_id=?
                 LEFT JOIN LATERAL (
                     SELECT h.* FROM hasil_cbt_browser h
                     WHERE h.siswa_id=d.siswa_id AND EXISTS (
                         SELECT 1 FROM relasi r WHERE r.siswa_id=h.siswa_id AND r.tingkat=h.tingkat
                         AND r.created_at<=h.created_at AND (r.tipe='WALI_KELAS' OR lower(r.mapel)=lower(h.mapel))
                     )
-                    ORDER BY h.created_at DESC, h.id_sesi LIMIT 50
+                    ORDER BY h.created_at DESC, h.id_sesi
                 ) h ON TRUE ORDER BY d.siswa_id, h.created_at DESC, h.id_sesi
                 """, rs -> {
             var daftar = new LinkedHashMap<String, Siswa>();
@@ -135,20 +177,16 @@ class BimbinganService {
                 Siswa siswa = daftar.get(id);
                 if (siswa == null) {
                     siswa = new Siswa(id, rs.getString("nama"), rs.getString("tingkat"),
-                            rs.getString("kelas"), new ArrayList<>());
+                            rs.getString("kelas"), rs.getString("catatan"), new ArrayList<>());
                     daftar.put(id, siswa);
                 }
                 String sesi = rs.getString("id_sesi");
                 if (sesi != null) {
-                    int total = rs.getInt("total_soal");
-                    int benar = rs.getInt("total_benar");
-                    siswa.riwayatPengerjaan().add(new Hasil(sesi, rs.getTimestamp("created_at").toInstant(),
-                            rs.getString("mapel"), rs.getString("topik"), rs.getString("mode"),
-                            total, benar, (int) Math.round(100.0 * benar / total)));
+                    siswa.riwayatPengerjaan().add(hasilRow(rs));
                 }
             }
             return List.copyOf(daftar.values());
-        }, guru, PAGE_SIZE, offset(page));
+        }, guru, PAGE_SIZE, offset(page), guru);
     }
 
     private Tiket tiket(ResultSet rs, int row) throws SQLException {

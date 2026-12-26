@@ -19,7 +19,7 @@ interface RiwayatSiswaModalProps {
   isOpen: boolean;
   onClose: () => void;
   siswa: SiswaBinaan | null;
-  onSaveCatatan: (siswaId: string, catatan: string) => void;
+  onSaveCatatan: (siswaId: string, catatan: string) => Promise<void>;
 }
 
 export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
@@ -30,12 +30,15 @@ export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
 }) => {
   const [catatanInput, setCatatanInput] = useState("");
   const [catatanSaved, setCatatanSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [filterMapelModal, setFilterMapelModal] = useState<string>("SEMUA");
 
   React.useEffect(() => {
     if (siswa) {
       setCatatanInput(siswa.catatanGuru || "");
       setCatatanSaved(false);
+      setSaveError(null);
       setFilterMapelModal("SEMUA");
     }
   }, [siswa]);
@@ -64,10 +67,12 @@ export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
     return m === target || m.includes(target) || target.includes(m);
   });
 
-  const handleSaveNote = () => {
-    onSaveCatatan(siswa.id, catatanInput.trim());
-    setCatatanSaved(true);
-    setTimeout(() => setCatatanSaved(false), 2000);
+  const handleSaveNote = async () => {
+    if (saving) return;
+    setSaving(true); setSaveError(null);
+    try { await onSaveCatatan(siswa.id, catatanInput.trim()); setCatatanSaved(true); setTimeout(() => setCatatanSaved(false), 2000); }
+    catch (error) { setSaveError(error instanceof Error ? error.message : "Catatan gagal dikirim."); }
+    finally { setSaving(false); }
   };
 
   return (
@@ -261,10 +266,12 @@ export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
               <MessageSquare className="w-4 h-4 text-[#84A282]" />
               <span>Beri Catatan Bimbingan untuk {siswa.nama}</span>
             </label>
+            {saveError && <p role="alert" className="text-xs text-rose-700">{saveError}</p>}
             <div className="flex gap-2">
               <textarea
                 rows={2}
                 value={catatanInput}
+                maxLength={4000}
                 onChange={(e) => setCatatanInput(e.target.value)}
                 placeholder="Tulis pesan bimbingan atau instruksi penguatan untuk siswa ini..."
                 className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl p-2.5 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition resize-none"
@@ -272,6 +279,7 @@ export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
               <button
                 type="button"
                 onClick={handleSaveNote}
+                disabled={saving}
                 className="px-4 py-2 bg-[#84A282] hover:bg-[#739071] text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center justify-center gap-1.5 shrink-0 self-end"
               >
                 {catatanSaved ? (

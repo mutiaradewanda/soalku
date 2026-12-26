@@ -1,0 +1,43 @@
+import type { TopikEvaluasi } from '../types/mentor';
+
+export function uniqueQuestions<T extends { id: number; pertanyaan: string; opsi: Array<{label: string}> }>(questions: T[]): T[] {
+  const prompts = new Set<string>();
+  const ids = new Set<number>();
+  return questions.filter(q => {
+    // Keep mathematical symbols and numbers: different expressions are different questions.
+    const key = q.pertanyaan.normalize('NFKC').trim().toLocaleLowerCase('id-ID').replace(/\s+/g, ' ');
+    if (!key || prompts.has(key) || ids.has(q.id)) return false;
+    prompts.add(key);
+    ids.add(q.id);
+    return true;
+  }).map(q => ({ ...q, opsi: q.opsi.map((o, i) => ({ ...o, label: String.fromCharCode(65 + i) })) }));
+}
+
+type Result = { idSesi: string; totalSoal: number; totalBenar: number };
+export function uniqueResults<T extends Result>(rows: T[]): T[] {
+  return [...new Map(rows.map(row => [row.idSesi, row])).values()];
+}
+export function summarizeHistory(rows: Result[]) {
+  const unique = uniqueResults(rows);
+  const totalSoal = unique.reduce((sum, row) => sum + row.totalSoal, 0);
+  const totalBenar = unique.reduce((sum, row) => sum + row.totalBenar, 0);
+  return { totalLatihan: unique.length, totalSoal, totalBenar, akurasiRataRata: totalSoal ? Math.round(100 * totalBenar / totalSoal) : 0 };
+}
+export function aggregateTopics(rows: (Result & {mapel: string; topik: string; tingkat: 'SD' | 'SMP' | 'SMA'})[]): TopikEvaluasi[] {
+  const groups = new Map<string, typeof rows>();
+  for (const row of uniqueResults(rows)) {
+    const key = JSON.stringify([row.tingkat, row.mapel.trim().toLowerCase(), row.topik.trim().toLowerCase()]);
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups.values()].map((group, i) => {
+    const row = group[0];
+    const stats = summarizeHistory(group);
+    return {
+      id: i + 1, bagianMateriId: 0, namaTopik: row.topik, mataPelajaran: row.mapel, tingkat: row.tingkat,
+      totalDikerjakan: stats.totalSoal, totalBenar: stats.totalBenar, persentaseAkurasi: stats.akurasiRataRata,
+      statusPenguasaan: stats.akurasiRataRata >= 70 ? 'Tuntas & Sangat Baik' : 'Perlu Remedial',
+      rekomendasiAksi: stats.akurasiRataRata >= 70 ? 'Telah mencapai KKM 70.' : 'Fokus pada soal yang belum dikuasai.',
+      tipsPenguatan: 'Tinjau pembahasan soal sebelum mencoba kembali.',
+    };
+  });
+}

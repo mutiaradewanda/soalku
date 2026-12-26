@@ -27,6 +27,7 @@ export interface SoalReview {
 export interface RiwayatPengerjaanSiswa {
   id: string;
   idSesi: string;
+  tingkat?: "SD" | "SMP" | "SMA";
   tanggal: string;
   mapel: string;
   topik: string;

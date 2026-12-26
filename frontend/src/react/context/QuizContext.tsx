@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useState, useEffect, useRef } from "react";
 import { ModeLatihan, SesiLatihan, SoalQuiz, JawabanUser } from "../types/quiz";
+import { uniqueQuestions } from "../services/learningIntegrity";
 import { useAuth } from "./AuthContext";
 import { kirimHasilTertunda } from "../services/bimbinganApi";
 import { getRemoteMathQuestions } from "../services/referenceQuestionBank";
@@ -711,6 +712,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ): SesiLatihan => {
     // Default jumlah butir soal: SD = 10 soal, SMP = 20 soal, SMA = 25 soal
     const targetCount = jumlahSoal ?? (tingkat === "SD" ? 10 : tingkat === "SMP" ? 20 : 25);
+    if (targetCount < 1) throw new Error("Belum ada soal untuk latihan ini.");
 
     let pool: SoalQuiz[] = [];
     let detectedMapel = customMapel;
@@ -767,7 +769,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (pool.length === 0) {
         // Ambil soal Matematika langsung dari dataset remote (Google Drive / Supabase)
-        const remoteMath = getRemoteMathQuestions(tingkat, targetCount);
+        const remoteMath = getRemoteMathQuestions(tingkat, targetCount, user && user.role !== "guru" ? user.grade : undefined);
         if (remoteMath.length > 0) {
           pool = remoteMath.map((ref, idx) => {
             const opsiList =
@@ -790,28 +792,15 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     }
 
-    // Pastikan jika soal berasal dari modul custom, JANGAN dicampur dengan defaultBank (IPA)!
-    // Jika soal kurang dari targetCount, duplikasi soal dari pool yang sama dengan ID baru
-    if (pool.length > 0 && pool.length < targetCount) {
-      let cycle = 1;
-      const initialPool = [...pool];
-      while (pool.length < targetCount) {
-        const remaining = targetCount - pool.length;
-        const slice = initialPool.slice(0, remaining).map((q, idx) => ({
-          ...q,
-          id: q.id + 10000 * cycle + idx,
-        }));
-        pool = [...pool, ...slice];
-        cycle++;
-      }
-    }
+    // Jangan mengulang soal untuk mengisi kuota. Jumlah aktual dapat lebih sedikit.
+    pool = uniqueQuestions(pool);
 
     // Ambil riwayat kesalahan siswa untuk mode FOKUS_KELEMAHAN
     const mistakeMap: Record<number, { countSalah: number; lastSalahAt: number }> = (() => {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY_MISTAKES);
+        const raw = localStorage.getItem(`${STORAGE_KEY_MISTAKES}:${user?.id ?? "anonymous"}`);
         if (raw) return JSON.parse(raw);
-        localStorage.setItem(STORAGE_KEY_MISTAKES, JSON.stringify(INITIAL_MISTAKE_MAP));
+        localStorage.setItem(`${STORAGE_KEY_MISTAKES}:${user?.id ?? "anonymous"}`, JSON.stringify(INITIAL_MISTAKE_MAP));
         return INITIAL_MISTAKE_MAP;
       } catch {
         return INITIAL_MISTAKE_MAP;
@@ -845,8 +834,8 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
     const selectedQuestions = pool.slice(0, targetCount);
 
-    // Waktu: Mode Berwaktu = 15 Menit (900s), Mode lain = 25 Menit (1500s)
-    const totalWaktu = mode === "BERWAKTU" ? 900 : 1500;
+    // Timer hanya untuk mode ujian berwaktu.
+    const totalWaktu = mode === "BERWAKTU" ? 900 : 0;
 
     const initialJawaban: Record<number, JawabanUser> = {};
     selectedQuestions.forEach((q) => {
@@ -995,8 +984,8 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const decrementTimer = useCallback(() => {
     setCurrentSession((prev) => {
-      if (!prev || prev.status === "SELESAI") return prev;
-      const remaining = prev.mode === "BERWAKTU" ? secondsLeft(prev) : Math.max(0, prev.waktuDetikSisa - 1);
+      if (!prev || prev.status === "SELESAI" || prev.mode !== "BERWAKTU") return prev;
+      const remaining = secondsLeft(prev);
       return remaining === prev.waktuDetikSisa ? prev : { ...prev, waktuDetikSisa: remaining };
     });
   }, []);
@@ -1011,7 +1000,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const mistakeMap: Record<number, { countSalah: number; lastSalahAt: number }> = (() => {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY_MISTAKES);
+        const raw = localStorage.getItem(`${STORAGE_KEY_MISTAKES}:${user?.id ?? "anonymous"}`);
         return raw ? JSON.parse(raw) : { ...INITIAL_MISTAKE_MAP };
       } catch {
         return { ...INITIAL_MISTAKE_MAP };
@@ -1026,7 +1015,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
         benar++;
       } else {
         salah++;
-        wrongQuestions.push(studentGrade && !soal.kelas ? { ...soal, kelas: studentGrade } : soal);
+        wrongQuestions.push({ ...soal, kelas: soal.kelas ?? studentGrade, mapel: session.mapel });
         // Soal salah atau belum dijawab dicatat ke riwayat kelemahan siswa
         const curr = mistakeMap[soal.id]?.countSalah || 0;
         mistakeMap[soal.id] = {
@@ -1037,10 +1026,8 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     try {
-      localStorage.setItem(STORAGE_KEY_MISTAKES, JSON.stringify(mistakeMap));
-      if (wrongQuestions.length > 0) {
-        localStorage.setItem(STORAGE_KEY_WRONG_QUESTIONS, JSON.stringify(wrongQuestions));
-      }
+      localStorage.setItem(`${STORAGE_KEY_MISTAKES}:${user?.id ?? "anonymous"}`, JSON.stringify(mistakeMap));
+      localStorage.setItem(`${STORAGE_KEY_WRONG_QUESTIONS}:${user?.id ?? "anonymous"}`, JSON.stringify(wrongQuestions));
     } catch (e) {
       console.error("Gagal menyimpan riwayat kesalahan soal", e);
     }
@@ -1111,7 +1098,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
   ): SesiLatihan => {
     let wrongQuestions: SoalQuiz[] = [];
     try {
-      const raw = localStorage.getItem(STORAGE_KEY_WRONG_QUESTIONS);
+      const raw = localStorage.getItem(`${STORAGE_KEY_WRONG_QUESTIONS}:${user?.id ?? "anonymous"}`);
       if (raw) {
         wrongQuestions = JSON.parse(raw);
       }
@@ -1132,7 +1119,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
             topicLower.includes((q.topik || "").toLowerCase())
         )
       : [];
-    const matchedWrong = byTopic.length > 0 ? byTopic : byLevel;
+    const matchedWrong = topicLower ? byTopic : byLevel;
 
     let detectedTopic = customTopik || "";
     if (!detectedTopic && matchedWrong.length > 0) {
@@ -1165,6 +1152,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       remedialPool = generateVocabularyDrills(tingkat);
     }
 
+    if (remedialPool.length === 0) throw new Error("Belum ada soal salah untuk topik ini di perangkat ini. Coba latihan materi terlebih dahulu.");
     const targetCount = remedialPool.length;
     const subjectTitle = isVocabWeakness
       ? "Vocabulary & Daily Expressions (Bahasa Inggris)"
@@ -1177,8 +1165,8 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       targetCount,
       tingkat,
       remedialPool,
-      `Remedial: ${subjectTitle}`,
-      `${kelasLabel} • Remedial Adaptif AI`
+      matchedWrong[0]?.mapel || (isVocabWeakness ? "Bahasa Inggris" : currentSession?.mapel || "Latihan Adaptif"),
+      `${kelasLabel} • Remedial ${subjectTitle}`
     );
   };
 
