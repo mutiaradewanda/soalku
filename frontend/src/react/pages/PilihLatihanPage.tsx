@@ -18,6 +18,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useQuiz } from "../context/QuizContext";
 import { workspaceApi } from "../services/workspaceApi";
+import { workspaceErrorMessage } from "../services/workspaceIntegrity";
 import { ModeLatihan } from "../types/quiz";
 import {
   BannerMiniBook3D,
@@ -29,7 +30,7 @@ export const PilihLatihanPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, getDashboardRoute } = useAuth();
-  const { currentSession, startSession, startTimedSession, startGuruSession, isRestoringSession } = useQuiz();
+  const { currentSession, startSession, startTimedSession, startGuruSession, isRestoringSession, restoreError } = useQuiz();
 
   const modeParam = searchParams.get("mode");
   const normalizedMode = modeParam === "KELEMAHAN" ? "FOKUS_KELEMAHAN" : modeParam;
@@ -47,7 +48,7 @@ export const PilihLatihanPage: React.FC = () => {
   const [guruMapel,setGuruMapel]=useState("");
   const [guruError,setGuruError]=useState("");
   useEffect(()=>{let active=true;setGuruSubjects([]);setGuruMapel("");setGuruError("");
-    if(user&&user.role!=="guru")workspaceApi.approved().then(rows=>{if(active){const subjects=[...new Set(rows.filter(q=>q.tingkat===tingkat).map(q=>q.mataPelajaran))];setGuruSubjects(subjects);setGuruMapel(subjects[0]??"");}}).catch(e=>{if(active)setGuruError(e instanceof Error?e.message:"Bank soal guru belum dapat dimuat.");});
+    if(user&&user.role!=="guru")workspaceApi.approved().then(rows=>{if(active){const subjects=[...new Set(rows.filter(q=>q.tingkat===tingkat).map(q=>q.mataPelajaran))];setGuruSubjects(subjects);setGuruMapel(subjects[0]??"");}}).catch(e=>{if(active)setGuruError(workspaceErrorMessage(e,"Bank soal guru"));});
     return()=>{active=false;};
   },[user?.id,tingkat]);
 
@@ -276,6 +277,7 @@ export const PilihLatihanPage: React.FC = () => {
             {guruError && <p role="alert" className="text-xs text-rose-700">{guruError}</p>}
             {guruSubjects.length>0 && <div className="flex flex-wrap items-center gap-2"><label className="text-sm font-semibold">Bank soal guru <select value={guruMapel} onChange={e=>setGuruMapel(e.target.value)} className="ml-2 p-2 rounded-lg border border-[#B8CFB3]">{guruSubjects.map(m=><option key={m}>{m}</option>)}</select></label>
             <button type="button" disabled={starting||isRestoringSession||resumeTimed} className="px-4 py-2.5 rounded-xl border border-[#84A282] text-[#60795e] font-bold text-sm" onClick={async()=>{setStarting(true);setStartError(null);try{if(selectedMode==="BERWAKTU"&&!document.fullscreenElement)void document.documentElement.requestFullscreen?.().catch(()=>{});await startGuruSession(selectedMode,selectedJumlah,tingkat,guruMapel);navigate("/latihan/quiz");}catch(e){setStartError(e instanceof Error?e.message:"Soal guru belum tersedia.");}finally{setStarting(false);}}}>Mulai dari bank soal guru</button></div>}
+            {restoreError && <p role="alert" className="text-sm font-medium text-rose-700">{restoreError}</p>}
             {startError && <p role="alert" className="text-sm font-medium text-rose-700">{startError}</p>}
             <button
               disabled={starting || isRestoringSession}

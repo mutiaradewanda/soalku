@@ -2,6 +2,7 @@ import React, {useState} from "react";
 import {Link} from "react-router-dom";
 import {useAuth} from "../context/AuthContext";
 import type {BackendProfile} from "../services/authApi";
+import { workspaceErrorMessage } from "../services/workspaceIntegrity";
 
 export function ProfilePage(){
   const {user,updateProfile,getDashboardRoute}=useAuth();
@@ -17,9 +18,10 @@ export function ProfilePage(){
   const grades=gradeLevel==="SD"?[1,2,3,4,5,6]:gradeLevel==="SMP"?[7,8,9]:gradeLevel==="SMA"?[10,11,12]:[];
   return <main className="min-h-screen p-6 bg-[#FEFAF3]"><div className="max-w-xl mx-auto space-y-4">
     <Link to={getDashboardRoute(user.role)} className="text-[#60795e] font-semibold">← Kembali ke dasbor</Link>
-    <form className="rounded-3xl bg-white border border-[#B8CFB3] p-6 space-y-4" onSubmit={async e=>{e.preventDefault();setSaving(true);setMessage("");try{await updateProfile(profile);setMessage("Profil tersimpan di server.");}catch(error){setMessage(error instanceof Error?error.message:"Profil gagal disimpan.");}finally{setSaving(false);}}}>
+    <form className="rounded-3xl bg-white border border-[#B8CFB3] p-6 space-y-4" onSubmit={async e=>{e.preventDefault();setSaving(true);setMessage("");try{await updateProfile(profile);setMessage("Profil tersimpan di server.");}catch(error){setMessage(workspaceErrorMessage(error,"Profil akun"));}finally{setSaving(false);}}}>
       <h1 className="text-2xl font-bold text-slate-800">Profil akun</h1>
       <p className="text-sm text-slate-600">{user.name} · {user.role.toUpperCase()}</p>
+      {!user.profileComplete&&<p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Profil belum tersimpan lengkap di server. Periksa identitas dan jenjang sebelum menyimpan.</p>}
       {field(teacher?"NIP / NUPTK":"NISN","identitas")}
       {teacher?<><label className="block text-sm font-semibold">Jenjang<select className="mt-1 w-full rounded-xl border border-[#B8CFB3] p-3" value={profile.jenjang} onChange={e=>setProfile(p=>({...p,jenjang:e.target.value as BackendProfile["jenjang"],kelasWali:""}))}>{["SD","SMP","SMA","SEMUA"].map(v=><option key={v}>{v}</option>)}</select></label>
         {field("Mata pelajaran utama","mapel")}

@@ -4,6 +4,7 @@ import { useAuth } from "../context/AuthContext";
 import { useMateri } from "../context/MateriContext";
 import { useQuiz } from "../context/QuizContext";
 import { newRequestId } from "../services/sessionId";
+import { studentsForLevel } from "../services/workspaceIntegrity";
 import { Materi } from "../types/materi";
 import { SoalQuiz } from "../types/quiz";
 import { MateriDetailModal } from "../components/MateriDetailModal";
@@ -187,6 +188,7 @@ export const SdDashboard: React.FC = () => {
 
       <div className="max-w-6xl mx-auto space-y-6">
         {materiError && <p role="alert" className="text-sm text-rose-700">{materiError}</p>}
+        {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil</Link>.</p>}
         <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/latihan/pilih" className="text-sm font-semibold text-[#60795e]">Latihan bank soal</Link></div>
         <StudentDashboardHeader
           name={user?.name}
@@ -684,6 +686,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
 
       <div className="max-w-6xl mx-auto space-y-6">
         {materiError && <p role="alert" className="text-sm text-rose-700">{materiError}</p>}
+        {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil</Link>.</p>}
         <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/latihan/pilih" className="text-sm font-semibold text-[#60795e]">Latihan bank soal</Link></div>
         <StudentDashboardHeader
           name={user?.name}
@@ -1229,20 +1232,18 @@ export const GuruDashboard: React.FC = () => {
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const [guruJenjang] = useState<"SD" | "SMP" | "SMA">(() => {
-    const userJenjang = (user as any)?.jenjang;
-    if (userJenjang === "SD" || userJenjang === "SMP" || userJenjang === "SMA") return userJenjang;
-    return "SD";
-  });
+  const userJenjang = user?.role === "guru" ? user.jenjang : undefined;
+  const guruJenjang: "SD" | "SMP" | "SMA" =
+    userJenjang === "SD" || userJenjang === "SMP" || userJenjang === "SMA" ? userJenjang : "SD";
 
   // Tipe Tampilan Peran Guru: Wali Kelas vs Guru Mata Pelajaran
-  const [roleMode, setRoleMode] = useState<"WALI_KELAS" | "GURU_MAPEL">("WALI_KELAS");
+  const [roleMode, setRoleMode] = useState<"WALI_KELAS" | "GURU_MAPEL">(() => user?.role === "guru" && user.isGuruMapel && !user.isWaliKelas ? "GURU_MAPEL" : "WALI_KELAS");
 
   // Mapel tetap milik guru dari profil register
   const teacherSubject = user?.role === "guru" ? user.mapelAjar || user.subject || "Matematika" : "Matematika";
 
   // State untuk form pembuatan tiket baru
-  const [ticketType, setTicketType] = useState<"WALI_KELAS" | "GURU_MAPEL">("WALI_KELAS");
+  const [ticketType, setTicketType] = useState<"WALI_KELAS" | "GURU_MAPEL">(() => user?.role === "guru" && user.isGuruMapel && !user.isWaliKelas ? "GURU_MAPEL" : "WALI_KELAS");
   const [kelasTiketInput, setKelasTiketInput] = useState<string>(
     guruJenjang === "SD" ? "Kelas 4" : guruJenjang === "SMP" ? "Kelas 7" : "Kelas 10"
   );
@@ -1253,6 +1254,10 @@ export const GuruDashboard: React.FC = () => {
 
   const handleCreateNewCode = async () => {
     if (creatingTicket) return;
+    if (!user?.profileComplete) {
+      showToast("Lengkapi profil guru sebelum membuat kode tiket.");
+      return;
+    }
     const requestId = ticketRequest ?? newRequestId();
     setTicketRequest(requestId);
     setCreatingTicket(true);
@@ -1293,7 +1298,7 @@ export const GuruDashboard: React.FC = () => {
   const validProfileClass = profileClass && (guruJenjang === "SMA" ? /\b(10|11|12)\b/ : guruJenjang === "SMP" ? /\b(7|8|9)\b/ : /\b[1-6]\b/).test(profileClass) ? profileClass : undefined;
   const myKodeList = kodeUndanganList.filter((tiket) => tiket.targetTingkat === "SEMUA" || tiket.targetTingkat === guruJenjang);
   const activeStudents = useMemo(
-    () => siswaBinaanServer.filter((siswa) => siswa.tingkat === guruJenjang && siswa.totalLatihan > 0),
+    () => studentsForLevel(siswaBinaanServer, guruJenjang),
     [siswaBinaanServer, guruJenjang]
   );
 
@@ -1388,7 +1393,14 @@ export const GuruDashboard: React.FC = () => {
           return m === target || m.includes(target) || target.includes(m);
         });
 
-        if (historyForMapel.length === 0) return null;
+        if (historyForMapel.length === 0) return {
+          ...siswa,
+          totalLatihan: 0,
+          akurasiRataRata: 0,
+          topikKelemahan: "Belum ada riwayat pada mata pelajaran ini",
+          statusRemedial: "Bimbingan" as const,
+          riwayatPengerjaan: [],
+        };
 
         const totalSoal = historyForMapel.reduce((sum, h) => sum + (h.totalSoal || 0), 0);
         const totalBenar = historyForMapel.reduce((sum, h) => sum + (h.totalBenar || 0), 0);
@@ -1454,250 +1466,6 @@ export const GuruDashboard: React.FC = () => {
     setTimeout(() => setCopiedCode(null), 2000);
   };
 
-  // Sesuai permintaan pengguna: Jika guru awal-awal login (belum ada murid yang mengerjakan soal),
-  // HANYA ada card pembuatan kode tiket saja.
-  if (activeStudents.length === 0) {
-    return (
-      <div className="min-h-screen bg-transparent text-slate-800 p-4 sm:p-6 md:p-10 relative">
-        {/* Toast */}
-        {pengaturanBimbingan}
-      {toastMessage && (
-          <div className="fixed top-6 right-6 z-50 bg-[#84A282] text-white px-5 py-3 rounded-2xl shadow-xl font-bold text-xs flex items-center gap-2 border border-[#B8CFB3] animate-in slide-in-from-top duration-200">
-            <CheckCircle2 className="w-4 h-4" />
-            <span>{toastMessage}</span>
-          </div>
-        )}
-
-        <div className="max-w-4xl mx-auto space-y-6">
-          {/* Top Navbar */}
-          <div className="flex items-center justify-between bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-4 shadow-lg shadow-black/8">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] p-1 flex items-center justify-center shadow-sm shrink-0">
-                <img src="/mascot/dragon-head-logo.png" alt="Logo SoalKu" className="w-full h-full object-contain" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-base font-bold text-slate-900">{user?.name || "Guru Pembimbing"}</h2>
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#84A282] text-white">
-                    Guru {guruJenjang}
-                  </span>
-                </div>
-                <p className="text-[11px] text-slate-500">
-                  Panel Guru {guruJenjang} • {(user as any)?.subject || (guruJenjang === "SD" ? "Guru Kelas SD" : "Guru Mata Pelajaran SMP")}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2.5">
-              <Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link>
-              <button
-                onClick={logout}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 border-b-2 border-b-rose-300 rounded-xl text-xs font-semibold transition shadow-sm active:translate-y-0.5"
-              >
-                <LogOut className="w-4 h-4" />
-                <span className="hidden sm:inline">Keluar</span>
-              </button>
-            </div>
-          </div>
-
-          {/* SINGLE CARD: Pembuatan & Manajemen Kode Tiket Siswa */}
-          <div className="bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-3xl p-6 sm:p-8 shadow-xl shadow-black/5 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#B8CFB3]/60 pb-5">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-[#B8CFB3]/40 text-[#60795e] flex items-center justify-center border border-[#B8CFB3] shadow-sm shrink-0">
-                  <Ticket className="w-6 h-6 text-[#84A282]" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-bold text-slate-900">Pembuatan Kode Tiket Bimbingan</h3>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Buat kode tiket kelas jenjang {guruJenjang} untuk dibagikan kepada murid Anda
-                  </p>
-                </div>
-              </div>
-
-              <button
-                onClick={handleCreateNewCode}
-                disabled={creatingTicket}
-                className="px-4 py-2.5 bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold rounded-xl transition flex items-center justify-center gap-2 shadow-md shadow-[#84A282]/20 active:translate-y-0.5"
-              >
-                <Plus className="w-4 h-4" />
-                <span>Buat Kode Tiket Baru</span>
-              </button>
-            </div>
-
-            {/* Form Pilihan Tipe Tiket: Wali Kelas vs Guru Mapel */}
-            <div className="p-4 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-3">
-              <span className="text-xs font-bold text-slate-700 block">Tipe Kode Tiket yang Diterbitkan:</span>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setTicketType("WALI_KELAS")}
-                  className={`p-3 rounded-xl border text-left transition ${ticketType === "WALI_KELAS"
-                    ? "bg-white border-[#84A282] shadow-sm ring-2 ring-[#84A282]/30"
-                    : "bg-[#FEFAF3]/60 border-slate-200 text-slate-600 hover:bg-white"
-                    }`}
-                >
-                  <p className="text-xs font-bold text-slate-900">Tiket Wali Kelas</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Menghubungkan siswa untuk seluruh mata pelajaran di kelas Anda.
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTicketType("GURU_MAPEL")}
-                  className={`p-3 rounded-xl border text-left transition ${ticketType === "GURU_MAPEL"
-                    ? "bg-white border-[#84A282] shadow-sm ring-2 ring-[#84A282]/30"
-                    : "bg-[#FEFAF3]/60 border-slate-200 text-slate-600 hover:bg-white"
-                    }`}
-                >
-                  <p className="text-xs font-bold text-slate-900">Tiket Guru Mata Pelajaran</p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Khusus untuk mata pelajaran spesifik yang Anda ajar.
-                  </p>
-                </button>
-              </div>
-
-              {ticketType === "GURU_MAPEL" ? (
-                <div className="pt-2 flex items-center gap-3">
-                  <span className="text-xs font-semibold text-slate-700">Mata Pelajaran:</span>
-                  <div className="px-3.5 py-1.5 bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl text-xs font-bold text-[#60795e]">
-                    {teacherSubject}
-                  </div>
-                  <span className="text-[11px] text-slate-500">
-                    (Sesuai mata pelajaran yang Anda daftarkan saat registrasi)
-                  </span>
-                </div>
-              ) : (
-                <div className="pt-2 flex items-center gap-3">
-                  <label className="text-xs font-semibold text-slate-700">Kelas Binaan:</label>
-                  <select
-                    value={kelasTiketInput}
-                    onChange={(e) => setKelasTiketInput(e.target.value)}
-                    className="bg-white border border-[#B8CFB3] text-xs font-bold rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#84A282]/40"
-                  >
-                    {guruJenjang === "SD" ? (
-                      <>
-                        <option value="Kelas 4">Kelas 4 SD</option>
-                        <option value="Kelas 5">Kelas 5 SD</option>
-                        <option value="Kelas 6">Kelas 6 SD</option>
-                      </>
-                    ) : guruJenjang === "SMP" ? (
-                      <>
-                        <option value="Kelas 7">Kelas 7 SMP</option>
-                        <option value="Kelas 8">Kelas 8 SMP</option>
-                        <option value="Kelas 9">Kelas 9 SMP</option>
-                      </>
-                    ) : (
-                      <>
-                        <option value="Kelas 10">Kelas 10 SMA</option>
-                        <option value="Kelas 11">Kelas 11 SMA</option>
-                        <option value="Kelas 12">Kelas 12 SMA</option>
-                      </>
-                    )}
-                  </select>
-                </div>
-              )}
-
-              <div className="pt-2 flex flex-col sm:flex-row sm:items-center gap-2">
-                <label className="text-xs font-semibold text-slate-700 whitespace-nowrap">
-                  Batasan Bab/Materi (Opsional):
-                </label>
-                <input
-                  type="text"
-                  value={targetBabInput}
-                  onChange={(e) => setTargetBabInput(e.target.value)}
-                  placeholder="Contoh: Bab 1 (kosongkan jika semua bab)"
-                  className="flex-1 bg-white border border-[#B8CFB3] text-xs rounded-xl px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#84A282]/40"
-                />
-              </div>
-            </div>
-
-            {/* List of Created Ticket Codes */}
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                  Daftar Kode Tiket Aktif ({myKodeList.length})
-                </h4>
-              </div>
-
-              {myKodeList.length === 0 ? (
-                <div className="p-8 text-center rounded-2xl bg-[#FEFAF3] border border-dashed border-[#B8CFB3] space-y-3">
-                  <Ticket className="w-10 h-10 text-[#84A282] mx-auto opacity-70" />
-                  <div className="space-y-1">
-                    <p className="text-sm font-bold text-slate-800">Belum Ada Kode Tiket Dibuat ({guruJenjang})</p>
-                    <p className="text-xs text-slate-500 max-w-sm mx-auto">
-                      Klik tombol <strong>+ Buat Kode Tiket Baru ({guruJenjang})</strong> di atas untuk membuat kode tiket bimbingan jenjang {guruJenjang} pertama Anda.
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleCreateNewCode}
-                    disabled={creatingTicket}
-                    className="px-4 py-2 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white text-xs font-bold transition inline-flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Buat Kode Tiket Sekarang</span>
-                  </button>
-                </div>
-              ) : (
-                <div className="grid sm:grid-cols-2 gap-3.5">
-                  {myKodeList.map((k) => (
-                    <div
-                      key={k.id}
-                      className="p-4 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] hover:border-[#84A282] space-y-3 transition shadow-sm"
-                    >
-                      <div className="flex items-center justify-between">
-                        <span className="font-mono font-black text-slate-900 tracking-wider text-base">
-                          {k.kode}
-                        </span>
-                        <span className="text-[10px] font-bold text-[#60795e] bg-white border border-[#B8CFB3] px-2.5 py-0.5 rounded-full">
-                          {k.status}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-[#B8CFB3]/40">
-                        <span>Jenjang: {k.targetTingkat}</span>
-                        <span>Berlaku: {new Date(k.expiredAt).toLocaleDateString("id-ID")}</span>
-                      </div>
-
-                      <div className="flex items-center gap-2 pt-1">
-                        <button
-                          onClick={() => handleCopyKode(k.kode)}
-                          className={`flex-1 py-2 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 border shadow-sm ${copiedCode === k.kode
-                            ? "bg-emerald-600 text-white border-emerald-500"
-                            : "bg-white hover:bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"
-                            }`}
-                        >
-                          {copiedCode === k.kode ? (
-                            <>
-                              <Check className="w-3.5 h-3.5" />
-                              <span>Tersalin!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>Salin Kode</span>
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteCode(k.id)}
-                          title="Hapus Kode Tiket"
-                          className="p-2 rounded-xl text-rose-500 hover:text-white bg-white hover:bg-rose-500 border border-rose-200 hover:border-rose-500 transition shadow-sm"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-transparent text-slate-800 p-4 sm:p-6 md:p-10 relative">
@@ -1711,6 +1479,7 @@ export const GuruDashboard: React.FC = () => {
       )}
 
       <div className="max-w-6xl mx-auto space-y-6">
+        {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil guru belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil dan jenjang</Link> sebelum menerbitkan tiket.</p>}
         <div className="flex justify-end"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link></div>
         {/* Top Navbar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-4 shadow-lg shadow-black/8">

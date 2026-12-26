@@ -46,8 +46,8 @@ const SUPABASE_DATASET_URL =
 let remoteQuestionsCache: ReferenceQuestion[] | null = null;
 let remoteFetchPromise: Promise<ReferenceQuestion[]> | null = null;
 
-function normalizeSubjectName(subject: string): ReferenceQuestion["mataPelajaran"] {
-  const s = (subject || "").toLowerCase().trim();
+function normalizeSubjectName(subject: unknown): ReferenceQuestion["mataPelajaran"] | null {
+  const s = typeof subject === "string" ? subject.toLowerCase().trim() : "";
   if (s.includes("matematika") || s === "mtk") return "Matematika";
   if (s.includes("inggris") || s.includes("english")) return "Bahasa Inggris";
   if (s.includes("indonesia")) return "Bahasa Indonesia";
@@ -64,11 +64,13 @@ function normalizeSubjectName(subject: string): ReferenceQuestion["mataPelajaran
   if (s.includes("pai") || s.includes("islam") || s.includes("agama")) return "PAI";
   if (s.includes("ppkn") || s.includes("pancasila")) return "PPKn";
   if (s.includes("informatika")) return "Informatika";
-  return "IPA";
+  return null;
 }
 
 function mapRemoteItemToReference(raw: any, index: number): ReferenceQuestion | null {
-  if (!raw || !raw.question || !raw.options) return null;
+  if (!raw || typeof raw.question !== "string" || !raw.question.trim() || !raw.options) return null;
+  const mataPelajaran = normalizeSubjectName(raw.subject);
+  if (!mataPelajaran) return null;
 
   const gradeNum = typeof raw.grade === "number" ? raw.grade : parseInt(raw.grade, 10);
   const jenjang: "SD" | "SMP" | "SMA" | "SEMUA" =
@@ -80,7 +82,8 @@ function mapRemoteItemToReference(raw: any, index: number): ReferenceQuestion | 
       ? "SMA"
       : "SEMUA";
 
-  const correctKey = String(raw.correct_answer || "A").trim().toUpperCase();
+  if (jenjang === "SEMUA" || (raw.level && String(raw.level).trim().toUpperCase() !== jenjang)) return null;
+  const correctKey = String(raw.correct_answer || "").trim().toUpperCase();
   const rawOptions = raw.options || {};
   const labels: ("A" | "B" | "C" | "D" | "E")[] = ["A", "B", "C", "D", "E"];
   let opsi = labels
@@ -91,10 +94,8 @@ function mapRemoteItemToReference(raw: any, index: number): ReferenceQuestion | 
       isBenar: lbl === correctKey,
     }));
 
-  if (opsi.length < 3) return null;
-  if (!opsi.some((o) => o.isBenar)) {
-    opsi[0].isBenar = true;
-  }
+  if (opsi.length < 3 || !opsi.some((o) => o.isBenar)) return null;
+  if (new Set(opsi.map(o => o.teks.toLowerCase())).size !== opsi.length) return null;
 
   // Untuk SD, pastikan maksimal 3 opsi (A, B, C) dengan mempertahankan opsi yang benar
   if (jenjang === "SD" && opsi.length > 3) {
@@ -108,7 +109,8 @@ function mapRemoteItemToReference(raw: any, index: number): ReferenceQuestion | 
     }));
   }
 
-  const finalCorrect = opsi.find((o) => o.isBenar)?.label || "A";
+  if (opsi.length !== (jenjang === "SD" ? 3 : jenjang === "SMP" ? 4 : 5)) return null;
+  const finalCorrect = opsi.find((o) => o.isBenar)!.label;
   const diffRaw = String(raw.difficulty || "Sedang").toUpperCase();
   const tingkatKesulitan: "MUDAH" | "SEDANG" | "SULIT" =
     diffRaw.includes("MUDAH") ? "MUDAH" : diffRaw.includes("SULIT") ? "SULIT" : "SEDANG";
@@ -126,7 +128,7 @@ function mapRemoteItemToReference(raw: any, index: number): ReferenceQuestion | 
 
   return {
     id: String(raw.id || `SUPA-${index + 1}`),
-    mataPelajaran: normalizeSubjectName(raw.subject),
+    mataPelajaran,
     jenjang,
     kelas: !isNaN(gradeNum) ? [gradeNum] : undefined,
     topikUtama: chapterText,
@@ -153,29 +155,28 @@ export async function loadRemoteDatasetQuestions(): Promise<ReferenceQuestion[]>
   }
 
   remoteFetchPromise = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 8000);
       const res = await fetch(SUPABASE_DATASET_URL, { signal: controller.signal });
-      clearTimeout(timer);
-
-      if (!res.ok) {
-        remoteQuestionsCache = [];
-        return [];
-      }
+      if (!res.ok) throw new Error(`Dataset Supabase tidak dapat dibaca (HTTP ${res.status}). Coba lagi nanti.`);
 
       const data = await res.json();
-      const rawList = Array.isArray(data?.questions) ? data.questions : Array.isArray(data) ? data : [];
+      const rawList = Array.isArray(data?.questions) ? data.questions : Array.isArray(data) ? data : null;
+      if (!rawList) throw new Error("Format dataset Supabase tidak valid.");
       const mapped = rawList
         .map((item: any, idx: number) => mapRemoteItemToReference(item, idx))
         .filter((q: ReferenceQuestion | null): q is ReferenceQuestion => q !== null);
 
       remoteQuestionsCache = mapped;
       return mapped;
-    } catch {
-      remoteQuestionsCache = [];
-      return [];
+    } catch (err) {
+      if (controller.signal.aborted) throw new Error("Dataset Supabase terlalu lama merespons. Coba lagi.");
+      if (err instanceof Error && err.message.includes("dataset Supabase")) throw err;
+      if (err instanceof Error && err.message.includes("Dataset Supabase")) throw err;
+      throw new Error("Gagal memuat dataset Supabase. Periksa koneksi, lalu coba lagi.");
     } finally {
+      clearTimeout(timer);
       remoteFetchPromise = null;
     }
   })();
@@ -280,7 +281,7 @@ export function getRemoteMathQuestions(
   maxCount: number = 10,
   kelas?: string
 ): ReferenceQuestion[] {
-  if (!remoteQuestionsCache || remoteQuestionsCache.length === 0) {
+  if (remoteQuestionsCache === null) {
     loadRemoteDatasetQuestions().catch(() => { });
     return [];
   }

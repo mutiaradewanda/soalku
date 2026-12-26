@@ -2,6 +2,7 @@ import { uniqueQuestions } from "../services/learningIntegrity";
 import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import { useAuth } from "./AuthContext";
 import { workspaceApi } from "../services/workspaceApi";
+import { workspaceErrorMessage } from "../services/workspaceIntegrity";
 import { getToken } from "../services/apiClient";
 import { Materi, TingkatMateri } from "../types/materi";
 import { extractAndProcessDocument } from "../services/aiExtractionService";
@@ -40,7 +41,7 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const activeMateri=materiList.find(m=>m.id===activeId)??null;
   const setActiveMateri=(m:Materi|null)=>setActiveId(m?.id??null);
   useEffect(()=>{let active=true;setMateriError(null);setActiveId(null);if(!owner){setData(null);return;}
-    const load=async()=>{const seq=++revision.current;setMateriLoading(true);try{const items=await workspaceApi.modules();if(active&&ownerRef.current===owner&&seq===revision.current){setData({owner,items});setMateriError(null);}}catch(e){if(active)setMateriError(e instanceof Error?e.message:"Materi belum dapat dimuat.");}finally{if(active)setMateriLoading(false);}};
+    const load=async()=>{const seq=++revision.current;setMateriLoading(true);try{const items=await workspaceApi.modules();if(active&&ownerRef.current===owner&&seq===revision.current){setData({owner,items});setMateriError(null);}}catch(e){if(active&&ownerRef.current===owner&&seq===revision.current)setMateriError(workspaceErrorMessage(e,"Modul pribadi"));}finally{if(active&&ownerRef.current===owner&&seq===revision.current)setMateriLoading(false);}};
     void load();window.addEventListener("focus",load);return()=>{active=false;window.removeEventListener("focus",load);};
   },[owner]);
   const persist=async(m:Materi,expectedToken:string|null)=>{if(!owner||!expectedToken||getToken()!==expectedToken||ownerRef.current!==owner)throw new Error("Akun siswa telah berubah.");const saved=await workspaceApi.saveModule(m);if(ownerRef.current!==owner)throw new Error("Akun siswa telah berubah.");revision.current++;setData(prev=>({owner,items:[saved,...(prev?.owner===owner?prev.items.filter(item=>item.id!==saved.id):[])]}));setActiveMateri(saved);return saved;};

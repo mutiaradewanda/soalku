@@ -2,6 +2,7 @@ import React,{createContext,useContext,useState,useEffect,useMemo,useRef,useCall
 import {useAuth} from "./AuthContext";
 import {bimbinganApi,keSiswaBinaan,BIMBINGAN_CHANGED,notifyBimbinganChanged} from "../services/bimbinganApi";
 import {workspaceApi} from "../services/workspaceApi";
+import {loadTeacherWorkspace} from "../services/workspaceIntegrity";
 import {aggregateTopics,uniqueQuestions} from "../services/learningIntegrity";
 import {KodeUndangan,SiswaBinaan,SoalReview,TopikEvaluasi} from "../types/mentor";
 
@@ -21,7 +22,17 @@ export const MentorProvider:React.FC<{children:React.ReactNode}>=({children})=>{
   const ownerRef=useRef(user?.id);ownerRef.current=user?.id;const seq=useRef(0);const active=data?.owner===user?.id?data:null;
   const refresh=useCallback(async()=>{if(!user)return;const owner=user.id;const request=++seq.current;try{
     let next:Data;
-    if(user.role==="guru"){const [tickets,students,bank]=await Promise.all([bimbinganApi.undangan(),bimbinganApi.siswa(),workspaceApi.bank()]);next={owner,tickets,siswa:students.map(keSiswaBinaan),bank,guru:[]};}
+    if(user.role==="guru"){
+      const result=await loadTeacherWorkspace({tickets:bimbinganApi.undangan,students:bimbinganApi.siswa,bank:workspaceApi.bank});
+      if(ownerRef.current===owner&&request===seq.current){
+        setData(previous=>{
+          const own=previous?.owner===owner?previous:undefined;
+          return {owner,tickets:result.tickets??own?.tickets??[],siswa:result.students?.map(keSiswaBinaan)??own?.siswa??[],bank:result.bank??own?.bank??[],guru:[]};
+        });
+        setError(result.errors.length?result.errors.join(" "):null);
+      }
+      return;
+    }
     else {const [guru,riwayatPengerjaan,notes]=await Promise.all([bimbinganApi.guru(),bimbinganApi.riwayat(),bimbinganApi.catatan()]);const student=keSiswaBinaan({id:owner,nama:user.name,kelas:user.grade,tingkat:user.role.toUpperCase() as SiswaBinaan["tingkat"],riwayatPengerjaan,catatanGuru:notes.map(n=>`${n.namaGuru}: ${n.catatan}`).join("\n\n")});next={owner,tickets:[],siswa:[],bank:[],guru,student:{...student,guruPembimbing:guru[0]?.dibuatOleh,kodeUndanganList:guru.map(t=>t.kode)}};}
     if(ownerRef.current===owner&&request===seq.current){setData(next);setError(null);}
   }catch(e){if(ownerRef.current===owner&&request===seq.current)setError(e instanceof Error?e.message:"Data bimbingan belum dapat dimuat.");}},[user]);

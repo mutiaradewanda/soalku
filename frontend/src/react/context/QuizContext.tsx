@@ -6,6 +6,7 @@ import { kirimHasilTertunda, notifyBimbinganChanged } from "../services/bimbinga
 import { getRemoteMathQuestionsAsync } from "../services/referenceQuestionBank";
 import { useMateri } from "./MateriContext";
 import { workspaceApi } from "../services/workspaceApi";
+import { workspaceErrorMessage } from "../services/workspaceIntegrity";
 import { getToken } from "../services/apiClient";
 import { newRequestId } from "../services/sessionId";
 import { answersFromServer, clearDrafts, flushDrafts, pendingAnswers, queueDraft, timedCbtApi, type TimedCbt } from "../services/timedCbtApi";
@@ -13,6 +14,7 @@ import { answersFromServer, clearDrafts, flushDrafts, pendingAnswers, queueDraft
 interface QuizContextType {
   currentSession: SesiLatihan | null;
   isRestoringSession: boolean;
+  restoreError: string | null;
   draftError: string | null;
   syncDraft: () => Promise<void>;
   startTimedSession: (jumlahSoal: number, tingkat: SesiLatihan["tingkat"], source?: SesiLatihan) => Promise<SesiLatihan>;
@@ -110,6 +112,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
   studentRef.current = siswaId;
   const [restoredFor, setRestoredFor] = useState<string>();
   const [draftError, setDraftError] = useState<string | null>(null);
+  const [restoreError,setRestoreError]=useState<string|null>(null);
   const isRestoringSession = Boolean(siswaId && restoredFor !== siswaId);
 
   const syncDraft = useCallback(async () => {
@@ -128,6 +131,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     setDraftError(null);
+    setRestoreError(null);
     if (!siswaId) {
       setRestoredFor(siswaId);
       return;
@@ -136,7 +140,9 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const resume = async () => {
       try {
         const remote = await timedCbtApi.active() ?? await timedCbtApi.latest();
-        void refreshWeaknesses(siswaId).catch(error=>console.warn("Riwayat kelemahan belum dapat dimuat.",error));
+        void refreshWeaknesses(siswaId).catch(error=>{
+          if(active)setRestoreError(workspaceErrorMessage(error,"Riwayat kelemahan"));
+        });
         if (remote && active) {
           setCurrentSession(fromTimedServer(remote, siswaId));
           if (!remote.selesaiAt) {
@@ -147,7 +153,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       } catch (error) {
-        console.warn("Sesi CBT Berwaktu belum dapat dimuat dari server.", error);
+        if(active)setRestoreError(workspaceErrorMessage(error,"Sesi CBT"));
       } finally {
         if (active) setRestoredFor(siswaId);
       }
@@ -452,6 +458,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         currentSession,
         isRestoringSession,
+        restoreError,
         draftError,
         syncDraft,
         startTimedSession,

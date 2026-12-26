@@ -2,12 +2,8 @@ import { Materi, BagianMateri, SoalMateri, TingkatMateri } from "../types/materi
 import { SoalReview } from "../types/mentor";
 import { bimbinganApi } from "./bimbinganApi";
 import { apiFetch, getToken } from "./apiClient";
+import { matchAiRevisions, validateAiQuestion } from "./workspaceIntegrity";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
-import {
-  getStrictMatchingQuestions,
-  getStrictMatchingQuestionsAsync,
-  loadRemoteDatasetQuestions,
-} from "./referenceQuestionBank";
 
 class CurriculumValidationError extends Error {
   constructor(message: string) {
@@ -15,31 +11,6 @@ class CurriculumValidationError extends Error {
     this.name = "CurriculumValidationError";
   }
 }
-
-// Production AI calls go through the authenticated server only.
-export const getGeminiApiKey = (): string => "";
-
-const envModel = (import.meta as any).env?.VITE_GEMINI_MODEL;
-const GEMINI_MODELS = Array.from(
-  new Set([
-    ...(envModel ? [envModel] : []),
-    "gemini-3.1-flash-lite",
-    "gemini-2.5-flash",
-  ])
-);
-
-const fileToBase64 = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      const base64 = result.includes(",") ? result.split(",")[1] : result;
-      resolve(base64);
-    };
-    reader.onerror = (err) => reject(err);
-    reader.readAsDataURL(file);
-  });
-};
 
 /**
  * Ekstraksi Teks Lengkap Dokumen (PDF, Word DOCX, TXT)
@@ -155,7 +126,7 @@ export const extractAndProcessDocument = async (
   const materiId = Date.now();
 
   // 1. Ekstrak teks utuh dari dokumen (PDF via PDF.js, DOCX via Mammoth)
-  let detectedText = rawText || "";
+  let detectedText = file ? "" : rawText.trim();
   if (file) {
     try {
       const docText = await extractDocumentText(file);
@@ -166,6 +137,11 @@ export const extractAndProcessDocument = async (
       console.warn("Ekstraksi teks file gagal:", e);
     }
   }
+
+  if (detectedText.trim().length <= 10) {
+    throw new Error("Teks materi tidak dapat dibaca. Gunakan dokumen PDF/DOCX yang memiliki teks atau masukkan materi secara manual.");
+  }
+  if (!getToken()) throw new Error("Masuk terlebih dahulu untuk menggunakan ekstraksi AI.");
 
   // Gunakan baris pertama teks sebagai calon judul jika bermakna, atau nama file sebagai fallback
   let cleanTitle = fileName
@@ -209,7 +185,6 @@ export const extractAndProcessDocument = async (
   // 0. Coba Generate Nyata via Backend Proxy (/api/ai/extract-materi) agar GEMINI_API_KEY tetap aman di server
   if (getToken()) {
     try {
-      const targetSoalCount = tingkat === "SD" ? 10 : tingkat === "SMP" ? 20 : 25;
       const backendParsed = await apiFetch<GeminiExtractedResponse & { mapel?: string }>("/api/ai/extract-materi", {
         method: "POST",
         body: JSON.stringify({
@@ -228,16 +203,13 @@ export const extractAndProcessDocument = async (
         let sectionCounter = 1;
         const mappedBagian: BagianMateri[] = backendParsed.bagianMateri.map((bm: any, idx: number) => {
           const bmId = materiId + idx + 1;
-          const soalList: SoalMateri[] = (bm.generatedSoal || []).map((s: any, sIdx: number) => {
+          const soalList: SoalMateri[] = (bm.generatedSoal || []).filter((q: unknown) => validateAiQuestion(q, tingkat)).map((s: any, sIdx: number) => {
             const validOpsi = (s.opsi || []).map((o: any, oIdx: number) => ({
               label: (["A", "B", "C", "D", "E"][oIdx] || "A") as "A" | "B" | "C" | "D" | "E",
               teks: o.teks || "",
               isBenar: !!o.isBenar,
             }));
-            if (!validOpsi.some((o: any) => o.isBenar) && validOpsi.length > 0) {
-              validOpsi[0].isBenar = true;
-            }
-            const correctLabel = validOpsi.find((o: any) => o.isBenar)?.label || "A";
+            const correctLabel = validOpsi.find((o: any) => o.isBenar)!.label;
             return {
               id: bmId * 100 + sIdx + 1,
               bagianMateriId: bmId,
@@ -260,25 +232,10 @@ export const extractAndProcessDocument = async (
         });
         const resolvedMapel = backendParsed.mataPelajaran || backendParsed.mapel || "Tematik Terpadu";
         const currentTotalSoal = mappedBagian.reduce((sum, b) => sum + (b.generatedSoal?.length || 0), 0);
-        if (currentTotalSoal < targetSoalCount && mappedBagian.length > 0) {
-          const deficit = targetSoalCount - currentTotalSoal;
-          const extra = await getStrictMatchingQuestionsAsync(resolvedMapel, tingkat, detectedText || cleanTitle, deficit);
-          if (extra.length > 0) {
-            const firstBm = mappedBagian[0];
-            if (!firstBm.generatedSoal) firstBm.generatedSoal = [];
-            extra.forEach((ex, eIdx) => {
-              firstBm.generatedSoal!.push({
-                id: firstBm.id * 100 + firstBm.generatedSoal!.length + eIdx + 1,
-                bagianMateriId: firstBm.id,
-                pertanyaan: ex.pertanyaan,
-                opsi: ex.opsi,
-                kunciJawaban: ex.opsi.find((o) => o.isBenar)?.label || "A",
-                pembahasan: ex.pembahasan,
-                tingkatKesulitan: ex.tingkatKesulitan,
-              });
-            });
-          }
-        }
+        if (currentTotalSoal === 0) throw new Error("AI belum menghasilkan soal yang valid. Silakan coba lagi.");
+        // Keep the actual AI-generated questions tied to the submitted material.
+        // Never silently add unrelated dataset questions to satisfy a requested total.
+
         return {
           id: materiId,
           judul: cleanTitle,
@@ -296,416 +253,11 @@ export const extractAndProcessDocument = async (
       }
     } catch (err) {
       if (err instanceof CurriculumValidationError) throw err;
+      const detail = err instanceof Error ? err.message : "Server tidak dapat dihubungi.";
+      throw new Error(`Ekstraksi AI belum berhasil: ${detail} Tidak ada modul template yang disimpan.`);
     }
   }
-
-  const apiKey = getGeminiApiKey();
-
-  // 1. Coba Generate Nyata via Google Gemini API
-  if (apiKey) {
-    for (const modelName of GEMINI_MODELS) {
-      try {
-        const parts: any[] = [];
-        const targetSoalCount = tingkat === "SD" ? 10 : tingkat === "SMP" ? 20 : 25;
-
-        const bahasaInstruction =
-          bahasaPengantar === "INDONESIA"
-            ? `Ketentuan Bahasa Pengantar: SEMUA ringkasan, poin kunci, pertanyaan soal, opsi, dan pembahasan WAJIB disajikan dalam BAHASA INDONESIA yang baku dan komunikatif, meskipun dokumen asli berbahasa asing (seperti Bahasa Inggris).`
-            : `Ketentuan Bahasa Pengantar: Bahasa pengantar disesuaikan dengan dokumen asli. Jika dokumen adalah materi Bahasa Inggris, butir soal dan bacaan disajikan dalam Bahasa Inggris.`;
-
-        const babInstruction = activeBabRestriction
-          ? `Ketentuan Batasan Bab Guru: Guru hanya mengizinkan/meminta pembahasan untuk "${activeBabRestriction}". Anda WAJIB HANYA meringkas, mengambil poin kunci, dan membuat soal dari "${activeBabRestriction}" saja. ABAIKAN bab-bab lain di luar "${activeBabRestriction}".`
-          : "";
-
-        const smaValidationNote =
-          tingkat === "SMA"
-            ? `Khusus jenjang SMA: validasi mata pelajaran harus sesuai dengan kurikulum SMA (Matematika, Fisika, Kimia, Biologi, Ekonomi, Geografi, Sosiologi, Sejarah, Bahasa Indonesia, Bahasa Inggris, Informatika, PAI).`
-            : "";
-
-        const systemPrompt = `Anda adalah kurator dan pembuat materi soal pendidikan cerdas untuk jenjang ${tingkat}.
-Tugas Anda adalah membaca dan menganalisis teks isi dokumen berikut secara saksama, lalu menyusun ringkasan serta butir soal pilihan ganda yang 100% SESUAI DENGAN TOPIK DAN ISI MATA PELAJARAN DOKUMEN INI (JANGAN BERPATOKAN PADA NAMA FILE).
-
-${bahasaInstruction}
-${babInstruction}
-${smaValidationNote}
-
-Ketentuan Mutlak:
-0. VALIDASI KELAYAKAN KURIKULUM: Nilai terlebih dahulu apakah isi dokumen ini benar-benar materi pelajaran untuk siswa SD/SMP/SMA. Jika dokumen berisi laporan proyek IT, skripsi, jurnal perguruan tinggi, atau topik dewasa/teknis di luar pemahaman anak sekolah, kembalikan JSON dengan "isValidKurikulum": false dan "alasanPenolakan" yang jelas, lalu kosongkan "bagianMateri".
-1. Jenjang SD: sediakan tepat 10 butir soal pilihan ganda dengan 3 opsi (A, B, C).
-2. Jenjang SMP: sediakan tepat 20 butir soal pilihan ganda dengan 4 opsi (A, B, C, D).
-3. Jenjang SMA: sediakan 20 sampai 25 butir soal pilihan ganda dengan 5 opsi (A, B, C, D, E).
-4. Butir soal WAJIB 100% berakar dari topik isi dokumen ini, jangan mencampurkan topik lain jika dokumen adalah Bahasa/Matematika.
-5. Format respon HARUS berupa JSON murni (valid JSON) tanpa backtick markdown, dengan struktur:
-{
-  "judul": "${cleanTitle}",
-  "mataPelajaran": "Nama Mata Pelajaran (contoh: Bahasa Inggris / Matematika / Fisika / Kimia / Ekonomi)",
-  "bab": "Bab 1 atau Unit 1",
-  "deskripsi": "Ringkasan konsep esensial materi 2-4 kalimat yang ramah dan mudah dipahami siswa ${tingkat}",
-  "poinKunci": [
-    "Poin intisari materi 1",
-    "Poin intisari materi 2",
-    "Poin intisari materi 3",
-    "Poin intisari materi 4"
-  ],
-  "bagianMateri": [
-    {
-      "judulBagian": "Nama Subtopik / Unit",
-      "teksRingkasan": "Ringkasan subtopik ini",
-      "generatedSoal": [
-        {
-          "pertanyaan": "Teks pertanyaan",
-          "opsi": [
-            { "label": "A", "teks": "Opsi A", "isBenar": true },
-            { "label": "B", "teks": "Opsi B", "isBenar": false },
-            { "label": "C", "teks": "Opsi C", "isBenar": false }
-            ${tingkat === "SMP" || tingkat === "SMA" ? ', { "label": "D", "teks": "Opsi D", "isBenar": false }' : ""}
-            ${tingkat === "SMA" ? ', { "label": "E", "teks": "Opsi E", "isBenar": false }' : ""}
-          ],
-          "kunciJawaban": "A",
-          "pembahasan": "Penjelasan jawaban benar",
-          "tingkatKesulitan": "SEDANG"
-        }
-      ]
-    }
-  ]
-}`;
-
-        if (detectedText && detectedText.length > 20) {
-          parts.push({
-            text: `Isi Teks Dokumen Materi:\n"""\n${detectedText.slice(0, 30000)}\n"""\n\n${systemPrompt}`,
-          });
-        } else if (file && (file.type === "application/pdf" || file.name.endsWith(".pdf"))) {
-          const base64Data = await fileToBase64(file);
-          parts.push({
-            inlineData: {
-              mimeType: "application/pdf",
-              data: base64Data,
-            },
-          });
-          parts.push({ text: systemPrompt });
-        } else {
-          parts.push({
-            text: `Materi Pelajaran: "${cleanTitle}".\n${systemPrompt}`,
-          });
-        }
-
-        const headers: Record<string, string> = {
-          "Content-Type": "application/json",
-          "X-goog-api-key": apiKey,
-        };
-
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`;
-        const response = await fetch(url, {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ contents: [{ parts }] }),
-        });
-
-        if (response.ok) {
-          const data = await response.json();
-          const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-
-          if (candidateText) {
-            let jsonText = candidateText
-              .replace(/^```json/im, "")
-              .replace(/^```/im, "")
-              .replace(/```$/im, "")
-              .trim();
-
-            const firstBrace = jsonText.indexOf("{");
-            const lastBrace = jsonText.lastIndexOf("}");
-            if (firstBrace !== -1 && lastBrace > firstBrace) {
-              jsonText = jsonText.slice(firstBrace, lastBrace + 1);
-            }
-
-            const parsed: GeminiExtractedResponse = JSON.parse(jsonText);
-
-            if (parsed && parsed.isValidKurikulum === false) {
-              throw new CurriculumValidationError(
-                parsed.alasanPenolakan ||
-                  `Modul yang Anda unggah berada di luar cakupan materi pelajaran ${tingkat}. Silakan unggah modul yang sesuai dengan kurikulum SD/SMP/SMA.`
-              );
-            }
-
-            if (parsed && parsed.bagianMateri && parsed.bagianMateri.length > 0) {
-              let sectionCounter = 1;
-              const mappedBagian: BagianMateri[] = parsed.bagianMateri.map((bm, idx) => {
-                const bmId = materiId + idx + 1;
-                const soalList: SoalMateri[] = (bm.generatedSoal || []).map((s, sIdx) => {
-                  const validOpsi = (s.opsi || []).map((o, oIdx) => ({
-                    label: (["A", "B", "C", "D", "E"][oIdx] || "A") as "A" | "B" | "C" | "D" | "E",
-                    teks: o.teks || "",
-                    isBenar: !!o.isBenar,
-                  }));
-
-                  if (!validOpsi.some((o) => o.isBenar) && validOpsi.length > 0) {
-                    validOpsi[0].isBenar = true;
-                  }
-
-                  const correctLabel = validOpsi.find((o) => o.isBenar)?.label || "A";
-
-                  return {
-                    id: bmId * 100 + sIdx + 1,
-                    bagianMateriId: bmId,
-                    pertanyaan: s.pertanyaan || `Pertanyaan materi ${bm.judulBagian || cleanTitle}`,
-                    opsi: validOpsi,
-                    kunciJawaban: correctLabel,
-                    pembahasan: s.pembahasan || `Pembahasan materi ${cleanTitle}.`,
-                    tingkatKesulitan: s.tingkatKesulitan || "SEDANG",
-                  };
-                });
-
-                return {
-                  id: bmId,
-                  materiId,
-                  judulBagian: bm.judulBagian || `Unit #${sectionCounter} ${cleanTitle}`,
-                  teksRingkasan: bm.teksRingkasan || `Ringkasan analisis AI untuk ${cleanTitle}.`,
-                  urutan: sectionCounter++,
-                  status: "DIGENERATE",
-                  generatedSoal: soalList,
-                };
-              });
-
-              const resolvedMapel =
-                parsed.mataPelajaran ||
-                (cleanTitle.toLowerCase().includes("inggris") || cleanTitle.toLowerCase().includes("english")
-                  ? "Bahasa Inggris"
-                  : "Tematik Terpadu");
-
-              // Cek apakah jumlah soal dari Gemini masih di bawah target minimal (SD: 10, SMP: 20).
-              // Jika kurang, lengkapi otomatis dari dataset Google Drive (Supabase) + bank soal acuan.
-              const currentTotalSoal = mappedBagian.reduce((sum, b) => sum + (b.generatedSoal?.length || 0), 0);
-              if (currentTotalSoal < targetSoalCount && mappedBagian.length > 0) {
-                const deficit = targetSoalCount - currentTotalSoal;
-                const extraRefs = await getStrictMatchingQuestionsAsync(
-                  resolvedMapel,
-                  tingkat,
-                  detectedText || cleanTitle,
-                  deficit + 5
-                );
-
-                const existingQuestionTexts = new Set(
-                  mappedBagian.flatMap((b) =>
-                    (b.generatedSoal || []).map((s) => s.pertanyaan.toLowerCase().trim())
-                  )
-                );
-
-                const targetSection = mappedBagian[0];
-                if (!targetSection.generatedSoal) {
-                  targetSection.generatedSoal = [];
-                }
-                let addedExtra = 0;
-
-                for (const ref of extraRefs) {
-                  if (currentTotalSoal + addedExtra >= targetSoalCount) {
-                    break;
-                  }
-                  const normQ = ref.pertanyaan.toLowerCase().trim();
-                  if (existingQuestionTexts.has(normQ)) continue;
-                  existingQuestionTexts.add(normQ);
-
-                  const formattedOpsi =
-                    tingkat === "SD" && ref.opsi.length > 3
-                      ? ref.opsi.slice(0, 3)
-                      : ref.opsi;
-                  if (!formattedOpsi.some((o) => o.isBenar) && formattedOpsi.length > 0) {
-                    formattedOpsi[0] = { ...formattedOpsi[0], isBenar: true };
-                  }
-                  const correctLbl = formattedOpsi.find((o) => o.isBenar)?.label || "A";
-
-                  targetSection.generatedSoal.push({
-                    id: targetSection.id * 100 + targetSection.generatedSoal.length + 1,
-                    bagianMateriId: targetSection.id,
-                    pertanyaan: ref.pertanyaan,
-                    opsi: formattedOpsi,
-                    kunciJawaban: correctLbl,
-                    pembahasan: ref.pembahasan,
-                    tingkatKesulitan: ref.tingkatKesulitan,
-                  });
-                  addedExtra++;
-                }
-              }
-
-              return {
-                id: materiId,
-                judul: parsed.judul || cleanTitle,
-                tingkat,
-                bab: parsed.bab || "Bab 1",
-                mataPelajaran: resolvedMapel,
-                deskripsi: parsed.deskripsi || `Hasil ekstraksi cerdas Gemini AI untuk materi ${cleanTitle}.`,
-                akurasi: 0,
-                status: "DIGENERATE",
-                namaFileAsli: fileName,
-                ukuranFileKb: fileSizeKb,
-                tanggalUpload: new Date().toLocaleDateString("id-ID", {
-                  day: "numeric",
-                  month: "short",
-                  year: "numeric",
-                }),
-                poinKunci:
-                  parsed.poinKunci && parsed.poinKunci.length > 0
-                    ? parsed.poinKunci
-                    : [
-                        `Konsep utama dari ${cleanTitle} telah dipetakan oleh AI.`,
-                        `Disesuaikan untuk kompetensi belajar jenjang ${tingkat}.`,
-                      ],
-                bagianMateri: mappedBagian,
-              };
-            }
-          }
-        }
-      } catch (modelErr) {
-        if (modelErr instanceof CurriculumValidationError) {
-          throw modelErr;
-        }
-        console.warn(`Percobaan model ${modelName} gagal:`, modelErr);
-      }
-    }
-  }
-
-  // 2. Engine Generator Cerdas Berbasis Topik (Lokal & Offline)
-  // Menjamin tepat 20 butir soal untuk SMP dan 10 butir soal untuk SD, 100% sesuai mata pelajaran
-  await loadRemoteDatasetQuestions();
-  await new Promise((resolve) => setTimeout(resolve, 600));
-
-  // Prioritaskan analisis teks isi dokumen (detectedText). Hanya gunakan cleanTitle/fileName jika isi teks kosong.
-  const contentToAnalyze = (detectedText && detectedText.trim().length > 20)
-    ? detectedText.toLowerCase()
-    : (cleanTitle + " " + fileName).toLowerCase();
-
-  // Hitung kemunculan kata kunci per mata pelajaran di dalam teks isi
-  const englishKeywords = ["inggris", "english", "grammar", "tense", "tenses", "verb", "vocabulary", "reading", "greeting", "lesson", "chapter", "student", "teacher", "school", "pronoun", "adjective", "noun", "sentence", "text", "dialogue", "conversation"];
-  const mathKeywords = ["matematika", "aljabar", "geometri", "persamaan", "phytagoras", "pythagoras", "aritmatika", "hitung", "pecahan", "rumus", "variabel", "koefisien", "bilangan", "sudut", "luas", "keliling", "volume", "himpunan", "fungsi", "diagram", "kuadrat"];
-  const indoKeywords = ["bahasa indonesia", "paragraf", "puisi", "pantun", "teks eksposisi", "ide pokok", "gagasan", "kalimat", "sinonim", "antonim", "eyd", "ejaan", "cerpen", "majas", "kata baku", "membaca", "menulis", "kutipan"];
-  const ipaKeywords = ["darah", "jantung", "sirkulasi", "sel", "enzim", "fotosintesis", "ginjal", "ipa", "ipas", "sains", "biologi", "fisika", "kimia", "ekosistem", "organ", "tumbuhan", "hewan", "energi", "gaya", "zat", "pernapasan", "pencernaan"];
-  const paiKeywords = ["islam", "pai", "agama", "alquran", "al-qur'an", "hadis", "salat", "sholat", "zakat", "puasa", "iman", "nabi", "rasul", "akhlak", "tabayun", "gibah", "syahadat", "hijaiyah", "hijaiah"];
-  const ipsKeywords = ["ips", "sejarah", "geografi", "ekonomi", "sosiologi", "perdagangan", "kolonialisme", "rempah", "ekspor", "impor", "mitigasi", "pemberdayaan", "interaksi sosial"];
-
-  const countMatches = (keywords: string[]) => {
-    return keywords.reduce((sum, kw) => {
-      const regex = new RegExp(`\\b${kw}`, "gi");
-      const matches = contentToAnalyze.match(regex);
-      return sum + (matches ? matches.length : 0);
-    }, 0);
-  };
-
-  const englishScore = countMatches(englishKeywords);
-  const mathScore = countMatches(mathKeywords);
-  const indoScore = countMatches(indoKeywords);
-  const ipaScore = countMatches(ipaKeywords);
-  const paiScore = countMatches(paiKeywords);
-  const ipsScore = countMatches(ipsKeywords);
-
-  // Ambil mata pelajaran dengan skor kemunculan konten tertinggi
-  let detectedSubject: "English" | "Math" | "Indonesian" | "IPA" | "PAI" | "IPS" | "Thematic" = "Thematic";
-  const highestScore = Math.max(englishScore, mathScore, indoScore, ipaScore, paiScore, ipsScore);
-
-  if (highestScore > 0) {
-    if (highestScore === englishScore) detectedSubject = "English";
-    else if (highestScore === mathScore) detectedSubject = "Math";
-    else if (highestScore === indoScore) detectedSubject = "Indonesian";
-    else if (highestScore === ipaScore) detectedSubject = "IPA";
-    else if (highestScore === paiScore) detectedSubject = "PAI";
-    else if (highestScore === ipsScore) detectedSubject = "IPS";
-  }
-
-  // Cek apakah ada soal acuan terstandar dari bank dataset yang SESUAI KETAT dengan topik ini
-  const detectedSubjectName =
-    detectedSubject === "English"
-      ? "Bahasa Inggris"
-      : detectedSubject === "Math"
-      ? "Matematika"
-      : detectedSubject === "Indonesian"
-      ? "Bahasa Indonesia"
-      : detectedSubject === "IPA"
-      ? (tingkat === "SD" ? "IPAS" : "IPA")
-      : detectedSubject === "PAI"
-      ? "PAI"
-      : detectedSubject === "IPS"
-      ? "IPS"
-      : "Tematik Terpadu";
-
-  const targetCount = tingkat === "SMP" ? 20 : 10;
-  const strictReferenceQuestions = getStrictMatchingQuestions(
-    detectedSubjectName,
-    tingkat,
-    contentToAnalyze,
-    targetCount
-  );
-
-  let resultModule: Materi;
-
-  // Jika pengguna memilih menerjemahkan ke Bahasa Indonesia, atau modul terdeteksi selain Bahasa Inggris
-  if (detectedSubject === "English" && bahasaPengantar === "SESUAI_MODUL") {
-    resultModule = generateEnglishModule(materiId, cleanTitle, fileName, fileSizeKb, tingkat);
-  } else if (detectedSubject === "English" && bahasaPengantar === "INDONESIA") {
-    // Sajikan soal Bahasa Inggris yang diterjemahkan instruksi & ulasannya ke Bahasa Indonesia
-    resultModule = generateEnglishModule(materiId, cleanTitle, fileName, fileSizeKb, tingkat);
-    resultModule.deskripsi = `Ringkasan materi "${cleanTitle}" yang diterjemahkan dan diadaptasi ke Bahasa Indonesia untuk jenjang ${tingkat}.`;
-    if (resultModule.bagianMateri[0]) {
-      resultModule.bagianMateri[0].teksRingkasan = `Ulasan konsep esensial topik "${cleanTitle}" dalam Bahasa Indonesia agar mudah dipahami murid.`;
-    }
-  } else if (detectedSubject === "Math") {
-    resultModule = generateMathModule(materiId, cleanTitle, fileName, fileSizeKb, tingkat);
-  } else if (detectedSubject === "Indonesian") {
-    resultModule = generateIndonesianModule(materiId, cleanTitle, fileName, fileSizeKb, tingkat);
-  } else if (detectedSubject === "IPA") {
-    resultModule = generateIpaModule(materiId, cleanTitle, fileName, fileSizeKb, tingkat);
-  } else if (highestScore === 0 && strictReferenceQuestions.length === 0) {
-    throw new CurriculumValidationError(
-      `Modul yang Anda unggah berada di luar cakupan materi pelajaran ${tingkat}. Silakan unggah modul pelajaran SD/SMP/SMA yang sesuai.`
-    );
-  } else {
-    resultModule = generateThematicModule(
-      materiId,
-      cleanTitle,
-      fileName,
-      fileSizeKb,
-      tingkat,
-      detectedSubject === "PAI" ? "PAI" : detectedSubject === "IPS" ? "IPS" : "Tematik Terpadu"
-    );
-  }
-
-  // Jika ditemukan soal acuan dari dataset Supabase/lokal, sematkan di posisi teratas tanpa duplikasi
-  if (strictReferenceQuestions.length > 0 && resultModule.bagianMateri[0]) {
-    const existingSoal = resultModule.bagianMateri[0].generatedSoal || [];
-    const bmId = resultModule.bagianMateri[0].id;
-    const seen = new Set<string>();
-
-    const mappedRefSoal: SoalMateri[] = [];
-    for (const ref of strictReferenceQuestions) {
-      const key = ref.pertanyaan.toLowerCase().trim();
-      if (seen.has(key)) continue;
-      seen.add(key);
-
-      const formattedOpsi =
-        tingkat === "SD" && ref.opsi.length > 3 ? ref.opsi.slice(0, 3) : ref.opsi;
-      if (!formattedOpsi.some((o) => o.isBenar) && formattedOpsi.length > 0) {
-        formattedOpsi[0] = { ...formattedOpsi[0], isBenar: true };
-      }
-
-      mappedRefSoal.push({
-        id: bmId * 100 + mappedRefSoal.length + 1,
-        bagianMateriId: bmId,
-        pertanyaan: ref.pertanyaan,
-        opsi: formattedOpsi.map((o) => ({
-          label: o.label,
-          teks: o.teks,
-          isBenar: o.isBenar,
-        })),
-        kunciJawaban: formattedOpsi.find((o) => o.isBenar)?.label || ref.kunciJawaban,
-        pembahasan: ref.pembahasan,
-        tingkatKesulitan: ref.tingkatKesulitan,
-      });
-    }
-
-    const remainingUnique = existingSoal.filter((s) => !seen.has(s.pertanyaan.toLowerCase().trim()));
-    const combinedSoal = [...mappedRefSoal, ...remainingUnique].slice(0, targetCount);
-
-    resultModule.bagianMateri[0].generatedSoal = combinedSoal;
-  }
-
-  return resultModule;
+  throw new Error("AI tidak menghasilkan materi yang valid. Silakan coba lagi.");
 };
 
 export const createDefaultMathModule = (tingkat: TingkatMateri): Materi => {
@@ -1715,44 +1267,7 @@ function normalizeReviewOptions(
     isBenar: Boolean(o?.isBenar),
   })).filter((o) => o.teks.length > 0);
 
-  if (mapped.length > 0 && !mapped.some((o) => o.isBenar)) {
-    mapped[0].isBenar = true;
-  }
   return mapped;
-}
-
-async function callGeminiJson<T>(prompt: string): Promise<T | null> {
-  const apiKey = getGeminiApiKey();
-  if (!apiKey) return null;
-
-  for (const modelName of GEMINI_MODELS) {
-    try {
-      const response = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-goog-api-key": apiKey,
-          },
-          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-        }
-      );
-      if (!response.ok) continue;
-
-      const data = await response.json();
-      const rawText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-      const cleaned = rawText.replace(/^```json/im, "").replace(/^```/im, "").replace(/```$/im, "").trim();
-      const first = cleaned.indexOf("{");
-      const last = cleaned.lastIndexOf("}");
-      if (first !== -1 && last > first) {
-        return JSON.parse(cleaned.slice(first, last + 1)) as T;
-      }
-    } catch {
-      continue;
-    }
-  }
-  return null;
 }
 
 export async function generateExamQuestionsFromNotes(params: {
@@ -1763,14 +1278,12 @@ export async function generateExamQuestionsFromNotes(params: {
   jumlahSoal: number;
 }): Promise<SoalReview[]> {
   const { pembahasan, mataPelajaran, tingkat, topik, jumlahSoal } = params;
-  const maxOpts = tingkat === "SD" ? 3 : tingkat === "SMA" ? 5 : 4;
-  const optionLabels = ["A", "B", "C", "D", "E"].slice(0, maxOpts).join(", ");
   const cleanTopic = topik.trim() || `${mataPelajaran} ${tingkat}`;
   const today = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
   const baseId = Date.now();
 
   const mapRawToReview = (items: RawBankSoal[], confidence: number): SoalReview[] =>
-    items.slice(0, jumlahSoal).map((item, idx) => ({
+    items.filter(item=>validateAiQuestion(item,tingkat)).slice(0, jumlahSoal).map((item, idx) => ({
       id: baseId + idx + 1,
       pertanyaan: String(item.pertanyaan || `Soal ${cleanTopic} #${idx + 1}`).trim(),
       tingkat,
@@ -1801,59 +1314,15 @@ export async function generateExamQuestionsFromNotes(params: {
         }),
       });
       if (serverRes?.soal && serverRes.soal.length > 0) {
-        return mapRawToReview(serverRes.soal, 96);
+        const questions=mapRawToReview(serverRes.soal,96);
+        if(questions.length===0)throw new Error("AI tidak mengembalikan soal valid.");
+        return questions;
       }
     } catch (err) {
-      console.warn("Backend AI generate tidak tersedia, mencoba fallback:", err);
+      throw new Error(`Generate soal AI gagal: ${err instanceof Error ? err.message : "Server tidak tersedia."}`);
     }
   }
-
-  const prompt = `Anda adalah pembuat soal ujian profesional kurikulum Indonesia untuk jenjang ${tingkat}, mata pelajaran ${mataPelajaran}.
-Buat tepat ${jumlahSoal} soal pilihan ganda HANYA berdasarkan pembahasan materi yang diinput guru berikut ini:
-Topik: "${cleanTopic}"
-Pembahasan Guru:
-"""
-${pembahasan.slice(0, 12000)}
-"""
-
-Aturan wajib:
-1. Setiap soal wajib memiliki tepat ${maxOpts} opsi (${optionLabels}) dan hanya 1 opsi yang isBenar: true.
-2. Tingkat kesulitan bervariasi (MUDAH, SEDANG, SULIT) sesuai jenjang ${tingkat}.
-3. Sertakan pembahasan singkat yang jelas dan tipsAdaptif.
-4. Kembalikan HANYA JSON valid dengan format:
-{"soal":[{"pertanyaan":"...","tingkatKesulitan":"SEDANG","opsi":[{"label":"A","teks":"...","isBenar":true}],"pembahasan":"...","tipsAdaptif":"..."}]}`;
-
-  const parsed = await callGeminiJson<{ soal?: RawBankSoal[] }>(prompt);
-  if (parsed?.soal && parsed.soal.length > 0) {
-    return mapRawToReview(parsed.soal, 95);
-  }
-
-  const refQuestions = await getStrictMatchingQuestionsAsync(
-    mataPelajaran,
-    tingkat,
-    `${cleanTopic} ${pembahasan}`,
-    jumlahSoal
-  );
-  if (refQuestions.length > 0) {
-    return refQuestions.map((ref, idx) => ({
-      id: baseId + idx + 1,
-      pertanyaan: ref.pertanyaan,
-      tingkat,
-      mataPelajaran,
-      topik: cleanTopic,
-      modulAsal: "Input Pembahasan Guru",
-      tingkatKesulitan: ref.tingkatKesulitan,
-      opsi: normalizeReviewOptions(ref.opsi, tingkat),
-      pembahasan: ref.pembahasan,
-      aiConfidence: 88,
-      statusReview: "MENUNGGU",
-      tanggalDibuat: today,
-    }));
-  }
-
-  throw new Error(
-    "Layanan AI backend/Gemini belum tersedia atau tidak ada soal referensi yang sesuai untuk jenjang ini."
-  );
+  throw new Error("Soal AI belum tersedia. Masuk dan coba kembali saat layanan AI aktif.");
 }
 
 export async function reviseBankQuestionsWithNotes(params: {
@@ -1864,8 +1333,6 @@ export async function reviseBankQuestionsWithNotes(params: {
   const { soalTargets, catatanGuru, konteksPembahasan } = params;
   if (soalTargets.length === 0) return [];
 
-  const sampleTingkat = soalTargets[0].tingkat || "SMP";
-  const maxOpts = sampleTingkat === "SD" ? 3 : sampleTingkat === "SMA" ? 5 : 4;
   const serializedTargets = soalTargets.map((s) => ({
     id: s.id,
     mataPelajaran: s.mataPelajaran,
@@ -1879,9 +1346,8 @@ export async function reviseBankQuestionsWithNotes(params: {
 
   const today = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
   const mergeRevised = (revisedList: (RawBankSoal & { id?: number })[]): SoalReview[] =>
-    soalTargets.map((orig, idx) => {
-      const rev = revisedList.find((r) => r.id === orig.id) || revisedList[idx];
-      if (!rev) return orig;
+    matchAiRevisions(soalTargets,revisedList).map((rev,idx) => {
+      const orig=soalTargets[idx];
       return {
         ...orig,
         pertanyaan: String(rev.pertanyaan || orig.pertanyaan).trim(),
@@ -1916,32 +1382,8 @@ export async function reviseBankQuestionsWithNotes(params: {
         return mergeRevised(revisedList);
       }
     } catch (err) {
-      console.warn("Backend AI revise tidak tersedia, mencoba fallback:", err);
+      throw new Error(`Revisi AI gagal: ${err instanceof Error ? err.message : "Server tidak tersedia."}`);
     }
   }
-
-  const prompt = `Anda adalah asisten revisi soal ujian kurikulum Indonesia.
-Revisi setiap soal berikut berdasarkan catatan spesifik dari guru agar kualitasnya lebih baik dari versi sebelumnya.
-
-Catatan Revisi Guru:
-"""
-${catatanGuru.trim()}
-"""
-${konteksPembahasan?.trim() ? `\nKonteks Pembahasan Guru:\n"""\n${konteksPembahasan.slice(0, 6000)}\n"""\n` : ""}
-Daftar Soal yang Harus Direvisi:
-${JSON.stringify(serializedTargets)}
-
-Aturan wajib:
-1. Pertahankan jumlah soal yang sama (${soalTargets.length} soal) dan pertahankan "id" masing-masing soal.
-2. Terapkan catatan revisi guru dengan jelas pada pertanyaan, opsi jawaban, dan pembahasan.
-3. Setiap soal memiliki tepat ${maxOpts} opsi dan tepat 1 opsi isBenar: true.
-4. Kembalikan HANYA JSON valid:
-{"revisi":[{"id":123,"pertanyaan":"...","tingkatKesulitan":"SEDANG","opsi":[{"label":"A","teks":"...","isBenar":true}],"pembahasan":"...","tipsAdaptif":"..."}]}`;
-
-  const parsed = await callGeminiJson<{ revisi?: (RawBankSoal & { id?: number })[] }>(prompt);
-  if (!parsed?.revisi || parsed.revisi.length === 0) {
-    throw new Error("Gagal merevisi soal melalui AI. Pastikan layanan AI backend/Gemini aktif dan coba lagi.");
-  }
-
-  return mergeRevised(parsed.revisi);
+  throw new Error("AI belum menghasilkan revisi yang valid. Soal lama tetap dipertahankan.");
 }

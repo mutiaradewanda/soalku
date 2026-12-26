@@ -37,6 +37,7 @@ export const MentorReviewPage: React.FC = () => {
   const { user } = useAuth();
   const {
     soalList,
+    bimbinganError,
     addGeneratedSoalBatch,
     replaceRevisedSoal,
     approveSoal,
@@ -234,6 +235,7 @@ export const MentorReviewPage: React.FC = () => {
       )}
 
       <div className="max-w-6xl mx-auto space-y-6">
+        {bimbinganError && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{bimbinganError}</p>}
         {/* Top Breadcrumb Header */}
         <div className="flex items-center justify-between">
           <Link
