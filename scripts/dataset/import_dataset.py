@@ -14,6 +14,7 @@ from pathlib import Path
 from academic_review import review as independent_review
 from academic_corrections import content_hash, CORRECTIONS
 from legacy_english import extract as extract_legacy_english, digest as english_digest, REVIEWED, HELD
+from manual_review import REVIEWED as MANUAL_REVIEWED, CONTEXT_REVIEWED
 
 ALIASES = {
     "Matematika": ["matematika","mtk"],
@@ -308,6 +309,26 @@ def parse_file(meta,record):
                 key,expl=fixed_key,fixed_expl
                 errors=[];semantic="verified"
                 notes.append("academic_review:corrected_source_key_exact_hash")
+        # Exact item-level independent review. Neither a source key nor an
+        # unrecognized/changed stem is sufficient to approve a question.
+        review_id=(meta["id"],n,content_hash(q,opts,original_key))
+        manual=MANUAL_REVIEWED.get(review_id)
+        if set(errors)=={"possible_missing_context"}:
+            manual=CONTEXT_REVIEWED.get(review_id) or manual
+            if review_id in CONTEXT_REVIEWED:
+                errors=[]
+                notes.append("academic_review:self_contained_context_confirmed")
+        if manual:
+            answer,rationale=manual
+            if answer is None:
+                errors.append("academic_manual_revision_required")
+                notes.append("academic_review:held:"+rationale)
+                semantic=None
+            elif not errors and answer in opts:
+                key,expl=answer,rationale
+                semantic="verified"
+                notes=[note for note in notes if note!="academic_review_pending"]
+                notes.append("academic_review:manual_exact_hash_v3")
         status="QUARANTINE" if errors else "VERIFIED" if semantic=="verified" else "STRUCTURE_VALID"
         ident=sha(meta["id"]+":"+str(n)+":"+str(seen_num[n]))[:32]
         data={"id":ident,"subject":subj,"level":meta["level"],"grade":grade[0] if grade else None,"grades":grade,
@@ -317,6 +338,7 @@ def parse_file(meta,record):
               "validation_status":status,"validation_notes":sorted(set(notes))}
         if key!=original_key:
             data["source_correct_answer"]=original_key
+        if key!=original_key or expl!=original_expl:
             data["source_explanation"]=original_expl
         out.append({"id":ident,"status":status,"reasons":sorted(set(errors)),"question":data})
     if expected:

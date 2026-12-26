@@ -80,3 +80,16 @@ check/revoke the affected approved release rows before the next export.
    automatically based on a source key alone.
 
 No Render configuration is required by this workflow.
+
+## V3 item-level review (27 December 2026)
+
+The exact-hash review ledger `manual_review.py` covers 150 source items:
+two SMA Informatika packets and one grade-10 English packet. Independently
+selected answers and reviewed explanations approved 129 items; 21 ambiguous
+or malformed items remain quarantined with reasons. Four additional
+self-contained stems were recovered from a false-positive context flag.
+No unknown grade, missing diagram, missing option, or damaged math expression
+was overridden. V3 audit: 189 documents, 7,994 rows, 304 VERIFIED,
+7,019 STRUCTURE_VALID, 671 QUARANTINE. A review is bound to file ID, item
+number, and the exact original stem/options/key. Raw source data remains
+private; only reviewed questions enter the snapshot.
