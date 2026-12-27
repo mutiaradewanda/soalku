@@ -57,6 +57,8 @@ import {
   ArrowUpRight,
   Loader2,
   Ticket,
+  User,
+  ShieldCheck,
 } from "lucide-react";
 
 export const SdDashboard: React.FC = () => {
@@ -189,10 +191,9 @@ export const SdDashboard: React.FC = () => {
       <div className="max-w-6xl mx-auto space-y-6">
         {materiError && <p role="alert" className="text-sm text-rose-700">{materiError}</p>}
         {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil</Link>.</p>}
-        <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/latihan/pilih" className="text-sm font-semibold text-[#60795e]">Latihan bank soal</Link><Link to="/ujian-privat" className="text-sm font-semibold text-[#60795e]">Ujian privat</Link></div>
         <StudentDashboardHeader
           name={user?.name}
-          connectedCodes={connectedCodes}
+          profileComplete={Boolean(user?.profileComplete)}
           isUploading={isUploading}
           onStartCbt={() => {
             if (sdMateriList.length === 0) {
@@ -203,7 +204,6 @@ export const SdDashboard: React.FC = () => {
             navigate("/latihan");
           }}
           onUpload={() => fileInputRef.current?.click()}
-          onInvitation={() => setIsKodeModalOpen(true)}
           onLogout={logout}
         />
 
@@ -687,10 +687,9 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
       <div className="max-w-6xl mx-auto space-y-6">
         {materiError && <p role="alert" className="text-sm text-rose-700">{materiError}</p>}
         {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil</Link>.</p>}
-        <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/latihan/pilih" className="text-sm font-semibold text-[#60795e]">Latihan bank soal</Link><Link to="/ujian-privat" className="text-sm font-semibold text-[#60795e]">Ujian privat</Link></div>
         <StudentDashboardHeader
           name={user?.name}
-          connectedCodes={connectedCodes}
+          profileComplete={Boolean(user?.profileComplete)}
           isUploading={isUploading}
           onStartCbt={() => {
             if (smpMateriList.length === 0) {
@@ -701,7 +700,6 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
             navigate("/latihan");
           }}
           onUpload={() => fileInputRef.current?.click()}
-          onInvitation={() => setIsKodeModalOpen(true)}
           onLogout={logout}
         />
 
@@ -1481,16 +1479,19 @@ export const GuruDashboard: React.FC = () => {
 
       <div className="max-w-6xl mx-auto space-y-6">
         {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil guru belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil dan jenjang</Link> sebelum menerbitkan tiket.</p>}
-        <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/ujian-privat" className="text-sm font-semibold text-[#60795e]">Kelola ujian privat</Link></div>
         {/* Top Navbar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-4 shadow-lg shadow-black/8">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] p-1 flex items-center justify-center shadow-sm shrink-0">
-              <img src="/mascot/dragon-head-logo.png" alt="Logo SoalKu" className="w-full h-full object-contain" />
+          <Link to="/profil" title="Buka Profil Akun" className="group flex items-center gap-3 rounded-xl pr-2 py-0.5 transition hover:bg-[#FEFAF3]">
+            <div className="w-10 h-10 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] group-hover:border-[#84A282] p-1 flex items-center justify-center shadow-sm shrink-0 transition">
+              {user?.profileComplete ? (
+                <img src="/mascot/dragon-head-logo.png" alt="Profil SoalKu" className="w-full h-full object-contain" />
+              ) : (
+                <User className="w-5 h-5 text-[#60795e]" aria-hidden="true" />
+              )}
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900">{user?.name}</h2>
+                <h2 className="text-base font-bold text-slate-900 group-hover:text-[#60795e] transition">{user?.name}</h2>
                 <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#84A282] text-white">
                   Guru {guruJenjang}
                 </span>
@@ -1501,7 +1502,7 @@ export const GuruDashboard: React.FC = () => {
                   : `Mode Guru Mapel • Fokus Mata Pelajaran ${(user as any)?.mapelAjar || "Matematika"}`}
               </p>
             </div>
-          </div>
+          </Link>
 
           <div className="flex flex-wrap items-center gap-2.5">
             {/* Toggle Switcher Mode: Wali Kelas vs Guru Mata Pelajaran */}
@@ -1539,6 +1540,14 @@ export const GuruDashboard: React.FC = () => {
               className="relative px-3.5 py-2 rounded-xl bg-[#F6E2E9] border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-[#739071] hover:bg-[#F6E2E9]/80 text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
             >
               <span>Review Bank Soal</span>
+            </Link>
+
+            <Link
+              to="/ujian-privat"
+              className="px-3.5 py-2 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-[#60795e] hover:bg-[#F6E2E9]/50 text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[#84A282]" />
+              <span>Ujian Privat</span>
             </Link>
 
             <Link
