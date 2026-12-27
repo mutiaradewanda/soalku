@@ -43,6 +43,7 @@ class TimedCbtService {
     private final BimbinganService mentoring;
     private final ObjectMapper json;
     private final Clock clock;
+    private final CbtQuestionSource questionSource;
 
     TimedCbtService(JdbcTemplate jdbc, PenggunaRepository users, BimbinganService mentoring,
                     ObjectMapper json, Clock clock) {
@@ -51,6 +52,7 @@ class TimedCbtService {
         this.mentoring = mentoring;
         this.json = json;
         this.clock = clock;
+        this.questionSource = new CbtQuestionSource(jdbc,json);
     }
 
     @Transactional(timeout = 5)
@@ -58,8 +60,13 @@ class TimedCbtService {
         var account = users.lockForSessionStart(student).filter(user -> user.getRole() == Role.SISWA).orElseThrow(() -> new Failure(HttpStatus.FORBIDDEN, "FORBIDDEN", "Akun siswa aktif diperlukan."));
         if (account.getJenjangSiswa() == null || !account.getJenjangSiswa().name().equals(request.tingkat().name())) throw invalid("Jenjang sesi tidak sesuai akun siswa.");
         var mode = request.mode() == null ? BimbinganDtos.Mode.BERWAKTU : request.mode();
-        var existing = jdbc.query(BY_ID, this::read, student, id).stream().findFirst().or(() -> active(student));
-        if (existing.isPresent()) return existing.get();
+        var previous = jdbc.query(BY_ID + " FOR UPDATE", this::read, student, id).stream().findFirst();
+        if(previous.isPresent()) {
+            if(expired(previous.get())) complete(student,previous.get(),new Finish(false,0));
+            return find(student,id,false);
+        }
+        var existing=active(student);
+        if(existing.isPresent()) return existing.get();
 
         var ids = new HashSet<Long>();
         for (Question question : request.daftarSoal()) {
@@ -69,28 +76,53 @@ class TimedCbtService {
             }
         }
         if (request.tingkat() == BimbinganDtos.Tingkat.SEMUA) throw invalid("Pilih jenjang siswa.");
+        var resolved = questionSource.resolve(student, request);
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         jdbc.update("""
-                INSERT INTO sesi_cbt_berwaktu(siswa_id,id,tingkat,mapel,subjek,daftar_soal,created_at,berakhir_at,mode)
-                VALUES (?,?,?,?,?,CAST(? AS jsonb),?,?,?)
+                INSERT INTO sesi_cbt_berwaktu(siswa_id,id,tingkat,mapel,subjek,daftar_soal,created_at,berakhir_at,mode,sumber_tepercaya)
+                VALUES (?,?,?,?,?,CAST(? AS jsonb),?,?,?,?)
                 """, student, id, request.tingkat().name(), request.mapel().strip(), request.subjek().strip(),
-                encode(request.daftarSoal()), Timestamp.from(now), mode == BimbinganDtos.Mode.BERWAKTU ? Timestamp.from(now.plus(DURATION)) : null, mode.name());
+                encode(resolved.questions()), Timestamp.from(now), mode == BimbinganDtos.Mode.BERWAKTU ? Timestamp.from(now.plus(DURATION)) : null, mode.name(), resolved.trusted());
         log.atInfo().addKeyValue("event", "cbt.started").addKeyValue("session_id", id)
                 .addKeyValue("student_id", student).log("Timed CBT session started");
-        return get(student, id);
+        return find(student,id,false);
     }
 
+    @Transactional(timeout = 5)
     public Optional<Session> active(long student) {
-        return jdbc.query(OWNED_SESSIONS + " AND s.selesai_at IS NULL",
-                this::read, student).stream().findFirst();
+        // Same account -> session lock order as start; serializes expiry and new sessions.
+        users.lockForSessionStart(student);
+        var current=jdbc.query(OWNED_SESSIONS + " AND s.selesai_at IS NULL FOR UPDATE",this::read,student).stream().findFirst();
+        if(current.isPresent() && expired(current.get())) {
+            complete(student,current.get(),new Finish(false,0));
+            return Optional.empty();
+        }
+        return current;
     }
 
+    @Transactional(timeout = 5)
     public Optional<Session> latest(long student) {
+        active(student);
         return jdbc.query(OWNED_SESSIONS + " AND s.selesai_at IS NOT NULL ORDER BY s.selesai_at DESC,s.id DESC LIMIT 1",this::read,student).stream().findFirst();
     }
 
+    @Transactional(timeout = 5)
     public Session get(long student, UUID id) {
-        return find(student, id, false);
+        users.lockForSessionStart(student);
+        Session session=find(student,id,true);
+        if(expired(session)) {complete(student,session,new Finish(false,0));return find(student,id,false);}
+        return session;
+    }
+
+    private boolean expired(Session session) {
+        return session.selesaiAt()==null && session.berakhirAt()!=null && !clock.instant().isBefore(session.berakhirAt());
+    }
+
+    List<Long> expiredOwners() {
+        return jdbc.query("""
+                SELECT siswa_id FROM sesi_cbt_berwaktu WHERE selesai_at IS NULL AND berakhir_at<=?
+                ORDER BY berakhir_at LIMIT 25
+                """,(r,n)->r.getLong(1),Timestamp.from(clock.instant()));
     }
 
     @Transactional(timeout = 5)
@@ -120,27 +152,36 @@ class TimedCbtService {
 
     @Transactional(timeout = 5)
     public Session finish(long student, UUID id, Finish request) {
+        users.lockForSessionStart(student);
         Session session = find(student, id, true);
         if (session.selesaiAt() != null) return session;
+        complete(student,session,request);
+        return find(student,id,false);
+    }
 
+    private void complete(long student,Session session,Finish request) {
+        UUID id=session.id();
+        Instant now=clock.instant();
+        boolean expired=expired(session);
+        Instant finishedAt=expired?session.berakhirAt():now;
         int correct = 0;
         for (Question question : session.daftarSoal()) {
             Answer answer = session.jawaban().get(question.id());
             if (answer != null && question.kunciJawabanIndex().equals(answer.selectedOpsiIndex())) correct++;
         }
-        String topic = session.daftarSoal().getFirst().topik().strip();
+        String topic = session.daftarSoal().stream().map(q->q.topik().strip().toLowerCase(java.util.Locale.ROOT)).distinct().count()>1
+                ? "Beberapa topik" : session.daftarSoal().getFirst().topik().strip();
         int topicLength = topic.codePointCount(0, topic.length());
         if (topicLength > 255) topic = topic.substring(0, topic.offsetByCodePoints(0, 255));
         mentoring.hasilServer(student, id.toString(), new BimbinganDtos.SimpanHasil(session.tingkat(),
-                session.mode(), session.mapel(), topic, session.daftarSoal().size(), correct));
+                session.mode(), session.mapel(), topic, session.daftarSoal().size(), correct),finishedAt);
         jdbc.update("""
                 UPDATE sesi_cbt_berwaktu SET selesai_at=?, total_pelanggaran=?, auto_submit_pelanggaran=?
                 WHERE siswa_id=? AND id=?
-                """, Timestamp.from(clock.instant()), session.mode()==BimbinganDtos.Mode.BERWAKTU ? request.totalPelanggaran() : 0,
-                session.mode()==BimbinganDtos.Mode.BERWAKTU && request.isAutoSubmitPelanggaran(), student, id);
+                """, Timestamp.from(finishedAt), session.mode()==BimbinganDtos.Mode.BERWAKTU && !expired ? request.totalPelanggaran() : 0,
+                session.mode()==BimbinganDtos.Mode.BERWAKTU && !expired && request.isAutoSubmitPelanggaran(), student, id);
         log.atInfo().addKeyValue("event", "cbt.finished").addKeyValue("session_id", id)
                 .addKeyValue("student_id", student).log("Timed CBT session finished");
-        return get(student, id);
     }
 
     public List<Weakness> weaknesses(long student) {

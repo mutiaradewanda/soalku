@@ -70,11 +70,13 @@ export const AppRoutes: React.FC = () => {
                     {/* Protected Latihan & CBT Routes */}
                     <Route element={<ProtectedRoute allowedRoles={["sd", "smp", "sma", "guru"]} />}>
                       <Route path="/profil" element={<ProfilePage />} />
+                      <Route path="/evaluasi" element={<EvaluationPage />} />
+                    </Route>
+                    <Route element={<ProtectedRoute allowedRoles={["sd", "smp", "sma"]} />}>
                       <Route path="/latihan" element={<PilihLatihanPage />} />
                       <Route path="/latihan/pilih" element={<PilihLatihanPage />} />
                       <Route path="/latihan/quiz" element={<QuizPage />} />
                       <Route path="/latihan/hasil" element={<SessionResultPage />} />
-                      <Route path="/evaluasi" element={<EvaluationPage />} />
                     </Route>
 
                     {/* 404 Not Found Page */}

@@ -1,5 +1,6 @@
 package id.soalku.bimbingan;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -7,6 +8,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.Set;
+import java.util.Arrays;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -27,6 +30,7 @@ class BimbinganService {
             """;
 
     private final JdbcTemplate jdbc;
+    private final ObjectMapper json = new ObjectMapper();
 
     BimbinganService(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -116,27 +120,29 @@ class BimbinganService {
         if (!sesi.matches("[a-zA-Z0-9_-]{1,90}") || request.totalBenar() > request.totalSoal()) {
             throw bad("Ringkasan hasil latihan tidak valid.");
         }
-        // The legacy queue may retry a server-managed ID: never overwrite server results.
-        if (Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM sesi_cbt_berwaktu WHERE siswa_id=? AND CAST(id AS text)=?)",Boolean.class,siswa,sesi))) return;
-        jdbc.update("""
-                INSERT INTO hasil_cbt_browser(siswa_id,id_sesi,tingkat,mode,mapel,topik,total_soal,total_benar)
-                VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (siswa_id,id_sesi) DO NOTHING
-                """, siswa, sesi, request.tingkat().name(), request.mode().name(),
-                request.mapel().strip(), request.topik().strip(), request.totalSoal(), request.totalBenar());
+        // Historical client summaries remain readable, and retries of existing IDs are harmless.
+        // Never accept a new score calculated by an untrusted client.
+        if (Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM sesi_cbt_berwaktu WHERE siswa_id=? AND CAST(id AS text)=?)
+                    OR EXISTS(SELECT 1 FROM hasil_cbt_browser WHERE siswa_id=? AND id_sesi=?)
+                """,Boolean.class,siswa,sesi,siswa,sesi))) return;
+        throw new ResponseStatusException(HttpStatus.CONFLICT,"Hasil baru harus diselesaikan melalui sesi CBT server.");
     }
 
-    void hasilServer(long siswa, String sesi, SimpanHasil request) {
+    void hasilServer(long siswa, String sesi, SimpanHasil request, java.time.Instant finishedAt) {
         jdbc.update("""
-                INSERT INTO hasil_cbt_browser(siswa_id,id_sesi,tingkat,mode,mapel,topik,total_soal,total_benar)
-                VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (siswa_id,id_sesi) DO UPDATE SET tingkat=EXCLUDED.tingkat,mode=EXCLUDED.mode,mapel=EXCLUDED.mapel,topik=EXCLUDED.topik,total_soal=EXCLUDED.total_soal,total_benar=EXCLUDED.total_benar
-                """, siswa, sesi, request.tingkat().name(), request.mode().name(), request.mapel(), request.topik(), request.totalSoal(), request.totalBenar());
+                INSERT INTO hasil_cbt_browser(siswa_id,id_sesi,tingkat,mode,mapel,topik,total_soal,total_benar,created_at)
+                VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT (siswa_id,id_sesi) DO UPDATE SET tingkat=EXCLUDED.tingkat,mode=EXCLUDED.mode,mapel=EXCLUDED.mapel,topik=EXCLUDED.topik,total_soal=EXCLUDED.total_soal,total_benar=EXCLUDED.total_benar,created_at=EXCLUDED.created_at
+                """, siswa, sesi, request.tingkat().name(), request.mode().name(), request.mapel(), request.topik(), request.totalSoal(), request.totalBenar(),java.sql.Timestamp.from(finishedAt));
     }
 
     public List<Hasil> riwayat(long siswa, int page) {
         return jdbc.query("""
-                SELECT id_sesi, created_at, tingkat AS tingkat_hasil, mapel, topik, mode, total_soal, total_benar
-                FROM hasil_cbt_browser WHERE siswa_id=?
-                ORDER BY created_at DESC, id_sesi LIMIT ? OFFSET ?
+                SELECT h.id_sesi, h.created_at, h.tingkat AS tingkat_hasil, h.mapel, h.topik, h.mode, h.total_soal, h.total_benar,
+                        s.daftar_soal::text AS daftar_soal, s.jawaban::text AS jawaban,
+                        COALESCE(s.sumber_tepercaya,FALSE) AS terverifikasi, TRUE AS semua_topik, NULL::text[] AS lingkup_topik
+                FROM hasil_cbt_browser h LEFT JOIN sesi_cbt_berwaktu s ON s.siswa_id=h.siswa_id AND s.id::text=h.id_sesi AND s.selesai_at IS NOT NULL
+                WHERE h.siswa_id=? ORDER BY h.created_at DESC, h.id_sesi LIMIT ? OFFSET ?
                 """, (rs, row) -> hasilRow(rs), siswa, PAGE_SIZE, offset(page));
     }
 
@@ -166,17 +172,48 @@ class BimbinganService {
     }
 
     private Hasil hasilRow(ResultSet rs) throws SQLException {
-        int total = rs.getInt("total_soal");
-        int benar = rs.getInt("total_benar");
-        return new Hasil(rs.getString("id_sesi"), rs.getTimestamp("created_at").toInstant(),
-                rs.getString("tingkat_hasil"), rs.getString("mapel"), rs.getString("topik"), rs.getString("mode"),
-                total, benar, (int) Math.round(100.0 * benar / total));
+        String questions=rs.getString("daftar_soal"), answers=rs.getString("jawaban");
+        Set<String> allowed=null;
+        if(!rs.getBoolean("semua_topik")) {
+            var scope=rs.getArray("lingkup_topik");
+            allowed=scope==null?Set.of():Set.copyOf(Arrays.asList((String[])scope.getArray()));
+        }
+        // A legacy single-label summary does not prove that all old questions were from that topic.
+        // Preserve it for the student and unrestricted mentors, but not chapter-limited mentors.
+        if(allowed!=null && questions==null)return null;
+        List<RincianTopik> details;
+        try {
+            if(questions!=null) details=topicDetails(json.readTree(questions),json.readTree(answers));
+            else details=List.of(new RincianTopik(rs.getString("topik"),rs.getInt("total_soal"),rs.getInt("total_benar")));
+        } catch(com.fasterxml.jackson.core.JsonProcessingException e) {throw new SQLException("Invalid stored CBT report",e);}
+        if(allowed!=null) {
+            final Set<String> scope=allowed;
+            details=details.stream().filter(d->scope.contains(d.topik().strip().toLowerCase(Locale.ROOT))).toList();
+        }
+        if(details.isEmpty())return null; // No question in this session is within the teacher's scope.
+        int total=details.stream().mapToInt(RincianTopik::totalSoal).sum();
+        int benar=details.stream().mapToInt(RincianTopik::totalBenar).sum();
+        String topic=details.size()==1?details.getFirst().topik():"Beberapa topik";
+        return new Hasil(rs.getString("id_sesi"),rs.getTimestamp("created_at").toInstant(),rs.getString("tingkat_hasil"),
+                rs.getString("mapel"),topic,rs.getString("mode"),total,benar,(int)Math.round(100.0*benar/total),details,rs.getBoolean("terverifikasi"));
+    }
+
+    static List<RincianTopik> topicDetails(com.fasterxml.jackson.databind.JsonNode questions,com.fasterxml.jackson.databind.JsonNode answers) {
+        var groups=new LinkedHashMap<String,RincianTopik>();
+        for(var q:questions) {
+            String name=q.path("topik").asText().strip(), key=name.toLowerCase(Locale.ROOT);
+            var previous=groups.getOrDefault(key,new RincianTopik(name,0,0));
+            var answer=answers.path(q.path("id").asText()).path("selectedOpsiIndex");
+            boolean correct=answer.isIntegralNumber()&&q.path("kunciJawabanIndex").isIntegralNumber()&&answer.asInt()==q.path("kunciJawabanIndex").asInt();
+            groups.put(key,new RincianTopik(previous.topik(),previous.totalSoal()+1,previous.totalBenar()+(correct?1:0)));
+        }
+        return List.copyOf(groups.values());
     }
 
     public List<Siswa> siswa(long guru, int page) {
         return jdbc.query("""
                 WITH relasi AS (
-                    SELECT r.* , t.tipe, t.mapel
+                    SELECT r.* , t.tipe, t.mapel, t.bab
                     FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
                     WHERE t.guru_id=? AND NOT t.dicabut
                 ), daftar AS (
@@ -184,15 +221,22 @@ class BimbinganService {
                     FROM relasi ORDER BY siswa_id, created_at DESC, tiket_id LIMIT ? OFFSET ?
                 )
                 SELECT d.siswa_id, p.nama, d.tingkat, d.kelas, h.id_sesi, h.created_at,
-                       h.tingkat AS tingkat_hasil, h.mapel, h.topik, h.mode, h.total_soal, h.total_benar, COALESCE(c.catatan, '') AS catatan
+                       h.tingkat AS tingkat_hasil, h.mapel, h.topik, h.mode, h.total_soal, h.total_benar, COALESCE(c.catatan, '') AS catatan,
+                       h.daftar_soal, h.jawaban, h.terverifikasi, h.semua_topik, h.lingkup_topik
                 FROM daftar d JOIN pengguna p ON p.id=d.siswa_id
                 LEFT JOIN catatan_bimbingan c ON c.siswa_id=d.siswa_id AND c.guru_id=?
                 LEFT JOIN LATERAL (
-                    SELECT h.* FROM hasil_cbt_browser h
-                    WHERE h.siswa_id=d.siswa_id AND EXISTS (
-                        SELECT 1 FROM relasi r WHERE r.siswa_id=h.siswa_id AND r.tingkat=h.tingkat
-                        AND r.created_at<=h.created_at AND (r.tipe='WALI_KELAS' OR lower(r.mapel)=lower(h.mapel))
-                    )
+                    SELECT h.*, s.daftar_soal::text AS daftar_soal, s.jawaban::text AS jawaban,
+                         COALESCE(s.sumber_tepercaya,FALSE) AS terverifikasi, scope.semua_topik, scope.lingkup_topik
+                    FROM hasil_cbt_browser h LEFT JOIN sesi_cbt_berwaktu s ON s.siswa_id=h.siswa_id AND s.id::text=h.id_sesi AND s.selesai_at IS NOT NULL
+                    JOIN LATERAL (
+                       SELECT bool_or(r.bab IS NULL) AS semua_topik,
+                         array_agg(DISTINCT lower(btrim(r.bab))) FILTER(WHERE r.bab IS NOT NULL) AS lingkup_topik
+                       FROM relasi r WHERE r.siswa_id=h.siswa_id AND r.tingkat=h.tingkat
+                         AND r.created_at<=h.created_at AND (r.tipe='WALI_KELAS' OR lower(r.mapel)=lower(h.mapel))
+                       HAVING count(*)>0
+                    ) scope ON TRUE
+                    WHERE h.siswa_id=d.siswa_id
                     ORDER BY h.created_at DESC, h.id_sesi
                 ) h ON TRUE ORDER BY d.siswa_id, h.created_at DESC, h.id_sesi
                 """, rs -> {
@@ -207,7 +251,8 @@ class BimbinganService {
                 }
                 String sesi = rs.getString("id_sesi");
                 if (sesi != null) {
-                    siswa.riwayatPengerjaan().add(hasilRow(rs));
+                    Hasil result=hasilRow(rs);
+                    if(result!=null)siswa.riwayatPengerjaan().add(result);
                 }
             }
             return List.copyOf(daftar.values());

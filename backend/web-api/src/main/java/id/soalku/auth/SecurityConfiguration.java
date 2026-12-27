@@ -34,9 +34,11 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 @EnableMethodSecurity
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class,ApiProtectionProperties.class})
 public class SecurityConfiguration {
     private static final Logger log = LoggerFactory.getLogger(SecurityConfiguration.class);
+    private final ApiProtectionProperties protection;
+    public SecurityConfiguration(ApiProtectionProperties protection){this.protection=protection;}
 
     @Bean
     Clock clock() { return Clock.systemUTC(); }
@@ -80,18 +82,18 @@ public class SecurityConfiguration {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         var configuration = new CorsConfiguration();
-        configuration.setAllowedOriginPatterns(List.of("http://localhost:[*]", "https://*.railway.app", "https://*.vercel.app", "https://*.netlify.app", "*"));
+        configuration.setAllowedOriginPatterns(protection.getAllowedOriginPatterns());
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Requested-With", "Accept"));
         configuration.setExposedHeaders(List.of("Authorization", "Location"));
-        configuration.setAllowCredentials(true);
+        configuration.setAllowCredentials(false);
         var source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, ObjectMapper mapper) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, ObjectMapper mapper,RequestThrottle limits) throws Exception {
         var authentication = new JwtAuthenticationConverter();
         authentication.setJwtGrantedAuthoritiesConverter(jwt ->
                 List.of(new SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role"))));
@@ -121,6 +123,7 @@ public class SecurityConfiguration {
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(authentication))
                 .authenticationEntryPoint((request, response, exception) -> writeSecurityError(mapper, response, 401))
                 .accessDeniedHandler((request, response, exception) -> writeSecurityError(mapper, response, 403)));
+        http.addFilterAfter(new ApiThrottleFilter(limits,protection,mapper),org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter.class);
         return http.build();
     }
 

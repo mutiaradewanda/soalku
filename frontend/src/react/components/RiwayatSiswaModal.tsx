@@ -220,6 +220,7 @@ export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
                           <span className="px-2 py-0.5 rounded-md bg-white border border-[#B8CFB3] text-[10px] font-semibold text-slate-600">
                             Mode: {riwayat.mode}
                           </span>
+                          {riwayat.terverifikasi !== undefined && <span className="text-[10px] text-slate-600" title="Verifikasi sumber soal, bukan jaminan ujian tertutup">{riwayat.terverifikasi ? "Bank soal terkontrol" : "Latihan mandiri / historis"}</span>}
                         </div>
                         <p className="text-[11px] text-slate-600 font-medium">
                           Topik: <span className="font-semibold text-slate-800">{cleanTopicDisplay(riwayat.topik)}</span>

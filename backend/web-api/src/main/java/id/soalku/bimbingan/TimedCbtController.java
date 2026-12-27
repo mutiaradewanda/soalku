@@ -73,6 +73,10 @@ class TimedCbtController {
     }
 
     private static ResponseEntity<Session> response(Session session) {
+        if (session.selesaiAt()==null && session.mode()==BimbinganDtos.Mode.BERWAKTU) {
+            var questions=session.daftarSoal().stream().map(q->new Question(q.id(),q.tingkat(),q.bagianMateriId(),q.topik(),q.pertanyaan(),q.opsi(),-1,null,q.kesulitan(),null,null,null,q.hasDiagram())).toList();
+            session=new Session(session.id(),session.tingkat(),session.mapel(),session.subjek(),session.mode(),questions,session.jawaban(),session.mulaiAt(),session.berakhirAt(),session.serverTime(),session.selesaiAt(),session.totalPelanggaran(),session.isAutoSubmitPelanggaran());
+        }
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(session);
     }
 

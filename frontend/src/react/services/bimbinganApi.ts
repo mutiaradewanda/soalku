@@ -1,9 +1,9 @@
-import { apiFetch, getToken } from "./apiClient";
+import { ApiError, apiFetch, getToken } from "./apiClient";
 import { KodeUndangan, RiwayatPengerjaanSiswa, SiswaBinaan } from "../types/mentor";
 import { summarizeHistory, uniqueResults } from "./learningIntegrity";
 import { SesiLatihan } from "../types/quiz";
 
-export type Hasil = { tingkat: SiswaBinaan["tingkat"] } & Pick<RiwayatPengerjaanSiswa, "idSesi" | "tanggal" | "mapel" | "topik" | "mode" | "totalSoal" | "totalBenar" | "skor">;
+export type Hasil = { tingkat: SiswaBinaan["tingkat"] } & Pick<RiwayatPengerjaanSiswa, "idSesi" | "tanggal" | "mapel" | "topik" | "mode" | "totalSoal" | "totalBenar" | "skor" | "rincianTopik" | "terverifikasi">;
 type Siswa = Pick<SiswaBinaan, "id" | "nama" | "kelas" | "tingkat"> & { riwayatPengerjaan: Hasil[]; catatanGuru?: string };
 export type Catatan = { guruId: string; namaGuru: string; catatan: string; diperbaruiAt: string };
 export const BIMBINGAN_CHANGED = "soalku:bimbingan-changed";
@@ -63,7 +63,20 @@ export async function kirimHasilTertunda(ownerId: string) {
     for (const key of keys) {
       if (getToken() !== token) return;
       const body = localStorage.getItem(key);
-      if (body) await kirimHasil(key.slice(prefix.length), body, key);
+      // Preserve legacy unsent results, but do not repeatedly offer unverifiable scores to the server.
+      const legacyFlag = `soalku_hasil_legacy:${key}`;
+      if (localStorage.getItem(legacyFlag)) continue;
+      if (body) {
+        try { await kirimHasil(key.slice(prefix.length), body, key); }
+        catch (error) {
+          if (error instanceof ApiError && error.status === 409) {
+            console.warn("Hasil lama tersimpan lokal; tidak dapat diimpor sebagai skor server.");
+            localStorage.setItem(legacyFlag,"1");
+            continue;
+          }
+          throw error;
+        }
+      }
     }
   } catch (error) {
     console.warn("Sinkronisasi hasil CBT yang tertunda belum berhasil.", error);

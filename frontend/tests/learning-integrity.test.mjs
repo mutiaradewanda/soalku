@@ -17,3 +17,10 @@ test('replayed results count once and accuracy is weighted by questions', () => 
   assert.equal(aggregateTopics(duplicate)[0].totalDikerjakan, 34);
   assert.equal(aggregateTopics(duplicate)[0].totalBenar, 7);
 });
+
+test('a multi-topic session counts once but reports each topic separately', () => {
+  const mixed=[{idSesi:'mix',totalSoal:5,totalBenar:3,mapel:'Informatika',topik:'Campuran',tingkat:'SMA',
+    rincianTopik:[{topik:'Jaringan',totalSoal:3,totalBenar:2},{topik:'Komputasi',totalSoal:2,totalBenar:1}]}];
+  assert.deepEqual(summarizeHistory(mixed),{totalLatihan:1,totalSoal:5,totalBenar:3,akurasiRataRata:60});
+  assert.deepEqual(aggregateTopics(mixed).map(x=>[x.namaTopik,x.totalDikerjakan,x.totalBenar]),[['Jaringan',3,2],['Komputasi',2,1]]);
+});

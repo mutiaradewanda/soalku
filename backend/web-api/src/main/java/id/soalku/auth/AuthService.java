@@ -23,15 +23,18 @@ public class AuthService {
     private final Clock clock;
     private final String dummyHash;
     private final ProfileService profiles;
+    private final RequestThrottle throttle;
+    private final ApiProtectionProperties protection;
 
     public AuthService(PenggunaRepository users, KodeUndanganRepository invitations,
-                       PasswordEncoder passwords, JwtService tokens, Clock clock, ProfileService profiles) {
+                       PasswordEncoder passwords, JwtService tokens, Clock clock, ProfileService profiles,RequestThrottle throttle,ApiProtectionProperties protection) {
         this.users = users;
         this.invitations = invitations;
         this.passwords = passwords;
         this.tokens = tokens;
         this.clock = clock;
         this.profiles = profiles;
+        this.throttle=throttle;this.protection=protection;
         this.dummyHash = passwords.encode(UUID.randomUUID().toString());
     }
 
@@ -71,7 +74,10 @@ public class AuthService {
     @Transactional(readOnly = true)
     public TokenResponse login(LoginRequest request) {
         checkPasswordLength(request.password());
-        var user = users.findByNormalizedEmail(normalizeEmail(request.email()));
+        String identity=normalizeEmail(request.email());
+        if(!throttle.acquire("login-identity:"+request.portal()+":"+identity,protection.getLoginPerIdentityMinute(),60))
+            throw new AuthFailure(HttpStatus.TOO_MANY_REQUESTS,"RATE_LIMITED","Terlalu banyak percobaan masuk. Coba lagi dalam satu menit.");
+        var user = users.findByNormalizedEmail(identity);
         if(user.isEmpty() && !request.email().contains("@")) {
             Long id=profiles.findIdentity(request.email().strip(),request.portal()==LoginRequest.Portal.GURU?Role.MENTOR:Role.SISWA);
             if(id!=null) user=users.findById(id);

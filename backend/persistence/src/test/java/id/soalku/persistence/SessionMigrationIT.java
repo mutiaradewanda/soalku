@@ -77,6 +77,11 @@ class SessionMigrationIT {
                 try(var rs=c.createStatement().executeQuery("SELECT mode,berakhir_at FROM sesi_cbt_berwaktu")){assertTrue(rs.next());assertEquals("BERWAKTU",rs.getString(1));assertNotNull(rs.getTimestamp(2));}
                 execute(c,"INSERT INTO sesi_cbt_berwaktu(siswa_id,id,tingkat,mapel,subjek,daftar_soal,created_at,mode) VALUES(1,gen_random_uuid(),'SMA','Matematika','Aljabar','[{}]',now(),'ACAK')");
                 rejected(c,"23514","INSERT INTO sesi_cbt_berwaktu(siswa_id,id,tingkat,mapel,subjek,daftar_soal,created_at,mode) VALUES(1,gen_random_uuid(),'SMA','Matematika','Aljabar','[{}]',now(),'BERWAKTU')");
+                var integrity=Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration").configuration(Map.of("flyway.postgresql.transactional.lock","false")).target("10").load();
+                assertEquals(1,integrity.migrate().migrationsExecuted);assertEquals(0,integrity.migrate().migrationsExecuted);
+                try(var rs=c.createStatement().executeQuery("SELECT count(*) FROM sesi_cbt_berwaktu WHERE sumber_tepercaya")){assertTrue(rs.next());assertEquals(0,rs.getInt(1));}
+                try(var rs=c.createStatement().executeQuery("SELECT count(*) FROM sesi_cbt_berwaktu")){assertTrue(rs.next());assertEquals(2,rs.getInt(1));}
+
             }finally{execute(c,"DROP SCHEMA "+schema+" CASCADE");}
         }
     }

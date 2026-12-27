@@ -44,7 +44,7 @@ class TimedCbtIT {
               "tingkat":"SMA","mapel":"Matematika","subjek":"Penjumlahan",
               "daftarSoal":[{
                 "id":11,"tingkat":"SMA","bagianMateriId":2,"topik":"Penjumlahan","pertanyaan":"1+1?",
-                "opsi":[{"label":"A","teks":"2"},{"label":"B","teks":"3"}],
+                "opsi":[{"label":"A","teks":"2"},{"label":"B","teks":"3"},{"label":"C","teks":"4"},{"label":"D","teks":"5"}],
                 "kunciJawabanIndex":0,"pembahasan":"Dua","kesulitan":"MUDAH"
               }]
             }
@@ -99,6 +99,15 @@ class TimedCbtIT {
         student = jwt.issue(studentId, Role.SISWA).accessToken();
         otherStudent = jwt.issue(account(Role.SISWA), Role.SISWA).accessToken();
         mentor = jwt.issue(account(Role.MENTOR), Role.MENTOR).accessToken();
+        // The production dataset is provisioned separately; this tiny fixture is in the isolated test schema only.
+        jdbc.execute("CREATE TABLE IF NOT EXISTS dataset_soal(id text PRIMARY KEY,status text NOT NULL,payload jsonb NOT NULL)");
+        jdbc.update("""
+              INSERT INTO dataset_soal(id,status,payload) VALUES ('fixture','VERIFIED',CAST(? AS jsonb)) ON CONFLICT DO NOTHING
+              """, """
+              {"level":"SMA","grade":10,"grades":[10],"question":"1+1?","subject":"Matematika","chapter":"Penjumlahan",
+               "options":{"A":"2","B":"3","C":"4","D":"5"},"correct_answer":"A","explanation":"Dua","difficulty":"MUDAH"}
+              """);
+        jdbc.update("INSERT INTO profil_pengguna(pengguna_id,jenis,jenjang,kelas) VALUES (?,'SISWA','SMA','Kelas 10 SMA')",studentId);
     }
 
     @Test
@@ -106,6 +115,7 @@ class TimedCbtIT {
         UUID id = UUID.randomUUID();
         JsonNode created = body(write("/" + id, student, QUESTIONS, 200));
         assertEquals(start.plusSeconds(900), Instant.parse(created.path("berakhirAt").asText()));
+        assertEquals(-1,created.at("/daftarSoal/0/kunciJawabanIndex").asInt());
         write("/" + id + "/jawaban/11", student, "{\"selectedOpsiIndex\":1}", 204);
         write("/" + id + "/jawaban/11", student, "{\"isRaguRagu\":true}", 204);
         write("/" + id + "/jawaban/11", student, "{\"selectedOpsiIndex\":0}", 204);
@@ -150,17 +160,20 @@ class TimedCbtIT {
         String path = "/api/siswa/bimbingan/hasil";
         String id = UUID.randomUUID().toString();
         String payload = """
-                {"tingkat":"SMA","mode":"ACAK","mapel":"Matematika","topik":"Fungsi Kuadrat","totalSoal":5,"totalBenar":1}
+                {"tingkat":"SMA","mode":"ACAK","mapel":"Matematika","topik":"Penjumlahan","totalSoal":5,"totalBenar":5}
                 """;
-        for (int i = 0; i < 2; i++) {
-            http.perform(put(path + "/" + id).header("Authorization", "Bearer " + student)
-                    .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isNoContent());
-        }
-        JsonNode rows = body(http.perform(get(path).header("Authorization", "Bearer " + student))
-                .andExpect(status().isOk()).andReturn());
-        assertEquals(1, rows.size());
-        assertEquals(5, rows.get(0).path("totalSoal").asInt());
-        assertEquals(1, rows.get(0).path("totalBenar").asInt());
+        http.perform(put(path+"/"+id).header("Authorization","Bearer "+student)
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isConflict());
+        var startPayload=((com.fasterxml.jackson.databind.node.ObjectNode)json.readTree(QUESTIONS)).put("mode","ACAK");
+        ((com.fasterxml.jackson.databind.node.ObjectNode)startPayload.path("daftarSoal").get(0)).put("kunciJawabanIndex",1);
+        write("/"+id,student,startPayload.toString(),200);
+        write("/"+id+"/jawaban/11",student,"{\"selectedOpsiIndex\":0}",204);
+        write("/"+id+"/selesai",student,"{}",200);
+        for(int i=0;i<2;i++)http.perform(put(path+"/"+id).header("Authorization","Bearer "+student)
+                .contentType(MediaType.APPLICATION_JSON).content(payload)).andExpect(status().isNoContent());
+        JsonNode rows=body(http.perform(get(path).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn());
+        assertEquals(1,rows.size());assertEquals(1,rows.get(0).path("totalSoal").asInt());
+        assertEquals(1,rows.get(0).path("totalBenar").asInt());assertEquals(true,rows.get(0).path("terverifikasi").asBoolean());
         assertEquals(0, body(http.perform(get(path).header("Authorization", "Bearer " + otherStudent))
                 .andExpect(status().isOk()).andReturn()).size());
         http.perform(get(path).header("Authorization", "Bearer " + mentor)).andExpect(status().isForbidden());
@@ -251,6 +264,27 @@ class TimedCbtIT {
         assertEquals(0,body(http.perform(get(approved).header("Authorization","Bearer "+otherStudent)).andExpect(status().isOk()).andReturn()).size());
         jdbc.update("UPDATE tiket_bimbingan SET dicabut=TRUE WHERE id=?",ticket);
         assertEquals(0,body(http.perform(get(approved).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
+    }
+
+    @Test
+    void teacherChapterScopeReturnsOnlyAuthorizedTopicAndOwnHistoryCountsOneSession() throws Exception {
+        jdbc.update("INSERT INTO dataset_soal(id,status,payload) VALUES ('fixture-2','VERIFIED',CAST(? AS jsonb)) ON CONFLICT DO NOTHING", """
+           {"level":"SMA","grades":[10],"grade":10,"question":"2x=4?","subject":"Matematika","chapter":"Aljabar",
+           "options":{"A":"2","B":"3","C":"4","D":"5"},"correct_answer":"A","explanation":"Dua","difficulty":"MUDAH"}
+           """);
+        long teacherId=account(Role.MENTOR);String teacher=jwt.issue(teacherId,Role.MENTOR).accessToken();UUID ticket=UUID.randomUUID();
+        jdbc.update("INSERT INTO tiket_bimbingan(id,kode,guru_id,tingkat,tipe,mapel,bab) VALUES (?,?,?,'SMA','GURU_MAPEL','Matematika','Aljabar')",ticket,"QA-"+ticket,teacherId);
+        jdbc.update("INSERT INTO relasi_bimbingan(tiket_id,siswa_id,tingkat,kelas) VALUES (?,?,'SMA','Kelas 10')",ticket,studentId);
+        var payload=(com.fasterxml.jackson.databind.node.ObjectNode)json.readTree(QUESTIONS);
+        var questions=(com.fasterxml.jackson.databind.node.ArrayNode)payload.path("daftarSoal");
+        var second=((com.fasterxml.jackson.databind.node.ObjectNode)questions.get(0)).deepCopy().put("id",12).put("pertanyaan","2x=4?").put("topik","Aljabar");
+        questions.add(second);UUID id=UUID.randomUUID();
+        write("/"+id,student,payload.toString(),200);write("/"+id+"/jawaban/11",student,"{\"selectedOpsiIndex\":0}",204);
+        when(clock.instant()).thenReturn(start.plusSeconds(60));write("/"+id+"/selesai",student,"{}",200);
+        JsonNode own=body(http.perform(get("/api/siswa/bimbingan/hasil").header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn());
+        assertEquals(1,own.size());assertEquals(2,own.get(0).path("totalSoal").asInt());assertEquals(2,own.get(0).path("rincianTopik").size());
+        JsonNode scoped=body(http.perform(get("/api/mentor/bimbingan/siswa").header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());
+        var report=scoped.at("/0/riwayatPengerjaan/0");assertEquals(1,report.path("totalSoal").asInt());assertEquals(0,report.path("totalBenar").asInt());assertEquals("Aljabar",report.path("topik").asText());
     }
 
     private long account(Role role) {

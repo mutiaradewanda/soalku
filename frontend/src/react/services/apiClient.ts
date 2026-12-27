@@ -13,7 +13,8 @@ export class ApiError extends Error {
   }
 }
 
-const TOKEN_KEY = "soalku_access_token";
+export const TOKEN_KEY = "soalku_access_token";
+export const SESSION_INVALIDATED = "soalku:session-invalidated";
 const API_BASE_URL = import.meta.env.VITE_SOALKU_SAME_ORIGIN === "1"
   ? ""
   : (import.meta.env.VITE_API_BASE_URL?.trim() ?? "").replace(/\/+$/, "");
@@ -53,6 +54,7 @@ export function clearToken(): void {
   } catch {
     // Ignore
   }
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(SESSION_INVALIDATED));
 }
 
 export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
@@ -67,6 +69,7 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
     headers.set("Content-Type", "application/json");
   }
 
+  const requestToken = headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
   const url = endpoint.startsWith("http") ? endpoint : `${API_BASE_URL}${endpoint}`;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 60000);
@@ -78,10 +81,9 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
       signal: controller.signal,
     });
 
-    clearTimeout(timeoutId);
-
+    // The timeout also covers body parsing, not only response headers.
     // If unauthorized, clean up token (except when attempting login)
-    if (response.status === 401 && token && getToken() === token && !endpoint.includes("/api/auth/login")) {
+    if (response.status === 401 && requestToken && getToken() === requestToken && !endpoint.includes("/api/auth/login")) {
       clearToken();
     }
 
@@ -90,8 +92,9 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
     if (contentType && contentType.includes("application/json")) {
       try {
         data = await response.json();
-      } catch {
-        data = null;
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") throw error;
+        if (response.ok && response.status !== 204) throw new ApiError("Respons JSON API tidak valid.", 502, "INVALID_API_RESPONSE");
       }
     } else {
       if (response.ok && response.status !== 204) {
@@ -109,7 +112,6 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
 
     return data as T;
   } catch (err: any) {
-    clearTimeout(timeoutId);
     if (err instanceof ApiError) {
       throw err;
     }
@@ -117,5 +119,7 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
       throw new ApiError("Koneksi ke server timeout (melebihi 60 detik)", 408, "TIMEOUT");
     }
     throw new ApiError(err.message || "Gagal menghubungi server", 0, "NETWORK_ERROR");
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

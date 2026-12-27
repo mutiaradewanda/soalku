@@ -100,13 +100,13 @@ class AuthIT {
     }
 
     @Test
-    void missingRevokedAndUsedInvitationsAreRejected() throws Exception {
-        assertEquals(400, register("a@example.test", "MENTOR", ""));
+    void optionalInvitationAllowsRegistrationButRevokedAndUsedCodesAreRejected() throws Exception {
+        assertEquals(201, register("a@example.test", "MENTOR", ""));
         invite("revoked", "DICABUT", Instant.now().plusSeconds(3600));
         invite("used", "DIGUNAKAN", Instant.now().plusSeconds(3600));
         assertEquals(400, register("b@example.test", "MENTOR", "revoked"));
         assertEquals(400, register("c@example.test", "MENTOR", "used"));
-        assertEquals(1, count("pengguna"));
+        assertEquals(2, count("pengguna"));
     }
 
     @Test

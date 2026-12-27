@@ -18,7 +18,9 @@ public class ApiErrors {
     ResponseEntity<ErrorBody> auth(AuthFailure failure) {
         log.atWarn().addKeyValue("event", "auth.rejected").addKeyValue("code", failure.code())
                 .addKeyValue("status", failure.status().value()).log("Authentication request rejected");
-        return ResponseEntity.status(failure.status()).body(new ErrorBody(failure.code(), failure.getMessage()));
+        var response=ResponseEntity.status(failure.status());
+        if(failure.status().value()==429)response.header("Retry-After","60");
+        return response.body(new ErrorBody(failure.code(), failure.getMessage()));
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class})

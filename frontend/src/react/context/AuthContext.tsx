@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { AuthUser, LoginPayload, RegisterPayload, UserRole } from "../types/auth";
 import { authApi, BackendPortal, BackendProfile, BackendUserResponse } from "../services/authApi";
-import { ApiError, clearToken, getToken, setToken } from "../services/apiClient";
+import { ApiError, clearToken, getToken, setToken , TOKEN_KEY, SESSION_INVALIDATED} from "../services/apiClient";
 
 interface AuthContextType {
   user: AuthUser | null; isAuthenticated: boolean; isCheckingSession: boolean;
@@ -37,6 +37,20 @@ export const AuthProvider:React.FC<{children:React.ReactNode}>=({children})=>{
   useEffect(()=>{let active=true;const token=getToken();if(!token||token.startsWith("local_token_")){if(token)clearToken();setChecking(false);return;}
     let cache:AuthUser|null=null;try{cache=JSON.parse(localStorage.getItem("soalku_auth_user")||"null");}catch{}
     authApi.me(token).then(a=>hydrate(a,token,cache)).then(u=>{if(active&&getToken()===token)setUser(u);}).catch(error=>{if(active&&getToken()===token){if(error instanceof ApiError&&[401,403,409].includes(error.status))clearToken();console.warn("Sesi belum dapat diverifikasi.",error);}}).finally(()=>{if(active)setChecking(false);});return()=>{active=false;};
+  },[]);
+  // Invalidating a token via an API response must also invalidate React state.
+  useEffect(()=>{
+    let live=true;
+    const invalidate=()=>{if(!getToken()){setUser(null);setChecking(false);}};
+    const syncTabs=(event:StorageEvent)=>{
+      if(event.key!==TOKEN_KEY && event.key!==null)return;
+      const token=getToken();setUser(null);setChecking(Boolean(token));
+      if(token)authApi.me(token).then(a=>hydrate(a,token)).then(u=>{if(live&&getToken()===token)setUser(u);})
+        .catch(error=>{if(live&&getToken()===token){if(error instanceof ApiError&&[401,403,409].includes(error.status))clearToken();console.warn("Sesi tab lain belum terverifikasi.",error);}})
+        .finally(()=>{if(live&&getToken()===token)setChecking(false);});
+    };
+    window.addEventListener(SESSION_INVALIDATED,invalidate);window.addEventListener("storage",syncTabs);
+    return()=>{live=false;window.removeEventListener(SESSION_INVALIDATED,invalidate);window.removeEventListener("storage",syncTabs);};
   },[]);
   // Keep only the JWT in browser storage; profile lives in the authenticated database.
   useEffect(()=>{if(user?.profileComplete)localStorage.removeItem("soalku_auth_user");},[user]);

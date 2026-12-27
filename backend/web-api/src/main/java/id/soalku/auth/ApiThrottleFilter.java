@@ -1,0 +1,33 @@
+package id.soalku.auth;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+final class ApiThrottleFilter extends OncePerRequestFilter {
+    private final RequestThrottle limits;
+    private final ApiProtectionProperties config;
+    private final ObjectMapper json;
+    ApiThrottleFilter(RequestThrottle limits,ApiProtectionProperties config,ObjectMapper json){this.limits=limits;this.config=config;this.json=json;}
+    @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)throws ServletException,IOException {
+        if(!"POST".equals(req.getMethod())){chain.doFilter(req,res);return;}
+        String path=req.getRequestURI().substring(req.getContextPath().length()); String key=null;int max=0;
+        // Do not trust arbitrary client-supplied X-Forwarded-For. Proxy clients share an address budget.
+        if("/api/auth/login".equals(path)){key="login-address:"+req.getRemoteAddr();max=config.getLoginPerAddressMinute();}
+        else if("/api/auth/register".equals(path)){key="register-address:"+req.getRemoteAddr();max=config.getRegisterPerAddressMinute();}
+        else if(path.equals("/api/ai/extract-materi")||path.equals("/api/mentor/soal/generate")||path.equals("/api/mentor/soal/revise")||path.matches("/api/materi/[^/]+/generate")) {
+            if(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken auth){key="ai:"+auth.getName();max=config.getAiPerAccountMinute();}
+        }
+        if(key!=null&&!limits.acquire(key,max,60)){
+            res.setStatus(429);res.setHeader("Retry-After","60");res.setHeader("Cache-Control","no-store");res.setContentType("application/json");
+            json.writeValue(res.getOutputStream(),new ApiErrors.ErrorBody("RATE_LIMITED","Terlalu banyak permintaan. Coba lagi dalam satu menit."));return;
+        }
+        chain.doFilter(req,res);
+    }
+}

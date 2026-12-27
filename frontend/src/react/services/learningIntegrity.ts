@@ -23,11 +23,14 @@ export function summarizeHistory(rows: Result[]) {
   const totalBenar = unique.reduce((sum, row) => sum + row.totalBenar, 0);
   return { totalLatihan: unique.length, totalSoal, totalBenar, akurasiRataRata: totalSoal ? Math.round(100 * totalBenar / totalSoal) : 0 };
 }
-export function aggregateTopics(rows: (Result & {mapel: string; topik: string; tingkat: 'SD' | 'SMP' | 'SMA'})[]): TopikEvaluasi[] {
+export function aggregateTopics(rows: (Result & {mapel: string; topik: string; tingkat: 'SD' | 'SMP' | 'SMA'; rincianTopik?: {topik:string;totalSoal:number;totalBenar:number}[]})[]): TopikEvaluasi[] {
   const groups = new Map<string, typeof rows>();
   for (const row of uniqueResults(rows)) {
-    const key = JSON.stringify([row.tingkat, row.mapel.trim().toLowerCase(), row.topik.trim().toLowerCase()]);
-    groups.set(key, [...(groups.get(key) ?? []), row]);
+    const details = row.rincianTopik?.length ? row.rincianTopik : [row];
+    for (const detail of details) {
+      const key = JSON.stringify([row.tingkat, row.mapel.trim().toLowerCase(), detail.topik.trim().toLowerCase()]);
+      groups.set(key, [...(groups.get(key) ?? []), {...row, ...detail}]);
+    }
   }
   return [...groups.values()].map((group, i) => {
     const row = group[0];
