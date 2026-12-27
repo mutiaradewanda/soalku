@@ -29,8 +29,15 @@ const MAX_EXECUTION_MS = 240000; // 4 menit (aman sebelum batas 6 menit Apps Scr
  * - Menyimpan hasil ke `bank_soal_staging.json` (tidak menimpa `bank_soal_verified.json`).
  */
 function syncNewDriveModulesToStaging() {
-  const startedAt = Date.now();
-  const props = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(0)) {
+    Logger.log("Sync sebelumnya masih berjalan. Melewati siklus ini agar tidak tumpang tindih.");
+    return;
+  }
+
+  try {
+    const startedAt = Date.now();
+    const props = PropertiesService.getScriptProperties();
   const supabaseUrl = (props.getProperty("SUPABASE_URL") || "").replace(/\/+$/, "");
   const supabaseKey = props.getProperty("SUPABASE_SERVICE_KEY") || "";
   const geminiKey = props.getProperty("GEMINI_API_KEY") || "";
@@ -149,6 +156,9 @@ function syncNewDriveModulesToStaging() {
     changedCount + " file baru/ubah, total " + finalQuestions.length + " soal) ke " + STAGING_OBJECT_PATH +
     (stoppedEarly ? ". Jalankan lagi untuk melanjutkan sisa file." : ".")
   );
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function fetchExistingStaging(supabaseUrl, bucket, objectPath) {

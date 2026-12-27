@@ -1,7 +1,9 @@
 import { Link } from "react-router-dom";
 import { Loader2, LogOut, ShieldCheck, Target, UploadCloud, User } from "lucide-react";
+import { getProfileAvatar } from "../services/avatarStorage";
 
 interface StudentDashboardHeaderProps {
+  userId?: string;
   name?: string;
   profileComplete?: boolean;
   isUploading: boolean;
@@ -14,23 +16,27 @@ const actionClass = "inline-flex min-h-11 items-center justify-center gap-1.5 ro
 const secondaryClass = "border border-[#B8CFB3] bg-[#FEFAF3] text-[#4e634d] hover:bg-[#F6E2E9]/50";
 
 export function StudentDashboardHeader({
-  name, profileComplete, isUploading, onStartCbt, onUpload, onLogout,
+  userId, name, profileComplete, isUploading, onStartCbt, onUpload, onLogout,
 }: StudentDashboardHeaderProps) {
+  const customAvatar = getProfileAvatar(userId);
+
   return (
     <header className="flex flex-col gap-3 rounded-2xl border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 bg-white p-3.5 shadow-lg shadow-black/8 md:flex-row md:items-center md:justify-between md:p-4">
       <Link
         to="/profil"
         title="Buka Profil Akun"
-        className="group flex min-w-0 items-center gap-3 rounded-xl pr-2 py-0.5 transition hover:bg-[#FEFAF3]"
+        className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3] px-2.5 py-1.5 shadow-sm transition hover:border-[#84A282] hover:shadow-md"
       >
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#B8CFB3] bg-[#FEFAF3] p-1 shadow-sm group-hover:border-[#84A282] transition">
-          {profileComplete ? (
-            <img src="/mascot/dragon-head-logo.png" alt="Profil SoalKu" className="h-full w-full object-contain" />
+        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#B8CFB3] bg-white shadow-sm transition group-hover:border-[#84A282]">
+          {customAvatar ? (
+            <img src={customAvatar} alt="Foto Profil" className="h-full w-full object-cover" />
+          ) : profileComplete ? (
+            <img src="/mascot/dragon-head-logo.png" alt="Profil SoalKu" className="h-full w-full object-contain p-0.5" />
           ) : (
-            <User className="h-5 w-5 text-[#60795e]" aria-hidden="true" />
+            <User className="h-4 w-4 text-[#60795e]" aria-hidden="true" />
           )}
         </div>
-        <h2 className="truncate text-base font-bold text-slate-900 group-hover:text-[#60795e] transition" title={name}>
+        <h2 className="truncate pr-1 text-sm sm:text-base font-bold text-slate-900 group-hover:text-[#60795e] transition" title={name}>
           {name}
         </h2>
       </Link>
