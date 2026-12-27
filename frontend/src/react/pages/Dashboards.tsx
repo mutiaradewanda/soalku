@@ -1297,7 +1297,7 @@ export const GuruDashboard: React.FC = () => {
   };
 
   const profileClass = (user as any)?.kelasWali as string | undefined;
-  const validProfileClass = profileClass && (guruJenjang === "SMA" ? /\b(10|11|12)\b/ : guruJenjang === "SMP" ? /\b(7|8|9)\b/ : /\b[1-6]\b/).test(profileClass) ? profileClass : undefined;
+  const validProfileClass = profileClass && (guruJenjang === "SMA" ? /\b(10|11|12)\b/ : guruJenjang === "SMP" ? /\b(7|8|9)\b/ : /\b[4-6]\b/).test(profileClass) ? profileClass : undefined;
   const myKodeList = kodeUndanganList.filter((tiket) => tiket.targetTingkat === "SEMUA" || tiket.targetTingkat === guruJenjang);
   const activeStudents = useMemo(
     () => studentsForLevel(siswaBinaanServer, guruJenjang),
