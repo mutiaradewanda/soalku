@@ -3,7 +3,7 @@ import React, { createContext, useContext, useState, useEffect, useRef } from "r
 import { useAuth } from "./AuthContext";
 import { workspaceApi } from "../services/workspaceApi";
 import { workspaceErrorMessage } from "../services/workspaceIntegrity";
-import { getToken } from "../services/apiClient";
+import { getSessionIdentity } from "../services/apiClient";
 import { Materi, TingkatMateri } from "../types/materi";
 import { extractAndProcessDocument } from "../services/aiExtractionService";
 import { getRemoteMathQuestionsAsync } from "../services/referenceQuestionBank";
@@ -44,7 +44,7 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const load=async()=>{const seq=++revision.current;setMateriLoading(true);try{const items=await workspaceApi.modules();if(active&&ownerRef.current===owner&&seq===revision.current){setData({owner,items});setMateriError(null);}}catch(e){if(active&&ownerRef.current===owner&&seq===revision.current)setMateriError(workspaceErrorMessage(e,"Modul pribadi"));}finally{if(active&&ownerRef.current===owner&&seq===revision.current)setMateriLoading(false);}};
     void load();window.addEventListener("focus",load);return()=>{active=false;window.removeEventListener("focus",load);};
   },[owner]);
-  const persist=async(m:Materi,expectedToken:string|null)=>{if(!owner||!expectedToken||getToken()!==expectedToken||ownerRef.current!==owner)throw new Error("Akun siswa telah berubah.");const saved=await workspaceApi.saveModule(m);if(ownerRef.current!==owner)throw new Error("Akun siswa telah berubah.");revision.current++;setData(prev=>({owner,items:[saved,...(prev?.owner===owner?prev.items.filter(item=>item.id!==saved.id):[])]}));setActiveMateri(saved);return saved;};
+  const persist=async(m:Materi,expectedToken:string|null)=>{if(!owner||!expectedToken||getSessionIdentity()!==expectedToken||ownerRef.current!==owner)throw new Error("Akun siswa telah berubah.");const saved=await workspaceApi.saveModule(m);if(ownerRef.current!==owner||getSessionIdentity()!==expectedToken)throw new Error("Akun siswa telah berubah.");revision.current++;setData(prev=>({owner,items:[saved,...(prev?.owner===owner?prev.items.filter(item=>item.id!==saved.id):[])]}));setActiveMateri(saved);return saved;};
 
   const uploadMateri = async (
     file: File | null,
@@ -53,7 +53,7 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     customTitle?: string,
     bahasaPengantar: "SESUAI_MODUL" | "INDONESIA" = "SESUAI_MODUL"
   ): Promise<Materi> => {
-    const expectedToken=getToken();
+    const expectedToken=getSessionIdentity();
     let fileName = customTitle || "Materi Mandiri Siswa.pdf";
     let fileSizeKb = 150;
     let contentToProcess = manualText;
@@ -88,7 +88,7 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const addDefaultMathModule = async (tingkat: TingkatMateri, kelas?: string): Promise<Materi> => {
-    const expectedToken=getToken();
+    const expectedToken=getSessionIdentity();
     const targetCount = tingkat === "SD" ? 10 : tingkat === "SMP" ? 20 : 25;
     const remoteMath = await getRemoteMathQuestionsAsync(tingkat, targetCount, kelas);
 
@@ -169,7 +169,7 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   };
 
   const deleteMateri=async(id:number)=>{if(!owner)throw new Error("Masuk sebagai siswa.");await workspaceApi.deleteModule(id);if(ownerRef.current!==owner)return;revision.current++;setData(prev=>prev?.owner===owner?{owner,items:prev.items.filter(m=>m.id!==id)}:prev);if(activeId===id)setActiveId(null);};
-  const regenerateBagianMateri=async(materiId:number,bagianId:number)=>{const token=getToken();const m=materiList.find(item=>item.id===materiId);const part=m?.bagianMateri.find(b=>b.id===bagianId);if(!m||!part)throw new Error("Materi tidak ditemukan.");const fresh=await extractAndProcessDocument(part.judulBagian,part.teksRingkasan,m.tingkat);const items=uniqueQuestions(fresh.bagianMateri.flatMap(b=>b.generatedSoal??[])).map(q=>({...q,bagianMateriId:part.id}));if(!items.length)throw new Error("AI belum menghasilkan soal.");await persist({...m,bagianMateri:m.bagianMateri.map(b=>b.id===bagianId?{...b,generatedSoal:items}:b)},token);};
+  const regenerateBagianMateri=async(materiId:number,bagianId:number)=>{const token=getSessionIdentity();const m=materiList.find(item=>item.id===materiId);const part=m?.bagianMateri.find(b=>b.id===bagianId);if(!m||!part)throw new Error("Materi tidak ditemukan.");const fresh=await extractAndProcessDocument(part.judulBagian,part.teksRingkasan,m.tingkat);const items=uniqueQuestions(fresh.bagianMateri.flatMap(b=>b.generatedSoal??[])).map(q=>({...q,bagianMateriId:part.id}));if(!items.length)throw new Error("AI belum menghasilkan soal.");await persist({...m,bagianMateri:m.bagianMateri.map(b=>b.id===bagianId?{...b,generatedSoal:items}:b)},token);};
   const resetToDefaultMateri=async()=>{for(const m of materiList)await deleteMateri(m.id);};
 
   return (

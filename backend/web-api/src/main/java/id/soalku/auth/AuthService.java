@@ -19,7 +19,7 @@ public class AuthService {
     private final PenggunaRepository users;
     private final KodeUndanganRepository invitations;
     private final PasswordEncoder passwords;
-    private final JwtService tokens;
+    private final RefreshSessionService sessions;
     private final Clock clock;
     private final String dummyHash;
     private final ProfileService profiles;
@@ -27,11 +27,11 @@ public class AuthService {
     private final ApiProtectionProperties protection;
 
     public AuthService(PenggunaRepository users, KodeUndanganRepository invitations,
-                       PasswordEncoder passwords, JwtService tokens, Clock clock, ProfileService profiles,RequestThrottle throttle,ApiProtectionProperties protection) {
+                       PasswordEncoder passwords, RefreshSessionService sessions, Clock clock, ProfileService profiles,RequestThrottle throttle,ApiProtectionProperties protection) {
         this.users = users;
         this.invitations = invitations;
         this.passwords = passwords;
-        this.tokens = tokens;
+        this.sessions = sessions;
         this.clock = clock;
         this.profiles = profiles;
         this.throttle=throttle;this.protection=protection;
@@ -71,8 +71,8 @@ public class AuthService {
         return UserResponse.from(user, request.profil() == null ? null : profiles.save(user, request.profil()));
     }
 
-    @Transactional(readOnly = true)
-    public TokenResponse login(LoginRequest request) {
+    @Transactional(timeout=15)
+    public RefreshSessionService.Issued login(LoginRequest request,String oldCookie) {
         checkPasswordLength(request.password());
         String identity=normalizeEmail(request.email());
         if(!throttle.acquire("login-identity:"+request.portal()+":"+identity,protection.getLoginPerIdentityMinute(),60))
@@ -93,7 +93,7 @@ public class AuthService {
             throw new AuthFailure(HttpStatus.FORBIDDEN, "PORTAL_MISMATCH",
                     "Akun ini terdaftar di portal " + portal.label + ". Pilih portal tersebut untuk masuk.");
         }
-        var response = tokens.issue(account.getId(), account.getRole(), account.getTokenVersion());
+        var response = sessions.create(account.getId(), account.getRole(), account.getTokenVersion(),oldCookie);
         log.atInfo().addKeyValue("event", "auth.login").addKeyValue("user_id", account.getId()).log("Login succeeded");
         return response;
     }

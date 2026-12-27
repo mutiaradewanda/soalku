@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, getToken } from "./apiClient";
+import { ApiError, apiFetch, getSessionIdentity } from "./apiClient.ts";
 import type { JawabanUser, SesiLatihan, SoalQuiz } from "../types/quiz";
 
 type Draft = Partial<Pick<JawabanUser, "selectedOpsiIndex" | "isRaguRagu">>;
@@ -86,10 +86,10 @@ export async function flushDrafts(session: DraftSession) {
     if (Object.keys(readDrafts(key)).length > 0) await flushDrafts(session);
     return;
   }
-  const token = getToken();
+  const token = getSessionIdentity();
   if (!token) throw new Error("Masuk kembali untuk menyinkronkan draf CBT.");
   const flush = async () => {
-    while (getToken() === token) {
+    while (getSessionIdentity() === token) {
       const item = Object.entries(readDrafts(key))[0];
       if (!item) return;
       const [questionId, draft] = item;

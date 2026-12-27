@@ -361,6 +361,46 @@ class AuthIT {
         http.perform(get("/api/auth/me").header("Authorization","Bearer "+newToken)).andExpect(status().isOk());
     }
 
+    @Test void refreshRotatesOnlyTheCookieAndLogoutRevokesTheAccessToken() throws Exception {
+        String email="refresh@example.test";
+        assertEquals(201,register(email,"SISWA",null));
+        var login=loginResponse(email,"SMP");assertEquals(200,login.getStatus());
+        String header=login.getHeader("Set-Cookie");assertNotNull(header);
+        assertTrue(header.contains("HttpOnly") && header.contains("Secure") && header.contains("SameSite=Strict"));
+        var cookie=refreshCookie(login);
+        assertFalse(login.getContentAsString().contains(cookie.getValue()));
+        String first=json.readTree(login.getContentAsByteArray()).path("accessToken").asText();
+        http.perform(post("/api/auth/refresh").cookie(cookie)).andExpect(status().isForbidden());
+        http.perform(get("/api/auth/me").cookie(cookie)).andExpect(status().isUnauthorized());
+        http.perform(post("/api/auth/refresh").cookie(cookie).header("X-Requested-With","SoalKu").header("X-SoalKu-Session",UUID.randomUUID().toString())).andExpect(status().isUnauthorized());
+        var rotated=http.perform(post("/api/auth/refresh").cookie(cookie).header("X-Requested-With","SoalKu").header("X-SoalKu-Session",cookie.getValue().substring(0,36)))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var next=refreshCookie(rotated);assertFalse(cookie.getValue().equals(next.getValue()));
+        String renewed=json.readTree(rotated.getContentAsByteArray()).path("accessToken").asText();
+        assertEquals(SignedJWT.parse(first).getJWTClaimsSet().getStringClaim("sid"),SignedJWT.parse(renewed).getJWTClaimsSet().getStringClaim("sid"));
+        // Retry of a lost rotation response returns the same successor, not a second rotation.
+        var retry=http.perform(post("/api/auth/refresh").cookie(cookie).header("X-Requested-With","SoalKu").header("X-SoalKu-Session",cookie.getValue().substring(0,36)))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertTrue(next.getValue().equals(refreshCookie(retry).getValue()));
+        http.perform(get("/api/auth/me").header("Authorization","Bearer "+renewed)).andExpect(status().isOk());
+        http.perform(post("/api/auth/logout").cookie(next).header("X-Requested-With","SoalKu").header("X-SoalKu-Session",next.getValue().substring(0,36))).andExpect(status().isNoContent());
+        http.perform(get("/api/auth/me").header("Authorization","Bearer "+renewed)).andExpect(status().isUnauthorized());
+        http.perform(post("/api/auth/refresh").cookie(next).header("X-Requested-With","SoalKu").header("X-SoalKu-Session",next.getValue().substring(0,36))).andExpect(status().isUnauthorized());
+    }
+
+    @Test void passwordChangeAlsoRevokesRefreshCredentials() throws Exception {
+        String email="session-password@example.test";assertEquals(201,register(email,"SISWA",null));
+        var login=loginResponse(email,"SMP");String token=json.readTree(login.getContentAsByteArray()).path("accessToken").asText();
+        http.perform(put("/api/auth/me/password").header("Authorization","Bearer "+token).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("currentPassword",PASSWORD,"newPassword","different-test-password"))))
+                .andExpect(status().isNoContent());
+        http.perform(post("/api/auth/refresh").header("X-Requested-With","SoalKu").header("X-SoalKu-Session",refreshCookie(login).getValue().substring(0,36)).cookie(refreshCookie(login))).andExpect(status().isUnauthorized());
+    }
+    private static jakarta.servlet.http.Cookie refreshCookie(org.springframework.mock.web.MockHttpServletResponse response) {
+        String header=response.getHeader("Set-Cookie");assertNotNull(header);String first=header.split(";",2)[0];
+        assertTrue(first.startsWith("soalku_refresh="));return new jakarta.servlet.http.Cookie("soalku_refresh",first.substring("soalku_refresh=".length()));
+    }
+
     private int postJson(String path, Object body) throws Exception {
         return http.perform(post(path).contentType("application/json").content(json.writeValueAsBytes(body))).andReturn().getResponse().getStatus();
     }

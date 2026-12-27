@@ -44,10 +44,28 @@ export default {
     frontend.searchParams.delete(pathParameter);
     backend.search = frontend.search;
 
+    // Cookies are only needed by the session endpoints, never forwarded with ordinary API calls.
+    const cookieRoute = request.method === "POST" && ["auth/login", "auth/refresh", "auth/logout"].includes(apiPath);
+    if (cookieRoute) {
+      const origin = request.headers.get("origin");
+      if ((origin && origin !== frontend.origin) || request.headers.get("sec-fetch-site") === "cross-site") {
+        return errorResponse(403, "FORBIDDEN", "Permintaan sesi lintas origin tidak diizinkan.");
+      }
+    }
+
     const headers = new Headers();
     for (const name of ["accept", "authorization", "content-type", "idempotency-key"]) {
       const value = request.headers.get(name);
       if (value) headers.set(name, value);
+    }
+    if (cookieRoute) {
+      const cookies = (request.headers.get("cookie") ?? "").split(";").map(value => value.trim());
+      const refresh = cookies.filter(value => value.startsWith("soalku_refresh="));
+      if (refresh.length === 1) headers.set("cookie", refresh[0]);
+      const requestedWith = request.headers.get("x-requested-with");
+      if (requestedWith) headers.set("x-requested-with", requestedWith);
+      const sid = request.headers.get("x-soalku-session");
+      if (sid) headers.set("x-soalku-session",sid);
     }
     try {
       const upstream = await fetch(backend, {
@@ -64,6 +82,14 @@ export default {
       for (const name of ["content-type", "content-disposition", "retry-after", "www-authenticate"]) {
         const value = upstream.headers.get(name);
         if (value) responseHeaders.set(name, value);
+      }
+      if (cookieRoute) {
+        const cookies = upstream.headers.getSetCookie?.() ?? [upstream.headers.get("set-cookie")].filter(Boolean);
+        for (const cookie of cookies) {
+          if (cookie.startsWith("soalku_refresh=") && /;\s*HttpOnly(?:;|$)/i.test(cookie) && /;\s*Secure(?:;|$)/i.test(cookie) && /;\s*SameSite=Strict(?:;|$)/i.test(cookie) && /;\s*Path=\/api\/auth(?:;|$)/i.test(cookie) && !/;\s*Domain=/i.test(cookie)) {
+            responseHeaders.append("set-cookie", cookie);
+          }
+        }
       }
       return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
     } catch (error) {

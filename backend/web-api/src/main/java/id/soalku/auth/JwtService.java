@@ -23,10 +23,16 @@ public class JwtService {
     public TokenResponse issue(long userId, Role role) { return issue(userId,role,0); }
 
     public TokenResponse issue(long userId, Role role, long version) {
+        return issue(userId,role,version,null);
+    }
+
+    public TokenResponse issue(long userId, Role role, long version, UUID sessionId) {
         var now = clock.instant();
-        var claims = JwtClaimsSet.builder().issuer(properties.issuer()).subject(Long.toString(userId))
+        var builder = JwtClaimsSet.builder().issuer(properties.issuer()).subject(Long.toString(userId))
                 .audience(List.of("soalku-api")).issuedAt(now).expiresAt(now.plus(properties.ttl()))
-                .id(UUID.randomUUID().toString()).claim("role", role.name()).claim("ver", version).build();
+                .id(UUID.randomUUID().toString()).claim("role", role.name()).claim("ver", version);
+        if (sessionId != null) builder.claim("sid",sessionId.toString());
+        var claims=builder.build();
         var header = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
         return new TokenResponse(token, "Bearer", properties.ttl().toSeconds());

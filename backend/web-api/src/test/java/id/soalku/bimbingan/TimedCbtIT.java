@@ -32,6 +32,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -211,12 +214,15 @@ class TimedCbtIT {
 
     @Test
     void untimedSessionPersistsAndRemediationResolvesAfterCorrectAnswer() throws Exception {
+        BrowserLogin login=loginForStudent();student=login.access();
         var payload = ((com.fasterxml.jackson.databind.node.ObjectNode)json.readTree(QUESTIONS)).put("mode","ACAK").toString();
         UUID first = UUID.randomUUID();
         JsonNode created = body(write("/"+first,student,payload,200));
         assertEquals("ACAK",created.path("mode").asText());
         assertEquals(true,created.path("berakhirAt").isNull());
         when(clock.instant()).thenReturn(start.plusSeconds(3600));
+        write("/"+first+"/jawaban/11",student,"{\"selectedOpsiIndex\":1}",401);
+        login=refresh(login);student=login.access();
         write("/"+first+"/jawaban/11",student,"{\"selectedOpsiIndex\":1}",204);
         assertEquals(first.toString(),body(read("/aktif",student,200)).path("id").asText());
         write("/"+first+"/selesai",student,"{}",200);
@@ -347,6 +353,53 @@ class TimedCbtIT {
         assertEquals("page-0",second.get(0).path("idSesi").asText());
         http.perform(get(url).header("Authorization","Bearer "+mentor)).andExpect(status().isNotFound());
         http.perform(get(url).header("Authorization","Bearer "+student)).andExpect(status().isForbidden());
+    }
+
+    @Test void twoHourPrivateExamSurvivesMultipleAccessTokenExpiriesAndRestoresTheSameAttempt() throws Exception {
+        BrowserLogin login=loginForStudent();student=login.access();
+        long teacherId=account(Role.MENTOR);String teacher=jwt.issue(teacherId,Role.MENTOR).accessToken();
+        UUID ticket=UUID.randomUUID(),exam=UUID.randomUUID();
+        jdbc.update("INSERT INTO tiket_bimbingan(id,kode,guru_id,tingkat,tipe,mapel) VALUES (?,?,?,'SMA','GURU_MAPEL','Matematika')",ticket,"QA-"+ticket,teacherId);
+        jdbc.update("INSERT INTO relasi_bimbingan(tiket_id,siswa_id,tingkat,kelas) VALUES (?,?,'SMA','Kelas 10')",ticket,studentId);
+        var payload=json.createObjectNode().put("id",exam.toString()).put("tingkat","SMA").put("mapel","Matematika")
+                .put("topik","Penjumlahan").put("judul","Ujian panjang fixture").put("mulaiAt",start.toString())
+                .put("tutupAt",start.plusSeconds(7500).toString()).put("durasiMenit",120);
+        payload.set("soal",json.readTree(QUESTIONS).get("daftarSoal"));
+        http.perform(post("/api/mentor/ujian-privat").header("Authorization","Bearer "+teacher).contentType(MediaType.APPLICATION_JSON).content(payload.toString())).andExpect(status().isCreated());
+        String begin="/api/siswa/ujian-privat/"+exam+"/mulai";
+        var original=body(http.perform(put(begin).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn());
+        String id=original.path("id").asText();assertEquals(start.plusSeconds(7200),Instant.parse(original.path("berakhirAt").asText()));
+        write("/"+id+"/jawaban/11",student,"{\"selectedOpsiIndex\":0}",204);
+        for(int seconds:new int[]{901,3601,7199}) {
+            when(clock.instant()).thenReturn(start.plusSeconds(seconds));
+            login=refresh(login);student=login.access();
+            var resumed=body(read("/aktif",student,200));
+            assertEquals(id,resumed.path("id").asText());assertEquals(original.path("berakhirAt"),resumed.path("berakhirAt"));
+            assertEquals(0,resumed.at("/jawaban/11/selectedOpsiIndex").asInt(-1));
+            assertEquals(-1,resumed.at("/daftarSoal/0/kunciJawabanIndex").asInt());
+        }
+        var finished=body(write("/"+id+"/selesai",student,"{}",200));assertFalse(finished.path("selesaiAt").isNull());
+        assertEquals(id,body(http.perform(put(begin).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).path("id").asText());
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM sesi_cbt_berwaktu WHERE siswa_id=? AND ujian_privat_id=?",Integer.class,studentId,exam));
+    }
+
+    private record BrowserLogin(String access,jakarta.servlet.http.Cookie cookie) {
+        @Override public String toString(){return "BrowserLogin[REDACTED]";}
+    }
+    private BrowserLogin loginForStudent() throws Exception {
+        String password="test-only-refresh-fixture";
+        jdbc.update("UPDATE pengguna SET password_hash=? WHERE id=?",new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(4).encode(password),studentId);
+        String email=jdbc.queryForObject("SELECT email FROM pengguna WHERE id=?",String.class,studentId);
+        return browserLogin(http.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsBytes(java.util.Map.of("email",email,"password",password,"portal","SMA"))))
+                .andExpect(status().isOk()).andReturn());
+    }
+    private BrowserLogin refresh(BrowserLogin login)throws Exception {
+        return browserLogin(http.perform(post("/api/auth/refresh").header("X-Requested-With","SoalKu").header("X-SoalKu-Session",login.cookie().getValue().substring(0,36)).cookie(login.cookie())).andExpect(status().isOk()).andReturn());
+    }
+    private BrowserLogin browserLogin(MvcResult result)throws Exception {
+        String header=result.getResponse().getHeader("Set-Cookie");assertNotNull(header);String first=header.split(";",2)[0];assertTrue(first.startsWith("soalku_refresh="));
+        return new BrowserLogin(body(result).path("accessToken").asText(),new jakarta.servlet.http.Cookie("soalku_refresh",first.substring("soalku_refresh=".length())));
     }
 
     private long account(Role role) {

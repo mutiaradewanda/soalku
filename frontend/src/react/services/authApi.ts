@@ -1,4 +1,13 @@
-import { apiFetch, clearToken } from "./apiClient";
+import { ApiError, apiFetch, clearToken, getToken, getSessionId, getSessionIdentity, setToken, withSessionLock } from "./apiClient.ts";
+
+const PENDING_LOGOUT="soalku_logout_pending";
+function markPendingLogout(sid:string|null){try{if(sid)localStorage.setItem(PENDING_LOGOUT,sid);else localStorage.removeItem(PENDING_LOGOUT);}catch{}}
+function pendingLogout(){try{return localStorage.getItem(PENDING_LOGOUT);}catch{return null;}}
+async function revokeCookie(sid:string){
+  try{await apiFetch<void>("/api/auth/logout",{method:"POST",headers:{"X-Requested-With":"SoalKu","X-SoalKu-Session":sid}});}
+  catch(error){if(!(error instanceof ApiError&&error.status===401))throw error;/* No matching browser session; never revoke a different login. */}
+  if(pendingLogout()===sid)markPendingLogout(null);
+}
 
 export type BackendStudentLevel = "SD" | "SMP" | "SMA";
 export type BackendPortal = BackendStudentLevel | "GURU";
@@ -41,9 +50,14 @@ export interface BackendUserResponse {
 
 export const authApi = {
   async login(payload: BackendLoginRequest): Promise<BackendTokenResponse> {
-    return apiFetch<BackendTokenResponse>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify(payload),
+    return withSessionLock(async()=>{
+      const result=await apiFetch<BackendTokenResponse>("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      markPendingLogout(null);
+      setToken(result.accessToken);
+      return result;
     });
   },
 
@@ -69,7 +83,19 @@ export const authApi = {
     return apiFetch<void>("/api/auth/me/password", {method:"PUT", body:JSON.stringify({currentPassword,newPassword})});
   },
 
-  logout(): void {
-    clearToken();
+  async logout(): Promise<void> {
+    const identity=getSessionIdentity();
+    const sid=getSessionId()??"legacy";
+    // Invalidate local access immediately even while an earlier refresh holds the browser lock.
+    markPendingLogout(sid);clearToken();
+    await withSessionLock(async()=>{
+      // A newer login in another tab owns the replacement cookie; do not revoke it.
+      const current=getSessionIdentity();if(current&&current!==identity)return;
+      if(current)clearToken();await revokeCookie(sid);
+    });
+  },
+  async retryPendingLogout():Promise<void> {
+    const pending=pendingLogout();if(!pending)return;
+    await withSessionLock(async()=>{if(pendingLogout()!==pending)return;if(getToken()&&getSessionId()!==pending)return;if(getToken())clearToken();await revokeCookie(pending);});
   },
 };

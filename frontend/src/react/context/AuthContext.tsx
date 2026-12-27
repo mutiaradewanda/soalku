@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import { AuthUser, LoginPayload, RegisterPayload, UserRole } from "../types/auth";
 import { authApi, BackendPortal, BackendProfile, BackendUserResponse } from "../services/authApi";
-import { ApiError, clearToken, getToken, setToken , TOKEN_KEY, SESSION_INVALIDATED} from "../services/apiClient";
+import { ApiError, clearToken, getToken, getSessionIdentity, refreshIfNeeded, TOKEN_KEY, SESSION_INVALIDATED, SESSION_REFRESHED} from "../services/apiClient";
 
 interface AuthContextType {
   user: AuthUser | null; isAuthenticated: boolean; isCheckingSession: boolean;
@@ -33,42 +33,53 @@ async function hydrate(account:BackendUserResponse,token:string,cache?:AuthUser|
 }
 export const AuthProvider:React.FC<{children:React.ReactNode}>=({children})=>{
   const [user,setUser]=useState<AuthUser|null>(null);
+  const userRef=useRef(user);userRef.current=user;
   const [isCheckingSession,setChecking]=useState(Boolean(getToken()));
   useEffect(()=>{let active=true;const token=getToken();if(!token||token.startsWith("local_token_")){if(token)clearToken();setChecking(false);return;}
+    const identity=getSessionIdentity(token);
     let cache:AuthUser|null=null;try{cache=JSON.parse(localStorage.getItem("soalku_auth_user")||"null");}catch{}
-    authApi.me(token).then(a=>hydrate(a,token,cache)).then(u=>{if(active&&getToken()===token)setUser(u);}).catch(error=>{if(active&&getToken()===token){if(error instanceof ApiError&&[401,403,409].includes(error.status))clearToken();console.warn("Sesi belum dapat diverifikasi.",error);}}).finally(()=>{if(active)setChecking(false);});return()=>{active=false;};
+    authApi.me(token).then(a=>{if(getSessionIdentity()!==identity)throw new Error("Akun telah berubah.");return hydrate(a,getToken()!,cache);}).then(u=>{if(active&&getSessionIdentity()===identity)setUser({...u,token:getToken()!});}).catch(error=>{if(active&&getSessionIdentity()===identity){if(error instanceof ApiError&&[401,403,409].includes(error.status))clearToken();console.warn("Sesi belum dapat diverifikasi.",error);}}).finally(()=>{if(active&&getSessionIdentity()===identity)setChecking(false);else if(active&&!getToken())setChecking(false);});return()=>{active=false;};
   },[]);
   // Invalidating a token via an API response must also invalidate React state.
   useEffect(()=>{
     let live=true;
     const invalidate=()=>{if(!getToken()){setUser(null);setChecking(false);}};
-    const syncTabs=(event:StorageEvent)=>{
-      if(event.key!==TOKEN_KEY && event.key!==null)return;
-      const token=getToken();setUser(null);setChecking(Boolean(token));
-      if(token)authApi.me(token).then(a=>hydrate(a,token)).then(u=>{if(live&&getToken()===token)setUser(u);})
-        .catch(error=>{if(live&&getToken()===token){if(error instanceof ApiError&&[401,403,409].includes(error.status))clearToken();console.warn("Sesi tab lain belum terverifikasi.",error);}})
-        .finally(()=>{if(live&&getToken()===token)setChecking(false);});
+    const syncSession=()=>{
+      const token=getToken(),identity=getSessionIdentity(token);
+      if(token&&userRef.current&&getSessionIdentity(userRef.current.token)===identity){setUser(u=>u?{...u,token}:u);return;}
+      setUser(null);setChecking(Boolean(token));
+      if(token)authApi.me(token).then(a=>{if(getSessionIdentity()!==identity)throw new Error("Akun telah berubah.");return hydrate(a,getToken()!);}).then(u=>{if(live&&getSessionIdentity()===identity)setUser({...u,token:getToken()!});})
+        .catch(error=>{if(live&&getSessionIdentity()===identity){if(error instanceof ApiError&&[401,403,409].includes(error.status))clearToken();console.warn("Sesi tab lain belum terverifikasi.",error);}})
+        .finally(()=>{if(live&&(getSessionIdentity()===identity||!getToken()))setChecking(false);});
     };
-    window.addEventListener(SESSION_INVALIDATED,invalidate);window.addEventListener("storage",syncTabs);
-    return()=>{live=false;window.removeEventListener(SESSION_INVALIDATED,invalidate);window.removeEventListener("storage",syncTabs);};
+    const syncTabs=(event:StorageEvent)=>{if(event.key===TOKEN_KEY||event.key===null)syncSession();};
+    const onRefresh=()=>{const token=getToken();if(token)setUser(u=>u&&getSessionIdentity(u.token)===getSessionIdentity(token)?{...u,token}:u);};
+    const onOnline=()=>{if(!userRef.current&&getToken())syncSession();else void refreshIfNeeded().catch(()=>{});void authApi.retryPendingLogout().catch(()=>{});};
+    void authApi.retryPendingLogout().catch(()=>{});
+    window.addEventListener(SESSION_INVALIDATED,invalidate);window.addEventListener("storage",syncTabs);window.addEventListener(SESSION_REFRESHED,onRefresh);window.addEventListener("online",onOnline);
+    return()=>{live=false;window.removeEventListener(SESSION_INVALIDATED,invalidate);window.removeEventListener("storage",syncTabs);window.removeEventListener(SESSION_REFRESHED,onRefresh);window.removeEventListener("online",onOnline);};
   },[]);
+  // Renew before a long exam's next request; API calls also renew after a suspended browser wakes up.
+  const activeSession=Boolean(user);
+  useEffect(()=>{if(!activeSession)return;const renew=()=>void refreshIfNeeded().catch(()=>{ /* next API call or connectivity event retries */ });
+    const timer=window.setInterval(renew,30000);window.addEventListener("focus",renew);return()=>{window.clearInterval(timer);window.removeEventListener("focus",renew);};},[activeSession]);
   // Keep only the JWT in browser storage; profile lives in the authenticated database.
   useEffect(()=>{if(user?.profileComplete)localStorage.removeItem("soalku_auth_user");},[user]);
   const login=async(p:LoginPayload)=>{
     const identifier=p.identifier.trim();const legacy=legacyProfiles().find(u=>u.role===p.role&&(u.role==="guru"?(u.nuptkOrNip===identifier||u.name===identifier||u.email===identifier):u.nisn===identifier));
     const email=identifier.includes("@")?identifier:legacy?.role==="guru"?legacy.email:legacy&&legacy.role!=="sd"&&legacy.contact.includes("@")?legacy.contact:identifier;
     const {accessToken}=await authApi.login({email,password:p.password,portal:portals[p.role]});
-    const a=await authApi.me(accessToken);if(accountRole(a)!==p.role)throw new Error("Pilih portal yang sesuai akun Anda.");
-    const u=await hydrate(a,accessToken);setToken(accessToken);setUser(u);return u;
+    const identity=getSessionIdentity(accessToken);const a=await authApi.me(accessToken);if(accountRole(a)!==p.role)throw new Error("Pilih portal yang sesuai akun Anda.");
+    if(getSessionIdentity()!==identity)throw new Error("Akun telah berubah.");const u=await hydrate(a,getToken()!);if(getSessionIdentity()!==identity)throw new Error("Akun telah berubah.");const verified={...u,token:getToken()!};setUser(verified);return verified;
   };
   const register=async(p:RegisterPayload)=>{
     const guru=p.role==="guru";const email=guru?p.email:p.role==="sd"||!p.contact.includes("@")?`${p.nisn}@siswa.soalku.id`:p.contact;
     const profil:BackendProfile=guru?{identitas:p.nipOrNuptk,jenjang:p.jenjang,mapel:p.subject,waliKelas:p.isWaliKelas,kelasWali:p.kelasWali,guruMapel:p.isGuruMapel,mapelAjar:p.mapelAjar}:{identitas:p.nisn,jenjang:portals[p.role] as "SD"|"SMP"|"SMA",kelas:p.grade,...(p.role==="sd"?{namaOrtu:p.parentName}:{kontak:p.contact})};
     const a=await authApi.register({nama:guru?p.fullNameWithTitle:p.fullName,email,password:p.password,role:guru?"MENTOR":"SISWA",jenjangSiswa:guru?undefined:portals[p.role] as "SD"|"SMP"|"SMA",profil});
-    const result=await authApi.login({email,password:p.password,portal:portals[p.role]});const u=profileFromAccount(a,result.accessToken);setToken(result.accessToken);setUser(u);return u;
+    const result=await authApi.login({email,password:p.password,portal:portals[p.role]});const u=profileFromAccount(a,result.accessToken);if(getSessionIdentity()!==getSessionIdentity(result.accessToken))throw new Error("Akun telah berubah.");setUser(u);return u;
   };
-  const updateProfile=async(profile:BackendProfile)=>{if(!user)throw new Error("Masuk kembali.");const token=user.token;const a=await authApi.profile(profile,token);if(getToken()!==token)throw new Error("Akun telah berubah.");setUser(profileFromAccount(a,token));};
-  const logout=()=>{authApi.logout();setUser(null);localStorage.removeItem("soalku_auth_user");};
+  const updateProfile=async(profile:BackendProfile)=>{if(!user)throw new Error("Masuk kembali.");const identity=getSessionIdentity(user.token);if(getSessionIdentity()!==identity)throw new Error("Akun telah berubah.");const a=await authApi.profile(profile,user.token);if(getSessionIdentity()!==identity)throw new Error("Akun telah berubah.");setUser(profileFromAccount(a,getToken()!));};
+  const logout=()=>{void authApi.logout().catch(()=>{console.warn("Sesi lokal berakhir; pencabutan sesi server belum dapat dikonfirmasi.");});setUser(null);localStorage.removeItem("soalku_auth_user");};
   return <AuthContext.Provider value={{user,isAuthenticated:!!user&&!isCheckingSession,isCheckingSession,login,register,logout,getDashboardRoute:r=>`/dashboard/${r}`,updateProfile}}>{children}</AuthContext.Provider>;
 };
 export function useAuth(){const value=useContext(AuthContext);if(!value)throw new Error("useAuth harus digunakan di dalam AuthProvider");return value;}

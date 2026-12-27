@@ -25,6 +25,13 @@ class AccountSessionTest {
         assertFalse(validator.validate(token(2, "SISWA")).hasErrors());
         assertTrue(validator.validate(token(2, "MENTOR")).hasErrors());
     }
+    @Test void aRevokedSessionCannotUseAStillValidAccessToken() {
+        when(jdbc.query(anyString(), any(RowMapper.class), eq(9L))).thenReturn(List.of(new AccountTokenValidator.State("SISWA", 2L)));
+        var jwt = Jwt.withTokenValue("fixture").header("alg", "HS256").subject("9")
+                .claim("role", "SISWA").claim("ver", 2L).claim("sid", "9df9627e-5464-4814-8fca-1ca7ba917afb").build();
+        // The account exists, but its browser session is revoked (no active DB row).
+        assertTrue(new AccountTokenValidator(jdbc).validate(jwt).hasErrors());
+    }
     @Test void removedAccountAndInvalidVersionFailClosed() {
         when(jdbc.query(anyString(), any(RowMapper.class), eq(9L))).thenReturn(List.of());
         var validator = new AccountTokenValidator(jdbc);

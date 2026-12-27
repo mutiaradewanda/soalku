@@ -75,7 +75,7 @@ public class SecurityConfiguration {
         var timestamps = new JwtTimestampValidator(Duration.ZERO);
         timestamps.setClock(clock);
         var stateless = new DelegatingOAuth2TokenValidator<>(timestamps, new JwtIssuerValidator(properties.issuer()), requiredClaims);
-        var account = new AccountTokenValidator(jdbc);
+        var account = new AccountTokenValidator(jdbc,clock);
         decoder.setJwtValidator(jwt -> {
             var result=stateless.validate(jwt);
             return result.hasErrors()?result:account.validate(jwt);
@@ -100,7 +100,7 @@ public class SecurityConfiguration {
     SecurityFilterChain security(HttpSecurity http, ObjectMapper mapper,RequestThrottle limits,org.springframework.jdbc.core.JdbcTemplate jdbc) throws Exception {
         var authentication = new JwtAuthenticationConverter();
         authentication.setJwtGrantedAuthoritiesConverter(new TeacherAccess(jdbc)::authorities);
-        // Authentication: signed bearer tokens only; no cookies or server sessions.
+        // Resource authentication still requires a signed bearer token. Cookie authentication is limited to refresh/logout.
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable).httpBasic(AbstractHttpConfigurer::disable)
@@ -111,7 +111,7 @@ public class SecurityConfiguration {
         http.authorizeHttpRequests(access -> access
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/password-reset/request", "/api/auth/password-reset/confirm").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/logout", "/api/auth/password-reset/request", "/api/auth/password-reset/confirm").permitAll()
                 .requestMatchers(HttpMethod.GET,"/api/auth/password-reset/status").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/materi/upload").hasRole("SISWA")

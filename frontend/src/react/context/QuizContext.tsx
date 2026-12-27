@@ -7,7 +7,7 @@ import { getRemoteMathQuestionsAsync } from "../services/referenceQuestionBank";
 import { useMateri } from "./MateriContext";
 import { workspaceApi } from "../services/workspaceApi";
 import { workspaceErrorMessage } from "../services/workspaceIntegrity";
-import { getToken, apiFetch } from "../services/apiClient";
+import { getSessionIdentity, apiFetch } from "../services/apiClient";
 import { newRequestId } from "../services/sessionId";
 import { answersFromServer, clearDrafts, flushDrafts, pendingAnswers, queueDraft, timedCbtApi, type TimedCbt } from "../services/timedCbtApi";
 
@@ -288,15 +288,15 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const startSession: QuizContextType["startSession"] = async (...args) => {
-    const token = getToken();
+    const token = getSessionIdentity();
     if (!siswaId || !token) throw new Error("Masuk sebagai siswa untuk memulai CBT.");
     let remote = await timedCbtApi.active();
     if (!remote) {
       const session = await prepareSession(...args);
-      if (siswaId!==studentRef.current || token!==getToken()) throw new Error("Akun telah berubah.");
+      if (siswaId!==studentRef.current || token!==getSessionIdentity()) throw new Error("Akun telah berubah.");
       remote = await timedCbtApi.start(session.syncId!, session);
     }
-    if (siswaId !== studentRef.current) throw new Error("Akun siswa telah berubah.");
+    if (siswaId !== studentRef.current || token!==getSessionIdentity()) throw new Error("Akun siswa telah berubah.");
     const session = fromTimedServer(remote, siswaId);
     setCurrentSession(session);
     const key = timedOwner(session);
@@ -312,9 +312,9 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const startPrivateExam=async(examId:string)=>{
-    const token=getToken();if(!siswaId||!token)throw new Error("Masuk sebagai siswa.");
+    const token=getSessionIdentity();if(!siswaId||!token)throw new Error("Masuk sebagai siswa.");
     const remote=await apiFetch<TimedCbt>(`/api/siswa/ujian-privat/${encodeURIComponent(examId)}/mulai`,{method:"PUT"});
-    if(siswaId!==studentRef.current||token!==getToken())throw new Error("Akun telah berubah.");
+    if(siswaId!==studentRef.current||token!==getSessionIdentity())throw new Error("Akun telah berubah.");
     const session=fromTimedServer(remote,siswaId);setCurrentSession(session);return session;
   };
 
@@ -420,12 +420,12 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const session=sessionRef.current;
     if(!session)throw new Error("Tidak ada sesi aktif.");
     if(session.status==="SELESAI")return session;
-    const owner=timedOwner(session);const token=getToken();
+    const owner=timedOwner(session);const token=getSessionIdentity();
     if(!owner||!token)throw new Error("Sesi belum tersimpan di server.");
     await syncDraft();
-    if(token!==getToken()||owner.ownerId!==studentRef.current)throw new Error("Akun telah berubah.");
+    if(token!==getSessionIdentity()||owner.ownerId!==studentRef.current)throw new Error("Akun telah berubah.");
     const remote=await timedCbtApi.finish(owner.syncId,isViolationAutoSubmit,totalPelanggaran);
-    if(owner.ownerId!==studentRef.current)throw new Error("Akun telah berubah.");
+    if(owner.ownerId!==studentRef.current||token!==getSessionIdentity())throw new Error("Akun telah berubah.");
     const finished=fromTimedServer(remote,owner.ownerId);
     setCurrentSession(finished);
     notifyBimbinganChanged();

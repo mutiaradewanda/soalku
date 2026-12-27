@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, getToken } from "./apiClient";
+import { ApiError, apiFetch, getSessionIdentity } from "./apiClient";
 import { KodeUndangan, RiwayatPengerjaanSiswa, SiswaBinaan } from "../types/mentor";
 import { summarizeHistory, uniqueResults } from "./learningIntegrity";
 import { SesiLatihan } from "../types/quiz";
@@ -55,13 +55,13 @@ async function simpanHasil(id: string, ownerId: string, sesi: SesiLatihan) {
 }
 
 export async function kirimHasilTertunda(ownerId: string) {
-  const token = getToken();
+  const token = getSessionIdentity();
   if (!token) return;
   const prefix = antreanHasil(ownerId);
   try {
     const keys = Object.keys(localStorage).filter((key) => key.startsWith(prefix));
     for (const key of keys) {
-      if (getToken() !== token) return;
+      if (getSessionIdentity() !== token) return;
       const body = localStorage.getItem(key);
       // Preserve legacy unsent results, but do not repeatedly offer unverifiable scores to the server.
       const legacyFlag = `soalku_hasil_legacy:${key}`;
