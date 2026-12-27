@@ -26,22 +26,22 @@ export function ProfilePage() {
   const [profile, setProfile] = useState<BackendProfile>(() =>
     user?.role === "guru"
       ? {
-          identitas: user.nuptkOrNip,
-          jenjang: user.jenjang,
-          mapel: user.subject,
-          waliKelas: user.isWaliKelas,
-          kelasWali: user.kelasWali,
-          guruMapel: user.isGuruMapel,
-          mapelAjar: user.mapelAjar,
-        }
+        identitas: user.nuptkOrNip,
+        jenjang: user.jenjang,
+        mapel: user.subject,
+        waliKelas: user.isWaliKelas,
+        kelasWali: user.kelasWali,
+        guruMapel: user.isGuruMapel,
+        mapelAjar: user.mapelAjar,
+      }
       : user
-      ? {
+        ? {
           identitas: user.nisn,
           jenjang: user.role.toUpperCase() as "SD" | "SMP" | "SMA",
           kelas: user.grade,
           ...(user.role === "sd" ? { namaOrtu: user.parentName } : { kontak: user.contact }),
         }
-      : {}
+        : {}
   );
   const [avatarUrl, setAvatarUrl] = useState<string | null>(() => getProfileAvatar(user?.id));
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
@@ -59,7 +59,7 @@ export function ProfilePage() {
   const pending = verification === "PENDING" || verification === "REJECTED";
   const gradeLevel = profile.jenjang;
   const grades =
-    gradeLevel === "SD" ? [1, 2, 3, 4, 5, 6] : gradeLevel === "SMP" ? [7, 8, 9] : gradeLevel === "SMA" ? [10, 11, 12] : [];
+    gradeLevel === "SD" ? [4, 5, 6] : gradeLevel === "SMP" ? [7, 8, 9] : gradeLevel === "SMA" ? [10, 11, 12] : [];
 
   const field = (label: string, key: keyof BackendProfile) => (
     <label className="block text-xs sm:text-sm font-semibold text-slate-700">
@@ -217,7 +217,7 @@ export function ProfilePage() {
                       value={profile.jenjang}
                       onChange={(e) => setProfile((p) => ({ ...p, jenjang: e.target.value as BackendProfile["jenjang"], kelasWali: "" }))}
                     >
-                      {["SD", "SMP", "SMA", "SEMUA"].map((v) => (
+                      {["SD", "SMP", "SMA"].map((v) => (
                         <option key={v}>{v}</option>
                       ))}
                     </select>
