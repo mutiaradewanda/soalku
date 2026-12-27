@@ -11,7 +11,9 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
     private final AuthService auth;
 
-    public AuthController(AuthService auth) { this.auth = auth; }
+    private final PasswordChangeService passwords;
+
+    public AuthController(AuthService auth, PasswordChangeService passwords) { this.auth = auth; this.passwords = passwords; }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
@@ -22,6 +24,12 @@ public class AuthController {
 
     @PutMapping("/me/profile")
     public UserResponse saveProfile(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProfileService.Profile profile) { return auth.saveProfile(Long.parseLong(jwt.getSubject()), profile); }
+
+    @PutMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal Jwt jwt,@Valid @RequestBody ChangePasswordRequest request) {
+        passwords.change(Long.parseLong(jwt.getSubject()),AccountTokenValidator.version(jwt),request);
+    }
 
     @GetMapping("/me")
     public UserResponse me(@AuthenticationPrincipal Jwt jwt) { return auth.me(Long.parseLong(jwt.getSubject())); }

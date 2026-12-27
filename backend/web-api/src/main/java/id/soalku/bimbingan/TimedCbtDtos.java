@@ -46,5 +46,7 @@ final class TimedCbtDtos {
             UUID id, BimbinganDtos.Tingkat tingkat, String mapel, String subjek, BimbinganDtos.Mode mode,
             List<Question> daftarSoal, Map<Long, Answer> jawaban, Instant mulaiAt,
             Instant berakhirAt, Instant serverTime, Instant selesaiAt,
-            int totalPelanggaran, boolean isAutoSubmitPelanggaran) {}
+            int totalPelanggaran, boolean isAutoSubmitPelanggaran, UUID ujianPrivatId, boolean kunciDirilis) {
+        Session(UUID id,BimbinganDtos.Tingkat tingkat,String mapel,String subjek,BimbinganDtos.Mode mode,List<Question> daftarSoal,Map<Long,Answer> jawaban,Instant mulaiAt,Instant berakhirAt,Instant serverTime,Instant selesaiAt,int totalPelanggaran,boolean isAutoSubmitPelanggaran){this(id,tingkat,mapel,subjek,mode,daftarSoal,jawaban,mulaiAt,berakhirAt,serverTime,selesaiAt,totalPelanggaran,isAutoSubmitPelanggaran,null,true);}
+    }
 }

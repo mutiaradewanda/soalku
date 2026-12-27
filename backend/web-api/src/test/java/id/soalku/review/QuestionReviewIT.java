@@ -60,6 +60,7 @@ class QuestionReviewIT {
         var m2=users.saveAndFlush(new PenggunaEntity("Mentor lain","m2"+UUID.randomUUID()+"@example.test","hash",Role.MENTOR));
         var s=users.saveAndFlush(new PenggunaEntity("Siswa","s"+UUID.randomUUID()+"@example.test","hash",Role.SISWA));
         mentorId=m.getId();otherMentorId=m2.getId();studentId=s.getId();
+        jdbc.update("UPDATE pengguna SET guru_verifikasi='LEGACY' WHERE role='MENTOR'");
         mentor=tokens.issue(mentorId,Role.MENTOR).accessToken();otherMentor=tokens.issue(otherMentorId,Role.MENTOR).accessToken();
         student=tokens.issue(studentId,Role.SISWA).accessToken();questionId=question("SMP",4);
         optionIds=ids(questionId);
@@ -211,7 +212,7 @@ class QuestionReviewIT {
     }
     @Test void staleMentorTokenCannotReviewAfterRoleChanged() throws Exception {
         jdbc.update("UPDATE "+SCHEMA+".pengguna SET role='SISWA' WHERE id=?",mentorId);
-        assertEquals(403,decision("approve",mentor).getResponse().getStatus());assertEquals("MENUNGGU",row().get("status_review"));
+        assertEquals(401,decision("approve",mentor).getResponse().getStatus());assertEquals("MENUNGGU",row().get("status_review"));
     }
     @Test void concurrentOpposingDecisionsHaveOneWinnerAndOneAudit() throws Exception {
         try(var pool=Executors.newFixedThreadPool(2)) {

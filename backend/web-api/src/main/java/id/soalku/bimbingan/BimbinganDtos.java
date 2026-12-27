@@ -30,7 +30,7 @@ final class BimbinganDtos {
     record Hasil(String idSesi, Instant tanggal, String tingkat, String mapel, String topik, String mode,
                  int totalSoal, int totalBenar, int skor, List<RincianTopik> rincianTopik, boolean terverifikasi) {}
 
-    record Siswa(String id, String nama, String tingkat, String kelas, String catatanGuru, List<Hasil> riwayatPengerjaan) {}
+    record Siswa(String id, String nama, String tingkat, String kelas, String catatanGuru, List<Hasil> riwayatPengerjaan, boolean riwayatTerbatas) {}
 
     record SimpanCatatan(@NotNull @Size(max = 4000) String catatan) {}
     record Catatan(String guruId, String namaGuru, String catatan, Instant diperbaruiAt) {}

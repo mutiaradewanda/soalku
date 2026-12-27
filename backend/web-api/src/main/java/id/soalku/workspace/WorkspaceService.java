@@ -54,7 +54,7 @@ class WorkspaceService {
         for(Long id:new java.util.LinkedHashSet<>(ids)){if(id==null||id<=0)throw bad("ID soal tidak valid.");int rows=jdbc.update("UPDATE bank_soal_guru SET status_review=?,catatan_reviewer=?,direview_at=CURRENT_TIMESTAMP,updated_at=CURRENT_TIMESTAMP WHERE guru_id=? AND id=?",status,"DITOLAK".equals(status)?note:null,owner,id);if(rows==0)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Soal tidak ditemukan.");result.add(getQuestion(owner,id));}return result;}
     void clearBank(long owner){jdbc.update("DELETE FROM bank_soal_guru WHERE guru_id=?",owner);}
     List<JsonNode> approved(long student,int page){return jdbc.query(BANK+"""
-        WHERE b.status_review='DISETUJUI' AND EXISTS(SELECT 1 FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
+        WHERE b.status_review='DISETUJUI' AND EXISTS(SELECT 1 FROM pengguna p WHERE p.id=b.guru_id AND p.role='MENTOR' AND p.guru_verifikasi IN ('VERIFIED','LEGACY')) AND EXISTS(SELECT 1 FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
              WHERE r.siswa_id=? AND t.guru_id=b.guru_id AND NOT t.dicabut AND r.tingkat=b.tingkat
               AND (t.tipe='WALI_KELAS' OR lower(t.mapel)=lower(b.mapel)) AND (t.bab IS NULL OR lower(t.bab)=lower(b.topik)))
         ORDER BY b.created_at DESC,b.guru_id,b.id DESC LIMIT ? OFFSET ?

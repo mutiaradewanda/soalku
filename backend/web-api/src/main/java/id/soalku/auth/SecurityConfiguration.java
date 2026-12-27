@@ -34,7 +34,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 @EnableMethodSecurity
-@EnableConfigurationProperties({JwtProperties.class,ApiProtectionProperties.class})
+@EnableConfigurationProperties({JwtProperties.class,ApiProtectionProperties.class,PasswordResetProperties.class})
 public class SecurityConfiguration {
     private static final Logger log = LoggerFactory.getLogger(SecurityConfiguration.class);
     private final ApiProtectionProperties protection;
@@ -55,7 +55,7 @@ public class SecurityConfiguration {
     JwtEncoder jwtEncoder(SecretKey key) { return new NimbusJwtEncoder(new ImmutableSecret<>(key)); }
 
     @Bean
-    JwtDecoder jwtDecoder(SecretKey key, JwtProperties properties, Clock clock) {
+    JwtDecoder jwtDecoder(SecretKey key, JwtProperties properties, Clock clock, org.springframework.jdbc.core.JdbcTemplate jdbc) {
         var decoder = NimbusJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
         OAuth2TokenValidator<Jwt> requiredClaims = jwt -> {
             boolean valid = jwt.getSubject() != null && jwt.getSubject().matches("[1-9][0-9]{0,18}");
@@ -74,8 +74,12 @@ public class SecurityConfiguration {
         };
         var timestamps = new JwtTimestampValidator(Duration.ZERO);
         timestamps.setClock(clock);
-        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                timestamps, new JwtIssuerValidator(properties.issuer()), requiredClaims));
+        var stateless = new DelegatingOAuth2TokenValidator<>(timestamps, new JwtIssuerValidator(properties.issuer()), requiredClaims);
+        var account = new AccountTokenValidator(jdbc);
+        decoder.setJwtValidator(jwt -> {
+            var result=stateless.validate(jwt);
+            return result.hasErrors()?result:account.validate(jwt);
+        });
         return decoder;
     }
 
@@ -93,10 +97,9 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, ObjectMapper mapper,RequestThrottle limits) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, ObjectMapper mapper,RequestThrottle limits,org.springframework.jdbc.core.JdbcTemplate jdbc) throws Exception {
         var authentication = new JwtAuthenticationConverter();
-        authentication.setJwtGrantedAuthoritiesConverter(jwt ->
-                List.of(new SimpleGrantedAuthority("ROLE_" + jwt.getClaimAsString("role"))));
+        authentication.setJwtGrantedAuthoritiesConverter(new TeacherAccess(jdbc)::authorities);
         // Authentication: signed bearer tokens only; no cookies or server sessions.
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
@@ -108,13 +111,15 @@ public class SecurityConfiguration {
         http.authorizeHttpRequests(access -> access
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .dispatcherTypeMatchers(jakarta.servlet.DispatcherType.ERROR).permitAll()
-                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/register", "/api/auth/login", "/api/auth/password-reset/request", "/api/auth/password-reset/confirm").permitAll()
+                .requestMatchers(HttpMethod.GET,"/api/auth/password-reset/status").permitAll()
                 .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/materi/upload").hasRole("SISWA")
                 .requestMatchers(HttpMethod.POST, "/api/materi/*/generate").hasRole("SISWA")
                 .requestMatchers("/api/latihan", "/api/latihan/**").hasRole("SISWA")
                 .requestMatchers("/api/dashboard/siswa", "/api/dashboard/siswa/**").hasRole("SISWA")
                 .requestMatchers("/api/mentor", "/api/mentor/**").hasRole("MENTOR")
+                .requestMatchers("/api/ai/**").hasAnyRole("SISWA","MENTOR")
                 .anyRequest().authenticated());
         http.exceptionHandling(errors -> errors
                 .authenticationEntryPoint((request, response, exception) -> writeSecurityError(mapper, response, 401))

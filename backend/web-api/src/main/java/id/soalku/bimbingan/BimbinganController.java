@@ -49,6 +49,10 @@ class BimbinganController {
         return service.siswa(id(jwt), page);
     }
 
+    @GetMapping("/mentor/bimbingan/siswa/{siswa}/riwayat")
+    @PreAuthorize("hasRole('MENTOR')")
+    List<Hasil> riwayatGuru(@AuthenticationPrincipal Jwt jwt,@PathVariable long siswa,@RequestParam(defaultValue="0") int page) {return service.riwayatGuru(id(jwt),siswa,page);}
+
     @GetMapping("/siswa/bimbingan/guru")
     @PreAuthorize("hasRole('SISWA')")
     List<Tiket> guru(@AuthenticationPrincipal Jwt jwt, @RequestParam(defaultValue = "0") int page) {

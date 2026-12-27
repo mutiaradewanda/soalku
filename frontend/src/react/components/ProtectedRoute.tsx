@@ -1,5 +1,5 @@
 import React from "react";
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { UserRole } from "../types/auth";
 
@@ -9,6 +9,7 @@ interface ProtectedRouteProps {
 
 export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) => {
   const { user, isAuthenticated, isCheckingSession, getDashboardRoute } = useAuth();
+  const location=useLocation();
 
   if (isCheckingSession) return <p role="status" className="p-6 text-center text-sm">Memeriksa akun…</p>;
 
@@ -22,5 +23,6 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ allowedRoles }) 
     return <Navigate to={getDashboardRoute(user.role)} replace />;
   }
 
+  if(user.role==="guru" && (user.guruVerifikasi==="PENDING"||user.guruVerifikasi==="REJECTED") && location.pathname!=="/profil") return <Navigate to="/profil" replace />;
   return <Outlet />;
 };

@@ -80,7 +80,7 @@ class BimbinganService {
         checkStudentLevel(siswa, request.tingkat());
         String profilKelas = jdbc.query("SELECT kelas FROM profil_pengguna WHERE pengguna_id=? AND kelas IS NOT NULL",(r,n)->r.getString(1),siswa).stream().findFirst().orElse(null);
         if(profilKelas != null && !kelas(profilKelas).equals(kelas(request.kelas()))) throw bad("Kelas tidak sesuai profil siswa.");
-        var locked = jdbc.query("SELECT id FROM tiket_bimbingan WHERE kode=? FOR UPDATE",
+        var locked = jdbc.query("SELECT t.id FROM tiket_bimbingan t JOIN pengguna p ON p.id=t.guru_id WHERE t.kode=? AND p.role='MENTOR' AND p.guru_verifikasi IN ('VERIFIED','LEGACY') FOR UPDATE OF t",
                 (rs, row) -> rs.getObject("id", UUID.class), request.kode().strip().toUpperCase(Locale.ROOT));
         if (locked.isEmpty()) throw notFound();
         UUID id = locked.getFirst();
@@ -142,7 +142,7 @@ class BimbinganService {
                         s.daftar_soal::text AS daftar_soal, s.jawaban::text AS jawaban,
                         COALESCE(s.sumber_tepercaya,FALSE) AS terverifikasi, TRUE AS semua_topik, NULL::text[] AS lingkup_topik
                 FROM hasil_cbt_browser h LEFT JOIN sesi_cbt_berwaktu s ON s.siswa_id=h.siswa_id AND s.id::text=h.id_sesi AND s.selesai_at IS NOT NULL
-                WHERE h.siswa_id=? ORDER BY h.created_at DESC, h.id_sesi LIMIT ? OFFSET ?
+                WHERE h.siswa_id=? AND (s.ujian_privat_id IS NULL OR EXISTS(SELECT 1 FROM ujian_privat e WHERE e.id=s.ujian_privat_id AND e.dirilis_at IS NOT NULL)) ORDER BY h.created_at DESC, h.id_sesi LIMIT ? OFFSET ?
                 """, (rs, row) -> hasilRow(rs), siswa, PAGE_SIZE, offset(page));
     }
 
@@ -210,13 +210,31 @@ class BimbinganService {
         return List.copyOf(groups.values());
     }
 
+    private static final String SCOPED_HISTORY = """
+        SELECT h.*, s.daftar_soal::text AS daftar_soal, s.jawaban::text AS jawaban,
+            COALESCE(s.sumber_tepercaya,FALSE) AS terverifikasi, scope.semua_topik, scope.lingkup_topik
+        FROM hasil_cbt_browser h LEFT JOIN sesi_cbt_berwaktu s ON s.siswa_id=h.siswa_id AND s.id::text=h.id_sesi AND s.selesai_at IS NOT NULL
+        JOIN LATERAL (
+           SELECT bool_or(r.bab IS NULL) AS semua_topik,
+             array_agg(DISTINCT lower(btrim(r.bab))) FILTER(WHERE r.bab IS NOT NULL) AS lingkup_topik
+           FROM relasi r WHERE r.siswa_id=h.siswa_id AND r.tingkat=h.tingkat
+             AND r.created_at<=h.created_at AND (r.tipe='WALI_KELAS' OR lower(r.mapel)=lower(h.mapel))
+           HAVING count(*)>0
+        ) scope ON TRUE
+        WHERE (s.ujian_privat_id IS NULL OR EXISTS(SELECT 1 FROM ujian_privat e WHERE e.id=s.ujian_privat_id AND e.guru_id=?))
+          AND (scope.semua_topik OR EXISTS(SELECT 1 FROM jsonb_array_elements(s.daftar_soal) q WHERE lower(btrim(q->>'topik'))=ANY(scope.lingkup_topik)))
+        """;
+    private static final String RELATION = """
+        WITH relasi AS (
+            SELECT r.*, t.tipe, t.mapel, t.bab
+            FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
+            WHERE t.guru_id=? AND NOT t.dicabut
+        )
+        """;
+
     public List<Siswa> siswa(long guru, int page) {
-        return jdbc.query("""
-                WITH relasi AS (
-                    SELECT r.* , t.tipe, t.mapel, t.bab
-                    FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
-                    WHERE t.guru_id=? AND NOT t.dicabut
-                ), daftar AS (
+        return jdbc.query(RELATION+"""
+                , daftar AS (
                     SELECT DISTINCT ON (siswa_id) siswa_id, tingkat, kelas
                     FROM relasi ORDER BY siswa_id, created_at DESC, tiket_id LIMIT ? OFFSET ?
                 )
@@ -226,18 +244,9 @@ class BimbinganService {
                 FROM daftar d JOIN pengguna p ON p.id=d.siswa_id
                 LEFT JOIN catatan_bimbingan c ON c.siswa_id=d.siswa_id AND c.guru_id=?
                 LEFT JOIN LATERAL (
-                    SELECT h.*, s.daftar_soal::text AS daftar_soal, s.jawaban::text AS jawaban,
-                         COALESCE(s.sumber_tepercaya,FALSE) AS terverifikasi, scope.semua_topik, scope.lingkup_topik
-                    FROM hasil_cbt_browser h LEFT JOIN sesi_cbt_berwaktu s ON s.siswa_id=h.siswa_id AND s.id::text=h.id_sesi AND s.selesai_at IS NOT NULL
-                    JOIN LATERAL (
-                       SELECT bool_or(r.bab IS NULL) AS semua_topik,
-                         array_agg(DISTINCT lower(btrim(r.bab))) FILTER(WHERE r.bab IS NOT NULL) AS lingkup_topik
-                       FROM relasi r WHERE r.siswa_id=h.siswa_id AND r.tingkat=h.tingkat
-                         AND r.created_at<=h.created_at AND (r.tipe='WALI_KELAS' OR lower(r.mapel)=lower(h.mapel))
-                       HAVING count(*)>0
-                    ) scope ON TRUE
-                    WHERE h.siswa_id=d.siswa_id
-                    ORDER BY h.created_at DESC, h.id_sesi
+                """+SCOPED_HISTORY+"""
+                    AND h.siswa_id=d.siswa_id
+                    ORDER BY h.created_at DESC, h.id_sesi LIMIT 51
                 ) h ON TRUE ORDER BY d.siswa_id, h.created_at DESC, h.id_sesi
                 """, rs -> {
             var daftar = new LinkedHashMap<String, Siswa>();
@@ -246,17 +255,21 @@ class BimbinganService {
                 Siswa siswa = daftar.get(id);
                 if (siswa == null) {
                     siswa = new Siswa(id, rs.getString("nama"), rs.getString("tingkat"),
-                            rs.getString("kelas"), rs.getString("catatan"), new ArrayList<>());
+                            rs.getString("kelas"), rs.getString("catatan"), new ArrayList<>(),false);
                     daftar.put(id, siswa);
                 }
-                String sesi = rs.getString("id_sesi");
-                if (sesi != null) {
+                if (rs.getString("id_sesi") != null) {
                     Hasil result=hasilRow(rs);
                     if(result!=null)siswa.riwayatPengerjaan().add(result);
                 }
             }
-            return List.copyOf(daftar.values());
-        }, guru, PAGE_SIZE, offset(page), guru);
+            return daftar.values().stream().map(s->new Siswa(s.id(),s.nama(),s.tingkat(),s.kelas(),s.catatanGuru(),
+                    List.copyOf(s.riwayatPengerjaan().subList(0,Math.min(PAGE_SIZE,s.riwayatPengerjaan().size()))),s.riwayatPengerjaan().size()>PAGE_SIZE)).toList();
+        }, guru, PAGE_SIZE, offset(page), guru,guru);
+    }
+    public List<Hasil> riwayatGuru(long guru,long siswa,int page) {
+        if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id WHERE t.guru_id=? AND r.siswa_id=? AND NOT t.dicabut)",Boolean.class,guru,siswa)))throw notFound();
+        return jdbc.query(RELATION+" SELECT a.*,a.tingkat AS tingkat_hasil FROM ("+SCOPED_HISTORY+" AND h.siswa_id=? ORDER BY h.created_at DESC,h.id_sesi LIMIT ? OFFSET ?) a ORDER BY a.created_at DESC,a.id_sesi",(rs,n)->hasilRow(rs),guru,guru,siswa,PAGE_SIZE,offset(page)).stream().filter(java.util.Objects::nonNull).toList();
     }
 
     private Tiket tiket(ResultSet rs, int row) throws SQLException {
@@ -282,7 +295,7 @@ class BimbinganService {
     }
 
     private static long offset(int page) {
-        if (page < 0) throw bad("Halaman tidak valid.");
+        if (page < 0 || page > 10000) throw bad("Halaman tidak valid.");
         return (long) page * PAGE_SIZE;
     }
 

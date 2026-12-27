@@ -42,7 +42,8 @@ public class ApiErrors {
             }
             cause = cause.getCause();
         }
-        log.error("Unexpected database integrity failure", exception);
+        // Database error details can contain a private exam snapshot or a password-reset digest.
+        log.atError().addKeyValue("event","database.integrity_failure").addKeyValue("type",exception.getClass().getSimpleName()).log("Unexpected database integrity failure");
         return ResponseEntity.internalServerError().body(new ErrorBody("INTERNAL_ERROR", "Permintaan tidak dapat diproses."));
     }
 

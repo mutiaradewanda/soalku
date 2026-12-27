@@ -189,7 +189,7 @@ export const SdDashboard: React.FC = () => {
       <div className="max-w-6xl mx-auto space-y-6">
         {materiError && <p role="alert" className="text-sm text-rose-700">{materiError}</p>}
         {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil</Link>.</p>}
-        <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/latihan/pilih" className="text-sm font-semibold text-[#60795e]">Latihan bank soal</Link></div>
+        <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/latihan/pilih" className="text-sm font-semibold text-[#60795e]">Latihan bank soal</Link><Link to="/ujian-privat" className="text-sm font-semibold text-[#60795e]">Ujian privat</Link></div>
         <StudentDashboardHeader
           name={user?.name}
           connectedCodes={connectedCodes}
@@ -687,7 +687,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
       <div className="max-w-6xl mx-auto space-y-6">
         {materiError && <p role="alert" className="text-sm text-rose-700">{materiError}</p>}
         {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil</Link>.</p>}
-        <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/latihan/pilih" className="text-sm font-semibold text-[#60795e]">Latihan bank soal</Link></div>
+        <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/latihan/pilih" className="text-sm font-semibold text-[#60795e]">Latihan bank soal</Link><Link to="/ujian-privat" className="text-sm font-semibold text-[#60795e]">Ujian privat</Link></div>
         <StudentDashboardHeader
           name={user?.name}
           connectedCodes={connectedCodes}
@@ -1207,6 +1207,7 @@ export const GuruDashboard: React.FC = () => {
   const {
     soalList,
     siswaBinaanServer,
+    studentPage,hasMoreStudents,setStudentPage,
     bimbinganError,
     kodeUndanganList,
     approveSoal,
@@ -1480,7 +1481,7 @@ export const GuruDashboard: React.FC = () => {
 
       <div className="max-w-6xl mx-auto space-y-6">
         {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil guru belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil dan jenjang</Link> sebelum menerbitkan tiket.</p>}
-        <div className="flex justify-end"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link></div>
+        <div className="flex justify-end gap-3"><Link to="/profil" className="text-sm font-semibold text-[#60795e]">Profil akun</Link><Link to="/ujian-privat" className="text-sm font-semibold text-[#60795e]">Kelola ujian privat</Link></div>
         {/* Top Navbar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-4 shadow-lg shadow-black/8">
           <div className="flex items-center gap-3">
@@ -1582,7 +1583,7 @@ export const GuruDashboard: React.FC = () => {
                 <div className="grid grid-cols-3 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-2.5">
                   <div className="p-2.5 sm:p-3 rounded-2xl bg-white/10 sm:bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[100px] sm:backdrop-blur-md drop-shadow-sm">
                     <span className="text-xl sm:text-2xl font-black text-emerald-300 block">{activeStudents.length}</span>
-                    <span className="text-[9px] sm:text-[9.5px] font-bold text-emerald-100 uppercase">Siswa Binaan</span>
+                    <span className="text-[9px] sm:text-[9.5px] font-bold text-emerald-100 uppercase">Siswa di halaman ini</span>
                   </div>
                   <div className="p-2.5 sm:p-3 rounded-2xl bg-white/10 sm:bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[100px] sm:backdrop-blur-md drop-shadow-sm">
                     <span className="text-xl sm:text-2xl font-black text-emerald-200 block">{avgAkurasi}</span>
@@ -1607,13 +1608,14 @@ export const GuruDashboard: React.FC = () => {
                 <div>
                   <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                     <Users className="w-5 h-5 text-[#60795e]" />
-                    <span>Ringkasan Progres Seluruh Siswa Binaan</span>
+                    <span>Ringkasan Progres Siswa Binaan</span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Hasil latihan dicatat per bagian materi untuk memetakan titik kelemahan tiap anak
+                    Ringkasan halaman ini (maks. 50 siswa, 50 sesi terbaru per siswa). Buka riwayat untuk sesi lebih lama.
                   </p>
                 </div>
 
+                <div className="flex gap-2 items-center text-xs"><button disabled={studentPage===0} className="border rounded-lg px-2 py-1 disabled:opacity-40" onClick={()=>setStudentPage(studentPage-1)}>Sebelumnya</button><span>Hal. {studentPage+1}</span><button disabled={!hasMoreStudents} className="border rounded-lg px-2 py-1 disabled:opacity-40" onClick={()=>setStudentPage(studentPage+1)}>Berikutnya</button></div>
                 {/* Dropdown Kategori Mata Pelajaran Siswa - hanya tampil di Mode Wali Kelas */}
                 {roleMode === "WALI_KELAS" && (
                   <div className="relative w-full sm:w-auto sm:min-w-[210px]">
@@ -2082,6 +2084,7 @@ export const GuruDashboard: React.FC = () => {
 
       {/* Student History & Monitoring Modal */}
       <RiwayatSiswaModal
+        key={selectedSiswaForHistory?.id ?? "closed"}
         isOpen={!!selectedSiswaForHistory}
         onClose={() => setSelectedSiswaForHistory(null)}
         siswa={siswaBinaanServer.find(s => s.id === selectedSiswaForHistory?.id) ?? selectedSiswaForHistory}

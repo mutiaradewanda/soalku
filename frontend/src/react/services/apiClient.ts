@@ -61,7 +61,9 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
   const token = getToken();
   const headers = new Headers(options.headers || {});
 
-  if (token && !headers.has("Authorization")) {
+  const publicAuth=/^\/api\/auth\/(login|register|password-reset\/(status|request|confirm))$/.test(endpoint.split("?")[0]);
+  if (publicAuth) headers.delete("Authorization");
+  if (token && !publicAuth && endpoint.startsWith("/api/") && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);
   }
 

@@ -26,6 +26,11 @@ public class PenggunaEntity {
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "token_version", nullable = false)
+    private long tokenVersion;
+    @Column(name="guru_verifikasi", nullable=false, length=10, updatable=false)
+    private String guruVerifikasi="PENDING";
+
     protected PenggunaEntity() { }
 
     public PenggunaEntity(String nama, String email, String passwordHash, Role role) {
@@ -40,6 +45,8 @@ public class PenggunaEntity {
         this.jenjangSiswa = jenjangSiswa;
     }
 
+    public String getGuruVerifikasi() { return guruVerifikasi; }
+    public long getTokenVersion() { return tokenVersion; }
     public Long getId() { return id; }
     public String getNama() { return nama; }
     public String getEmail() { return email; }

@@ -837,6 +837,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               </button>
             </form>
 
+            {mode === "login" && <div className="text-center"><a href="/reset-password" className="text-xs font-semibold text-[#60795e] hover:underline">Lupa password?</a></div>}
             {/* Toggle Switch Mode */}
             <div className="pt-2 border-t border-slate-100 text-center">
               {mode === "login" ? (

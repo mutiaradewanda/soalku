@@ -142,7 +142,7 @@ class AnswerEvaluationIT {
     @Test void accountRoleChangeRevokesSubmissionAndEvaluation() throws Exception {
         var s=session(1,"ACAK");Long q=s.path("soal").get(0).path("id").asLong();
         jdbc.update("UPDATE "+SCHEMA+".pengguna SET role='MENTOR' WHERE id=?",studentId);
-        assertEquals(403,submit(s.path("sesiId").asLong(),q,option(q,true),student).getResponse().getStatus());assertEquals(403,evaluation(student,"").getResponse().getStatus());assertEquals(0,answers());
+        assertEquals(401,submit(s.path("sesiId").asLong(),q,option(q,true),student).getResponse().getStatus());assertEquals(401,evaluation(student,"").getResponse().getStatus());assertEquals(0,answers());
     }
     @Test void lastAnswerCompletesSessionAtomicallyAndEarlierAnswersRemainReplayable() throws Exception {
         var s=session(2,"ACAK");Long id=s.path("sesiId").asLong(),a=s.path("soal").get(0).path("id").asLong(),b=s.path("soal").get(1).path("id").asLong();

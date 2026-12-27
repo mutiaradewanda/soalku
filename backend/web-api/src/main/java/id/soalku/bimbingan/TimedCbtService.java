@@ -33,7 +33,7 @@ class TimedCbtService {
     private static final TypeReference<List<Question>> QUESTIONS = new TypeReference<>() {};
     private static final TypeReference<Map<Long, Answer>> ANSWERS = new TypeReference<>() {};
     private static final String OWNED_SESSIONS = """
-            SELECT s.* FROM sesi_cbt_berwaktu s WHERE s.siswa_id=?
+            SELECT s.*, (SELECT e.dirilis_at IS NOT NULL FROM ujian_privat e WHERE e.id=s.ujian_privat_id) AS exam_released FROM sesi_cbt_berwaktu s WHERE s.siswa_id=?
             AND EXISTS (SELECT 1 FROM pengguna p WHERE p.id=s.siswa_id AND p.role='SISWA')
             """;
     private static final String BY_ID = OWNED_SESSIONS + " AND s.id=?";
@@ -85,6 +85,29 @@ class TimedCbtService {
                 encode(resolved.questions()), Timestamp.from(now), mode == BimbinganDtos.Mode.BERWAKTU ? Timestamp.from(now.plus(DURATION)) : null, mode.name(), resolved.trusted());
         log.atInfo().addKeyValue("event", "cbt.started").addKeyValue("session_id", id)
                 .addKeyValue("student_id", student).log("Timed CBT session started");
+        return find(student,id,false);
+    }
+
+    private record PrivateSource(String tingkat,String mapel,String judul,String questions,Instant start,Instant close,int minutes) {}
+
+    @Transactional(timeout=10)
+    public Session startPrivate(long student,UUID exam) {
+        var account=users.lockForSessionStart(student).filter(u->u.getRole()==Role.SISWA).orElseThrow(PrivateExamService::missing);
+        // One attempt per pupil/exam, including completed attempts. Retries resume the same attempt.
+        var old=jdbc.query(OWNED_SESSIONS+" AND s.ujian_privat_id=? FOR UPDATE",this::read,student,exam).stream().findFirst();
+        if(old.isPresent()) {var session=old.get();if(expired(session)){complete(student,session,new Finish(false,0));return find(student,session.id(),false);}return session;}
+        if(active(student).isPresent())throw new Failure(HttpStatus.CONFLICT,"CBT_ACTIVE","Selesaikan sesi latihan aktif sebelum membuka ujian privat.");
+        var source=jdbc.query("SELECT e.tingkat,e.mapel,e.judul,e.daftar_soal::text,e.mulai_at,e.tutup_at,e.durasi_menit FROM ujian_privat e WHERE e.id=? AND e.dirilis_at IS NULL AND "+PrivateExamService.ELIGIBLE,
+              (r,n)->new PrivateSource(r.getString(1),r.getString(2),r.getString(3),r.getString(4),r.getTimestamp(5).toInstant(),r.getTimestamp(6).toInstant(),r.getInt(7)),exam,student).stream().findFirst().orElseThrow(PrivateExamService::missing);
+        Instant now=clock.instant().truncatedTo(ChronoUnit.MICROS);
+        if(account.getJenjangSiswa()==null||!account.getJenjangSiswa().name().equals(source.tingkat())||now.isBefore(source.start())||!now.isBefore(source.close()))throw PrivateExamService.invalid("Ujian belum dibuka, sudah ditutup, atau jenjang tidak sesuai.");
+        Instant deadline=now.plus(Duration.ofMinutes(source.minutes()));if(deadline.isAfter(source.close()))deadline=source.close();
+        UUID id=UUID.randomUUID();
+        jdbc.update("""
+            INSERT INTO sesi_cbt_berwaktu(siswa_id,id,tingkat,mapel,subjek,daftar_soal,created_at,berakhir_at,mode,sumber_tepercaya,ujian_privat_id)
+            VALUES (?,?,?,?,?,CAST(? AS jsonb),?,?,'BERWAKTU',TRUE,?)
+            """,student,id,source.tingkat(),source.mapel(),source.judul(),source.questions(),Timestamp.from(now),Timestamp.from(deadline),exam);
+        log.atInfo().addKeyValue("event","exam.started").addKeyValue("exam_id",exam).addKeyValue("student_id",student).log("Private exam attempt started");
         return find(student,id,false);
     }
 
@@ -191,7 +214,7 @@ class TimedCbtService {
                        COALESCE((s.jawaban -> (q.value->>'id') ->> 'selectedOpsiIndex')::integer = (q.value->>'kunciJawabanIndex')::integer,FALSE) AS benar,
                        lower(btrim(q.value->>'pertanyaan')) AS prompt
                 FROM sesi_cbt_berwaktu s CROSS JOIN LATERAL jsonb_array_elements(s.daftar_soal) q
-                WHERE s.siswa_id=? AND s.selesai_at IS NOT NULL
+                WHERE s.siswa_id=? AND s.selesai_at IS NOT NULL AND s.ujian_privat_id IS NULL
             ), ranked AS (
                 SELECT *,row_number() OVER(PARTITION BY tingkat,lower(mapel),prompt ORDER BY selesai_at DESC,id DESC) AS rn,
                     count(*) FILTER(WHERE NOT benar) OVER(PARTITION BY tingkat,lower(mapel),prompt) AS salah
@@ -215,7 +238,7 @@ class TimedCbtService {
                     json.readValue(row.getString("jawaban"), ANSWERS), row.getTimestamp("created_at").toInstant(),
                     deadline == null ? null : deadline.toInstant(), clock.instant(),
                     finished == null ? null : finished.toInstant(), row.getInt("total_pelanggaran"),
-                    row.getBoolean("auto_submit_pelanggaran"));
+                    row.getBoolean("auto_submit_pelanggaran"),row.getObject("ujian_privat_id",UUID.class),row.getObject("ujian_privat_id",UUID.class)==null||row.getBoolean("exam_released"));
         } catch (JsonProcessingException error) {
             throw new SQLException("Unable to read stored CBT session.", error);
         }

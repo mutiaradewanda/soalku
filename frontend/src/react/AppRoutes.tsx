@@ -12,6 +12,8 @@ import { PilihLatihanPage } from "./pages/PilihLatihanPage";
 import { QuizPage } from "./pages/QuizPage";
 import { SessionResultPage } from "./pages/SessionResultPage";
 import { MentorReviewPage } from "./pages/MentorReviewPage";
+import { PrivateExamPage } from "./pages/PrivateExamPage";
+import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { ProfilePage } from "./pages/ProfilePage";
 import { EvaluationPage } from "./pages/EvaluationPage";
 import { PwaInstallPrompt } from "./components/PwaInstallPrompt";
@@ -45,6 +47,7 @@ export const AppRoutes: React.FC = () => {
                     <Route path="/login" element={<AuthRouteGuard mode="login" />} />
                     <Route path="/register" element={<AuthRouteGuard mode="register" />} />
                     <Route path="/auth" element={<AuthRouteGuard />} />
+                    <Route path="/reset-password" element={<ResetPasswordPage />} />
 
                     {/* Protected Dashboard Route Siswa SD */}
                     <Route element={<ProtectedRoute allowedRoles={["sd"]} />}>
@@ -70,6 +73,7 @@ export const AppRoutes: React.FC = () => {
                     {/* Protected Latihan & CBT Routes */}
                     <Route element={<ProtectedRoute allowedRoles={["sd", "smp", "sma", "guru"]} />}>
                       <Route path="/profil" element={<ProfilePage />} />
+                      <Route path="/ujian-privat" element={<PrivateExamPage />} />
                       <Route path="/evaluasi" element={<EvaluationPage />} />
                     </Route>
                     <Route element={<ProtectedRoute allowedRoles={["sd", "smp", "sma"]} />}>

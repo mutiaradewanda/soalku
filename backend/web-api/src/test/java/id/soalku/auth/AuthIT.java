@@ -42,6 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @org.springframework.test.context.ActiveProfiles("test")
@@ -169,6 +170,8 @@ class AuthIT {
         assertEquals(400, register("other@example.test", "MENTOR", "single-use"));
         assertEquals("DIGUNAKAN", jdbc.queryForObject("SELECT status FROM " + SCHEMA + ".kode_undangan WHERE kode='single-use'", String.class));
         String token = login("mentor@example.test");
+        assertEquals(403, http.perform(get("/__test/mentor").header("Authorization", "Bearer " + token)).andReturn().getResponse().getStatus());
+        jdbc.update("UPDATE pengguna SET guru_verifikasi='VERIFIED' WHERE email='mentor@example.test'");
         assertEquals("MENTOR", SignedJWT.parse(token).getJWTClaimsSet().getStringClaim("role"));
         assertEquals(200, http.perform(get("/__test/mentor").header("Authorization", "Bearer " + token)).andReturn().getResponse().getStatus());
     }
@@ -264,6 +267,7 @@ class AuthIT {
     void mentorJwtCanReachUnannotatedMentorController() throws Exception {
         invite("guard-code", "AKTIF", Instant.now().plusSeconds(3600));
         assertEquals(201, register("mentor-guard@example.test", "MENTOR", "guard-code"));
+        jdbc.update("UPDATE pengguna SET guru_verifikasi='VERIFIED' WHERE email='mentor-guard@example.test'");
         String token = login("mentor-guard@example.test");
         for (String path : mentorPaths()) {
             for (var request : java.util.List.of(get(path), post(path))) {
@@ -336,6 +340,27 @@ class AuthIT {
         return postJson("/api/auth/register", body);
     }
 
+    @Test
+    void passwordChangeRevokesAllPreviousTokensAndRejectsOldPassword() throws Exception {
+        String email="change@example.test", newPassword="test-only-new-password-2026";
+        assertEquals(201,register(email,"SISWA",null));
+        String token=login(email), other=login(email);
+        String endpoint="/api/auth/me/password";
+        http.perform(put(endpoint).header("Authorization","Bearer "+token).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("currentPassword","wrong-password","newPassword",newPassword))))
+                .andExpect(status().isBadRequest());
+        http.perform(put(endpoint).header("Authorization","Bearer "+token).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("currentPassword",PASSWORD,"newPassword",newPassword))))
+                .andExpect(status().isNoContent());
+        for(String old:java.util.List.of(token,other))http.perform(get("/api/auth/me").header("Authorization","Bearer "+old)).andExpect(status().isUnauthorized());
+        assertEquals(401,loginResponse(email,"SMP").getStatus());
+        var newLogin=http.perform(post("/api/auth/login").contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("email",email,"password",newPassword,"portal","SMP"))))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        String newToken=json.readTree(newLogin.getContentAsByteArray()).path("accessToken").asText();
+        http.perform(get("/api/auth/me").header("Authorization","Bearer "+newToken)).andExpect(status().isOk());
+    }
+
     private int postJson(String path, Object body) throws Exception {
         return http.perform(post(path).contentType("application/json").content(json.writeValueAsBytes(body))).andReturn().getResponse().getStatus();
     }
@@ -360,7 +385,7 @@ class AuthIT {
     }
 
     private void invite(String code, String status, Instant expires) {
-        jdbc.update("INSERT INTO " + SCHEMA + ".pengguna(nama,email,password_hash,role) VALUES ('Seed Mentor','seed@example.test','test-only-hash','MENTOR') ON CONFLICT DO NOTHING");
+        jdbc.update("INSERT INTO " + SCHEMA + ".pengguna(nama,email,password_hash,role,guru_verifikasi) VALUES ('Seed Mentor','seed@example.test','test-only-hash','MENTOR','LEGACY') ON CONFLICT DO NOTHING");
         jdbc.update("INSERT INTO " + SCHEMA + ".kode_undangan(kode,dibuat_oleh,status,created_at,expired_at) SELECT ?,id,?,?,? FROM " + SCHEMA + ".pengguna WHERE email='seed@example.test'",
                 code, status, java.sql.Timestamp.from(Instant.now().minusSeconds(86400)), java.sql.Timestamp.from(expires));
     }

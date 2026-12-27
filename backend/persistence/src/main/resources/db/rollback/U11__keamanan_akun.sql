@@ -1,0 +1,2 @@
+-- Preserve token_version and password hashes during an application rollback.
+-- Never drop token_version or reset it: doing so could reactivate revoked JWTs.

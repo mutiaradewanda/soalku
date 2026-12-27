@@ -131,7 +131,7 @@ class PracticeSessionIT {
     }
     @Test void staleStudentRoleCannotStartSession() throws Exception {
         jdbc.update("UPDATE "+SCHEMA+".pengguna SET role='MENTOR' WHERE id=?",studentId);
-        assertEquals(403,start(student,UUID.randomUUID().toString(),payload("ACAK",2)).getResponse().getStatus());assertEquals(0,sessions());
+        assertEquals(401,start(student,UUID.randomUUID().toString(),payload("ACAK",2)).getResponse().getStatus());assertEquals(0,sessions());
     }
     @Test void invalidInputAndMassAssignmentAreRejected() throws Exception {
         for(String p:List.of(payload("UNKNOWN",2),payload("ACAK",0),payload("ACAK",51),"{}","{\"mode\":\"ACAK\",\"jumlahSoal\":2,\"siswaId\":"+otherStudentId+"}"))

@@ -10,7 +10,7 @@
 - Instruksi pengguna dan cakupan step tetap didahulukan. Untuk keputusan teknis kecil yang sudah diotorisasi, ikuti brainstorm/rencana singkat di bawah tanpa meminta persetujuan ulang.
 - Test otomatis tidak boleh memakai Gemini asli/kuota produksi. Mock `QuestionGeneratorService` pada pengujian orkestrasi; uji adapter HTTP menggunakan server lokal. Satu smoke test manual terpisah dari lifecycle Maven diperbolehkan hanya jika dipanggil secara eksplisit.
 - Jalankan `mvn clean install` dari checkout ini. Jangan menghentikan proses lain atau menghapus `index.lock` sebelum memastikan pemilik proses dan bahwa tidak ada operasi Git aktif. Jangan menonaktifkan verifikasi TLS atau antivirus untuk mengatasi kendala sandbox.
-- Backlog Step 1–6 boleh ditutup dengan satu commit checkpoint sesuai instruksi pengguna; mulai perubahan berikutnya, commit per step berlaku kembali. Step 7 menunggu prompt pengguna.
+- Mulai 27 Desember 2026, commit dan push GitHub dilakukan oleh pengguna sendiri. Agen dilarang menjalankan `git add`, `git commit`, `git push`, atau membuat commit melalui API/UI tanpa instruksi eksplisit baru. Setelah verifikasi, laporkan daftar perubahan dan hasil test untuk ditinjau pengguna.
 
 Aturan ini berlaku untuk setiap perubahan backend Java/Spring Boot di seluruh modul project SoalKu dan harus diterapkan pada setiap step berikutnya tanpa perlu diminta ulang.
 
@@ -20,7 +20,7 @@ Aturan ini berlaku untuk setiap perubahan backend Java/Spring Boot di seluruh mo
 - Kerjakan hanya cakupan step yang sedang diminta. Jangan mengimplementasikan fitur step berikutnya.
 - Putuskan detail teknis kecil secara wajar dan jelaskan keputusan tersebut secara singkat. Jika ada pertentangan penting dengan PRD, keputusan arsitektur besar yang belum ditentukan, atau informasi wajib yang belum tersedia, berhenti pada pekerjaan yang bergantung padanya dan tanyakan kepada pengguna.
 - Sebelum menyatakan step implementasi selesai, jalankan `mvn clean install` atau `mvn compile` untuk modul terkait beserta dependensinya. Jalankan pengujian yang relevan; build saja tidak membuktikan perilaku fitur benar. Laporkan hasil aktual dan kendala verifikasi.
-- Buat commit Git pada akhir setiap step dengan pesan yang jelas menyebut nomor step dan perubahan yang dilakukan. Jangan memasukkan perubahan lain yang tidak terkait.
+- Jangan stage, commit, atau push perubahan secara otomatis. Serahkan kontrol Git kepada pengguna.
 
 ## Desain sebelum kode
 
@@ -185,4 +185,4 @@ Berhenti dan tanya ke user jika:
 
 ## 14. Git
 
-Commit di akhir setiap step/task yang selesai dengan pesan jelas (sebutkan step/fitur apa), setelah build/test dipastikan berhasil.
+Jangan membuat commit atau push secara otomatis; pengguna melakukan operasi Git sendiri setelah menerima hasil build/test.

@@ -7,7 +7,7 @@ import { getRemoteMathQuestionsAsync } from "../services/referenceQuestionBank";
 import { useMateri } from "./MateriContext";
 import { workspaceApi } from "../services/workspaceApi";
 import { workspaceErrorMessage } from "../services/workspaceIntegrity";
-import { getToken } from "../services/apiClient";
+import { getToken, apiFetch } from "../services/apiClient";
 import { newRequestId } from "../services/sessionId";
 import { answersFromServer, clearDrafts, flushDrafts, pendingAnswers, queueDraft, timedCbtApi, type TimedCbt } from "../services/timedCbtApi";
 
@@ -17,6 +17,7 @@ interface QuizContextType {
   restoreError: string | null;
   draftError: string | null;
   syncDraft: () => Promise<void>;
+  startPrivateExam: (examId:string)=>Promise<SesiLatihan>;
   startTimedSession: (jumlahSoal: number, tingkat: SesiLatihan["tingkat"], source?: SesiLatihan) => Promise<SesiLatihan>;
   startSession: (
     mode: ModeLatihan,
@@ -57,7 +58,8 @@ function fromTimedServer(data: TimedCbt, ownerId: string): SesiLatihan {
   const started = Date.parse(data.mulaiAt);
   const deadline = data.berakhirAt ? Date.parse(data.berakhirAt) : undefined;
   const offset = Date.parse(data.serverTime) - Date.now();
-  const totalBenar = data.selesaiAt ? daftarSoal.filter(({ id, kunciJawabanIndex }) =>
+  const resultVisible=!data.ujianPrivatId||data.kunciDirilis===true;
+  const totalBenar = data.selesaiAt && resultVisible ? daftarSoal.filter(({ id, kunciJawabanIndex }) =>
     jawabanMap[id].selectedOpsiIndex === kunciJawabanIndex).length : 0;
 
   return {
@@ -65,6 +67,7 @@ function fromTimedServer(data: TimedCbt, ownerId: string): SesiLatihan {
     idSesi: `#CBT-${tingkat}-${id.slice(0, 8)}`,
     mode: data.mode ?? "BERWAKTU",
     serverBacked: true,
+    ujianPrivatId:data.ujianPrivatId,kunciDirilis:data.kunciDirilis,
     tingkat, mapel, subjek, daftarSoal, jawabanMap,
     waktuMulai: started,
     waktuBerakhir: deadline,
@@ -76,10 +79,10 @@ function fromTimedServer(data: TimedCbt, ownerId: string): SesiLatihan {
     totalDijawab: Object.values(jawabanMap).filter((answer) => answer.selectedOpsiIndex !== null).length,
     totalRagu: Object.values(jawabanMap).filter((answer) => answer.isRaguRagu).length,
     totalBenar,
-    totalSalah: data.selesaiAt ? daftarSoal.length - totalBenar : 0,
+    totalSalah: data.selesaiAt && resultVisible ? daftarSoal.length - totalBenar : 0,
     skor: Math.round((totalBenar / daftarSoal.length) * 100),
     streakBenar: 0,
-    xpDidapat: data.selesaiAt && !data.isAutoSubmitPelanggaran ? 50 + totalBenar * 30 : 0,
+    xpDidapat: data.selesaiAt && resultVisible && !data.ujianPrivatId && !data.isAutoSubmitPelanggaran ? 50 + totalBenar * 30 : 0,
     totalPelanggaran: data.totalPelanggaran,
     isAutoSubmitPelanggaran: data.isAutoSubmitPelanggaran,
   };
@@ -308,6 +311,13 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return session;
   };
 
+  const startPrivateExam=async(examId:string)=>{
+    const token=getToken();if(!siswaId||!token)throw new Error("Masuk sebagai siswa.");
+    const remote=await apiFetch<TimedCbt>(`/api/siswa/ujian-privat/${encodeURIComponent(examId)}/mulai`,{method:"PUT"});
+    if(siswaId!==studentRef.current||token!==getToken())throw new Error("Akun telah berubah.");
+    const session=fromTimedServer(remote,siswaId);setCurrentSession(session);return session;
+  };
+
   const startTimedSession: QuizContextType["startTimedSession"] = (jumlah, tingkat, source) =>
     startSession("BERWAKTU",jumlah,tingkat,source?.daftarSoal,source?.mapel,source?.subjek);
 
@@ -425,6 +435,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const restartSession = async (): Promise<SesiLatihan> => {
     if (!currentSession) throw new Error("Tidak ada sesi untuk diulang");
+    if(currentSession.ujianPrivatId)throw new Error("Ujian privat hanya dapat dikerjakan sekali.");
     if (currentSession.mode === "BERWAKTU") {
       return startTimedSession(currentSession.daftarSoal.length, currentSession.tingkat, currentSession);
     }
@@ -461,6 +472,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
         restoreError,
         draftError,
         syncDraft,
+        startPrivateExam,
         startTimedSession,
         startSession,
         startRemedialSession,

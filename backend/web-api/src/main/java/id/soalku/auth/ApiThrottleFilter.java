@@ -20,6 +20,7 @@ final class ApiThrottleFilter extends OncePerRequestFilter {
         String path=req.getRequestURI().substring(req.getContextPath().length()); String key=null;int max=0;
         // Do not trust arbitrary client-supplied X-Forwarded-For. Proxy clients share an address budget.
         if("/api/auth/login".equals(path)){key="login-address:"+req.getRemoteAddr();max=config.getLoginPerAddressMinute();}
+        else if(path.startsWith("/api/auth/password-reset/")){key="reset-address:"+req.getRemoteAddr();max=20;}
         else if("/api/auth/register".equals(path)){key="register-address:"+req.getRemoteAddr();max=config.getRegisterPerAddressMinute();}
         else if(path.equals("/api/ai/extract-materi")||path.equals("/api/mentor/soal/generate")||path.equals("/api/mentor/soal/revise")||path.matches("/api/materi/[^/]+/generate")) {
             if(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken auth){key="ai:"+auth.getName();max=config.getAiPerAccountMinute();}

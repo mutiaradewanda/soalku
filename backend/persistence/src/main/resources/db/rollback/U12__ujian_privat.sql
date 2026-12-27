@@ -1,0 +1,3 @@
+-- Intentionally preserve the private bank, unique attempt invariant and submitted sessions.
+-- Do NOT roll back to a backend that releases all CBT snapshots: it may reveal private keys.
+-- Disable access to private exams and keep this schema until a compatible fix is deployed.

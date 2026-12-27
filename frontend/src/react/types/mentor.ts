@@ -60,6 +60,7 @@ export interface SiswaBinaan {
   guruEmail?: string;
   guruId?: string;
   riwayatPengerjaan?: RiwayatPengerjaanSiswa[];
+  riwayatTerbatas?: boolean;
 }
 
 export interface KodeUndangan {

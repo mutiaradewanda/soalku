@@ -32,6 +32,8 @@ export interface JawabanUser {
 
 export interface SesiLatihan {
   syncId?: string;
+  ujianPrivatId?: string | null;
+  kunciDirilis?: boolean;
   serverBacked?: boolean;
   ownerId?: string;
   idSesi: string; // e.g. #CBT-BIO-8824

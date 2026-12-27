@@ -33,6 +33,7 @@ export interface SmaUser extends BaseUser {
 
 export interface GuruUser extends BaseUser {
   role: "guru";
+  guruVerifikasi?: "PENDING"|"LEGACY"|"VERIFIED"|"REJECTED"|null;
   nuptkOrNip: string;
   subject: string;
   email: string;

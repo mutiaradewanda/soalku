@@ -84,6 +84,8 @@ export const SessionResultPage: React.FC = () => {
     );
   }
 
+  if(currentSession.ujianPrivatId&&!currentSession.kunciDirilis)return <main className="min-h-screen flex items-center justify-center bg-[#FEFAF3] p-6"><div className="bg-white border rounded-3xl max-w-md p-6 space-y-4"><h1 className="text-2xl font-bold">Ujian telah dikumpulkan</h1><p>Jawaban telah disimpan. Nilai dan kunci jawaban hanya tersedia setelah guru menutup dan merilis ujian.</p><Link to="/ujian-privat" className="text-[#60795e] font-semibold">Kembali ke daftar ujian</Link></div></main>;
+
   const { totalBenar, totalSalah, totalRagu, totalDijawab, xpDidapat, daftarSoal, jawabanMap } =
     currentSession;
 
@@ -406,7 +408,7 @@ export const SessionResultPage: React.FC = () => {
             <span>Kembali ke Dasbor Siswa</span>
           </button>
 
-          {!isLulus ? (
+          {currentSession.ujianPrivatId?<Link to="/ujian-privat" className="font-semibold text-[#60795e]">Kembali ke daftar ujian</Link>:!isLulus ? (
             <button
               onClick={async () => {
                 try { await startRemedialSession(currentSession.tingkat, currentSession.daftarSoal[0]?.topik || currentSession.mapel); navigate("/latihan/quiz"); }

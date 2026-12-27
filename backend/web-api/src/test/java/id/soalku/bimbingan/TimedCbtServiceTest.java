@@ -43,7 +43,7 @@ class TimedCbtServiceTest {
         var row=(java.sql.ResultSet)Proxy.newProxyInstance(java.sql.ResultSet.class.getClassLoader(),new Class<?>[]{java.sql.ResultSet.class},(proxy,method,args)->{
             String col=(String)args[0];
             return switch(method.getName()) {
-                case "getObject" -> id;
+                case "getObject" -> col.equals("ujian_privat_id")?null:id;
                 case "getTimestamp" -> switch(col) {case "created_at" -> java.sql.Timestamp.from(now.minusSeconds(901));case "berakhir_at" -> java.sql.Timestamp.from(now.minusSeconds(1));case "selesai_at" -> null;default -> throw new AssertionError(col);};
                 case "getInt" -> 0;
                 case "getBoolean" -> false;

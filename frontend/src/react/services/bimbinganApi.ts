@@ -4,7 +4,7 @@ import { summarizeHistory, uniqueResults } from "./learningIntegrity";
 import { SesiLatihan } from "../types/quiz";
 
 export type Hasil = { tingkat: SiswaBinaan["tingkat"] } & Pick<RiwayatPengerjaanSiswa, "idSesi" | "tanggal" | "mapel" | "topik" | "mode" | "totalSoal" | "totalBenar" | "skor" | "rincianTopik" | "terverifikasi">;
-type Siswa = Pick<SiswaBinaan, "id" | "nama" | "kelas" | "tingkat"> & { riwayatPengerjaan: Hasil[]; catatanGuru?: string };
+type Siswa = Pick<SiswaBinaan, "id" | "nama" | "kelas" | "tingkat"> & { riwayatPengerjaan: Hasil[]; catatanGuru?: string; riwayatTerbatas?: boolean };
 export type Catatan = { guruId: string; namaGuru: string; catatan: string; diperbaruiAt: string };
 export const BIMBINGAN_CHANGED = "soalku:bimbingan-changed";
 export function notifyBimbinganChanged() { window.dispatchEvent(new Event(BIMBINGAN_CHANGED)); }
@@ -85,7 +85,8 @@ export async function kirimHasilTertunda(ownerId: string) {
 
 export const bimbinganApi = {
   undangan: () => semuaHalaman<KodeUndangan>("/api/mentor/bimbingan/undangan"),
-  siswa: () => semuaHalaman<Siswa>("/api/mentor/bimbingan/siswa"),
+  siswa: (page=0) => apiFetch<Siswa[]>(`/api/mentor/bimbingan/siswa?page=${page}`),
+  riwayatGuru: (id:string,page:number) => apiFetch<Hasil[]>(`/api/mentor/bimbingan/siswa/${encodeURIComponent(id)}/riwayat?page=${page}`),
   guru: () => semuaHalaman<KodeUndangan>("/api/siswa/bimbingan/guru"),
   buat: (body: BuatTiket) => apiFetch<KodeUndangan>("/api/mentor/bimbingan/undangan", {
     method: "POST",
@@ -106,15 +107,17 @@ export const bimbinganApi = {
   hasil: simpanHasil,
 };
 
-export function keSiswaBinaan(siswa: Siswa): SiswaBinaan {
-  const riwayatPengerjaan: RiwayatPengerjaanSiswa[] = uniqueResults(siswa.riwayatPengerjaan).map((hasil) => ({
+export function keRiwayat(rows:Hasil[]):RiwayatPengerjaanSiswa[] {return uniqueResults(rows).map((hasil) => ({
     ...hasil,
     id: hasil.idSesi,
     tanggal: new Date(hasil.tanggal).toLocaleDateString("id-ID"),
     totalSalah: hasil.totalSoal - hasil.totalBenar,
     akurasi: hasil.skor,
     status: hasil.skor >= 70 ? "Lulus" : "Remedial",
-  }));
+  }));}
+
+export function keSiswaBinaan(siswa: Siswa): SiswaBinaan {
+  const riwayatPengerjaan=keRiwayat(siswa.riwayatPengerjaan);
   const terakhir = riwayatPengerjaan[0];
   const summary = summarizeHistory(riwayatPengerjaan);
   return {

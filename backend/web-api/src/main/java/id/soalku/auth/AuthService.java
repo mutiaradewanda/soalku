@@ -59,7 +59,7 @@ public class AuthService {
         if (request.role() == Role.MENTOR && request.kodeUndangan() != null && !request.kodeUndangan().isBlank()) {
             invitation = invitations.findForRegistration(request.kodeUndangan().strip()).orElseThrow(AuthService::invalidInvitation);
             boolean mentorIssuer = users.findById(invitation.getDibuatOleh())
-                    .map(user -> user.getRole() == Role.MENTOR).orElse(false);
+                    .map(user -> user.getRole() == Role.MENTOR && TeacherAccess.allowed(user.getGuruVerifikasi())).orElse(false);
             if (!mentorIssuer || !invitation.isUsableAt(clock.instant())) throw invalidInvitation();
         }
 
@@ -93,7 +93,7 @@ public class AuthService {
             throw new AuthFailure(HttpStatus.FORBIDDEN, "PORTAL_MISMATCH",
                     "Akun ini terdaftar di portal " + portal.label + ". Pilih portal tersebut untuk masuk.");
         }
-        var response = tokens.issue(account.getId(), account.getRole());
+        var response = tokens.issue(account.getId(), account.getRole(), account.getTokenVersion());
         log.atInfo().addKeyValue("event", "auth.login").addKeyValue("user_id", account.getId()).log("Login succeeded");
         return response;
     }
@@ -111,7 +111,8 @@ public class AuthService {
     public UserResponse saveProfile(long userId, ProfileService.Profile profile) {
         var user=users.findById(userId).orElseThrow(()->new AuthFailure(HttpStatus.UNAUTHORIZED,"INVALID_ACCOUNT","Akun tidak tersedia."));
         portalOf(user);
-        return UserResponse.from(user, profiles.save(user, profile));
+        var saved=profiles.save(user, profile);
+        return UserResponse.from(user,saved);
     }
 
     private static String normalizeEmail(String email) { return email.strip().toLowerCase(Locale.ROOT); }

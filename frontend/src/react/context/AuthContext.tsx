@@ -20,7 +20,7 @@ function matchingLegacy(account:BackendUserResponse):AuthUser|undefined {return 
 function profileFromAccount(account:BackendUserResponse,token:string):AuthUser {
   const role=accountRole(account);if(!role)throw new Error("Jenjang akun belum ditetapkan.");const p=account.profil;
   const base={id:String(account.id),name:account.nama,token,portalVerified:true,profileComplete:Boolean(p)};
-  if(role==="guru")return {...base,role,nuptkOrNip:p?.identitas||"",subject:p?.mapel||"Guru Pembimbing",email:account.email,jenjang:p?.jenjang||"SD",isWaliKelas:p?.waliKelas,kelasWali:p?.kelasWali,isGuruMapel:p?.guruMapel,mapelAjar:p?.mapelAjar};
+  if(role==="guru")return {...base,role,guruVerifikasi:account.guruVerifikasi,nuptkOrNip:p?.identitas||"",subject:p?.mapel||"Guru Pembimbing",email:account.email,jenjang:p?.jenjang||"SD",isWaliKelas:p?.waliKelas,kelasWali:p?.kelasWali,isGuruMapel:p?.guruMapel,mapelAjar:p?.mapelAjar};
   const student={...base,nisn:p?.identitas||"",grade:p?.kelas|| (role==="sd"?"Kelas 4 SD":role==="smp"?"Kelas 8 SMP":"Kelas 10 SMA")};
   return role==="sd"?{...student,role,parentName:p?.namaOrtu||""}:{...student,role,contact:p?.kontak||account.email};
 }

@@ -6,6 +6,8 @@ type SessionSource = Pick<SesiLatihan, "tingkat" | "mapel" | "subjek" | "daftarS
 
 export type TimedCbt = SessionSource & {
   id: string;
+  ujianPrivatId?: string | null;
+  kunciDirilis?: boolean;
   mulaiAt: string;
   berakhirAt: string | null;
   serverTime: string;

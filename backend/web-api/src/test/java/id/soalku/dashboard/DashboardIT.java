@@ -57,6 +57,7 @@ class DashboardIT {
         jdbc.execute("TRUNCATE TABLE "+SCHEMA+".pengguna CASCADE");
         aId=person("Siswa A",Role.SISWA);bId=person("Siswa B",Role.SISWA);emptyId=person("Belum latihan",Role.SISWA);
         mentorId=person("Mentor A",Role.MENTOR);otherMentorId=person("Mentor B",Role.MENTOR);
+        jdbc.update("UPDATE pengguna SET guru_verifikasi='LEGACY' WHERE role='MENTOR'");
         a=tokens.issue(aId,Role.SISWA).accessToken();b=tokens.issue(bId,Role.SISWA).accessToken();empty=tokens.issue(emptyId,Role.SISWA).accessToken();
         mentor=tokens.issue(mentorId,Role.MENTOR).accessToken();otherMentor=tokens.issue(otherMentorId,Role.MENTOR).accessToken();
         Long aSection=section(aId),aSection2=section(aId),bSection=section(bId);
@@ -142,8 +143,8 @@ class DashboardIT {
         assertEquals(403,request("/api/mentor/dashboard",a).getResponse().getStatus());assertEquals(403,request("/api/dashboard/siswa",mentor).getResponse().getStatus());
     }
     @Test void staleJwtRolesAreRejectedUsingCurrentDatabaseRole() throws Exception {
-        jdbc.update("UPDATE "+SCHEMA+".pengguna SET role='MENTOR' WHERE id=?",aId);assertEquals(403,request("/api/dashboard/siswa",a).getResponse().getStatus());
-        jdbc.update("UPDATE "+SCHEMA+".pengguna SET role='SISWA' WHERE id=?",mentorId);assertEquals(403,request("/api/mentor/dashboard",mentor).getResponse().getStatus());
+        jdbc.update("UPDATE "+SCHEMA+".pengguna SET role='MENTOR' WHERE id=?",aId);assertEquals(401,request("/api/dashboard/siswa",a).getResponse().getStatus());
+        jdbc.update("UPDATE "+SCHEMA+".pengguna SET role='SISWA' WHERE id=?",mentorId);assertEquals(401,request("/api/mentor/dashboard",mentor).getResponse().getStatus());
     }
     @Test void paginationBoundsAreExplicitForEveryList() throws Exception {
         for(String query:List.of("?page=-1","?size=0","?size=101","?page=2147483647","?page=abc")) assertEquals(400,request("/api/dashboard/siswa"+query,a).getResponse().getStatus());

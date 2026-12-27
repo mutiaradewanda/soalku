@@ -23,6 +23,15 @@ public class ProfileService {
     }
     public Profile save(PenggunaEntity user, Profile p) {
         boolean mentor = user.getRole()==Role.MENTOR;
+        if(mentor) {
+            // Serialize profile edits with the review operator transaction.
+            String status=jdbc.queryForObject("SELECT guru_verifikasi FROM pengguna WHERE id=? FOR UPDATE",String.class,user.getId());
+            if("VERIFIED".equals(status)) {
+                Profile previous=get(user.getId());
+                if(previous==null||!java.util.Objects.equals(clean(previous.identitas()),clean(p.identitas())))
+                    throw new AuthFailure(HttpStatus.CONFLICT,"VERIFIED_IDENTITY_LOCKED","Hubungi pengelola untuk mengubah identitas guru terverifikasi.");
+            }
+        }
         String level = mentor ? p.jenjang() : user.getJenjangSiswa().name();
         if(level==null || !level.matches(mentor?"SD|SMP|SMA|SEMUA":"SD|SMP|SMA") || (!mentor && p.jenjang()!=null && !level.equals(p.jenjang())))
             throw new AuthFailure(HttpStatus.BAD_REQUEST,"INVALID_PROFILE","Jenjang profil tidak sesuai akun.");

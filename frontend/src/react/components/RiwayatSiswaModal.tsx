@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { SiswaBinaan } from "../types/mentor";
+import {bimbinganApi,keRiwayat} from "../services/bimbinganApi";
+import { SiswaBinaan, type RiwayatPengerjaanSiswa } from "../types/mentor";
 import {
   X,
   BookOpen,
@@ -32,6 +33,7 @@ export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
   const [catatanSaved, setCatatanSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [older,setOlder]=useState<RiwayatPengerjaanSiswa[]>([]);const [morePage,setMorePage]=useState(1);const [hasOlder,setHasOlder]=useState(false);const [historyLoading,setHistoryLoading]=useState(false);const [historyError,setHistoryError]=useState("");
   const [filterMapelModal, setFilterMapelModal] = useState<string>("SEMUA");
 
   React.useEffect(() => {
@@ -43,13 +45,18 @@ export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
     }
   }, [siswa]);
 
+  React.useEffect(() => {
+    setOlder([]); setMorePage(1); setHasOlder(!!siswa?.riwayatTerbatas); setHistoryError("");
+  }, [siswa?.id, siswa?.riwayatTerbatas]);
+
   if (!isOpen || !siswa) return null;
 
   const isRemedial = siswa.statusRemedial === "Perlu Remedial";
   const isBimbingan = siswa.statusRemedial === "Bimbingan";
   const isTuntas = siswa.statusRemedial === "Tuntas";
 
-  const riwayatList = siswa.riwayatPengerjaan || [];
+  const riwayatList = [...(siswa.riwayatPengerjaan||[]),...older.filter(row=>!(siswa.riwayatPengerjaan||[]).some(r=>r.idSesi===row.idSesi))];
+  const loadOlder=async()=>{if(historyLoading)return;setHistoryLoading(true);setHistoryError("");try{const batch=await bimbinganApi.riwayatGuru(siswa.id,morePage);setOlder(prev=>Array.from(new Map([...prev,...keRiwayat(batch)].map(row=>[row.idSesi,row])).values()));setMorePage(p=>p+1);setHasOlder(batch.length===50);}catch(e){setHistoryError(e instanceof Error?e.message:"Riwayat belum dapat dimuat.");}finally{setHistoryLoading(false);}};
 
   const cleanTopicDisplay = (topik: string) => {
     if (!topik) return "Belum ada riwayat";
@@ -193,6 +200,9 @@ export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
               )}
             </div>
 
+            {siswa.riwayatTerbatas&&<p className="text-xs text-slate-500">Ringkasan berdasarkan 50 sesi terbaru. Muat riwayat lama untuk melihat sesi lainnya.</p>}
+            {hasOlder&&<button onClick={()=>void loadOlder()} disabled={historyLoading} className="text-xs font-semibold text-[#60795e]">{historyLoading?"Memuat…":"Muat riwayat lebih lama"}</button>}
+            {historyError&&<p role="alert" className="text-xs text-rose-700">{historyError}</p>}
             {filteredRiwayat.length === 0 ? (
               <div className="p-6 text-center rounded-2xl bg-[#FEFAF3] border border-dashed border-[#B8CFB3] space-y-2">
                 <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />

@@ -81,6 +81,18 @@ class SessionMigrationIT {
                 assertEquals(1,integrity.migrate().migrationsExecuted);assertEquals(0,integrity.migrate().migrationsExecuted);
                 try(var rs=c.createStatement().executeQuery("SELECT count(*) FROM sesi_cbt_berwaktu WHERE sumber_tepercaya")){assertTrue(rs.next());assertEquals(0,rs.getInt(1));}
                 try(var rs=c.createStatement().executeQuery("SELECT count(*) FROM sesi_cbt_berwaktu")){assertTrue(rs.next());assertEquals(2,rs.getInt(1));}
+                execute(c,"INSERT INTO pengguna(id,nama,email,password_hash,role) VALUES (2,'Mentor lama','mentor-old@example.test','fixture','MENTOR')");
+                var accountSecurity=Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration").configuration(Map.of("flyway.postgresql.transactional.lock","false")).target("11").load();
+                assertEquals(1,accountSecurity.migrate().migrationsExecuted);assertEquals(0,accountSecurity.migrate().migrationsExecuted);
+                execute(c,"INSERT INTO pengguna(id,nama,email,password_hash,role) VALUES (3,'Mentor baru','mentor-new@example.test','fixture','MENTOR')");
+                try(var rs=c.createStatement().executeQuery("SELECT guru_verifikasi FROM pengguna WHERE id IN(2,3) ORDER BY id")){assertTrue(rs.next());assertEquals("LEGACY",rs.getString(1));assertTrue(rs.next());assertEquals("PENDING",rs.getString(1));}
+                var exams=Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration").configuration(Map.of("flyway.postgresql.transactional.lock","false")).target("12").load();
+                assertEquals(1,exams.migrate().migrationsExecuted);assertEquals(0,exams.migrate().migrationsExecuted);
+                execute(c,"INSERT INTO ujian_privat(id,guru_id,tingkat,mapel,topik,judul,daftar_soal,durasi_menit,mulai_at,tutup_at) VALUES ('11111111-1111-1111-1111-111111111111',2,'SMA','Matematika','Aljabar','Test','[{}]',15,now(),now()+interval '1 hour')");
+                execute(c,"UPDATE sesi_cbt_berwaktu SET ujian_privat_id='11111111-1111-1111-1111-111111111111' WHERE selesai_at IS NOT NULL");
+                rejected(c,"23505","UPDATE sesi_cbt_berwaktu SET ujian_privat_id='11111111-1111-1111-1111-111111111111' WHERE selesai_at IS NULL");
+                try(var rs=c.createStatement().executeQuery("SELECT count(*) FROM sesi_cbt_berwaktu")){assertTrue(rs.next());assertEquals(2,rs.getInt(1));}
+
 
             }finally{execute(c,"DROP SCHEMA "+schema+" CASCADE");}
         }

@@ -36,6 +36,7 @@ export interface BackendUserResponse {
   role: "SISWA" | "MENTOR";
   jenjangSiswa: BackendStudentLevel | null;
   profil?: BackendProfile | null;
+  guruVerifikasi?: "PENDING"|"LEGACY"|"VERIFIED"|"REJECTED"|null;
 }
 
 export const authApi = {
@@ -62,6 +63,10 @@ export const authApi = {
 
   async profile(profil: BackendProfile, token?: string): Promise<BackendUserResponse> {
     return apiFetch("/api/auth/me/profile", {method:"PUT", body:JSON.stringify(profil), headers:token?{Authorization:`Bearer ${token}`}:undefined});
+  },
+
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    return apiFetch<void>("/api/auth/me/password", {method:"PUT", body:JSON.stringify({currentPassword,newPassword})});
   },
 
   logout(): void {
