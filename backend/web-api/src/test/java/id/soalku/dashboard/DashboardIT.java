@@ -14,12 +14,17 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.*;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @SpringBootTest @AutoConfigureMockMvc @ActiveProfiles("test") @Import(CountingSql.Config.class)
 class DashboardIT {
@@ -177,7 +182,9 @@ class DashboardIT {
         CountingSql.start();List<String> larger;
         try { assertEquals(20,mentor("?reviewSize=1&siswaSize=2").path("totalSiswa").asLong()); } finally { larger=CountingSql.stop(); }
         assertEquals(1,first.stream().filter(sql->sql.stripLeading().toLowerCase(Locale.ROOT).startsWith("with page_users")).count());
-        assertEquals(first.size(),larger.size());assertTrue(larger.size()<=7,"Unexpected read queries: "+larger.size());
+        assertEquals(first.size(),larger.size());
+        assertReadBudget(first,7);
+        assertReadBudget(larger,7);
     }
     @Test void studentReadQueryCountDoesNotGrowWithSessionHistory() throws Exception {
         CountingSql.start();List<String> first;
@@ -185,7 +192,21 @@ class DashboardIT {
         for(int n=0;n<20;n++) jdbc.update("INSERT INTO "+SCHEMA+".sesi_latihan(siswa_id,mode) VALUES (?,'ACAK')",aId);
         CountingSql.start();List<String> larger;
         try { assertEquals(23,own(a,"?size=1").path("riwayat").path("totalElements").asLong()); } finally { larger=CountingSql.stop(); }
-        assertEquals(first.size(),larger.size());assertTrue(larger.size()<=3,"Unexpected read queries: "+larger.size());
+        assertEquals(first.size(),larger.size());
+        assertReadBudget(first,3);
+        assertReadBudget(larger,3);
+    }
+    private static void assertReadBudget(List<String> reads,int dashboardBudget) {
+        // V11+ must read the live account state, even for a legacy JWT with no
+        // session ID. Count that single security read separately rather than
+        // weakening the original dashboard-query budget or removing validation.
+        long authReads=reads.stream()
+                .map(sql->sql.strip().replaceAll("\\s+"," ").toLowerCase(Locale.ROOT))
+                .filter("select role,token_version from pengguna where id=?"::equals)
+                .count();
+        assertEquals(1,authReads,"Expected one live account validation per dashboard request");
+        assertTrue(reads.size()-authReads<=dashboardBudget,
+                "Unexpected dashboard read queries: "+(reads.size()-authReads)+" (total "+reads.size()+")");
     }
     @Test void emptyPagesPreserveTotalsAndEmptyReviewQueueDoesNotHideStudents() throws Exception {
         var own=own(a,"?page=99&size=1").path("riwayat");assertTrue(own.path("content").isEmpty());assertEquals(3,own.path("totalElements").asLong());
@@ -221,34 +242,92 @@ class DashboardIT {
         assertEquals(3,result.path("riwayat").path("content").size());assertEquals(3,result.path("riwayat").path("totalElements").asLong());
         assertEquals(4,jdbc.queryForObject("SELECT count(*) FROM "+SCHEMA+".sesi_latihan WHERE siswa_id=?",Long.class,aId));
     }
-    @Test void classInvitationAndBrowserResultAreSharedOnlyWithTheLinkedMentor() throws Exception {
-        var invite = http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                .post("/api/mentor/bimbingan/undangan").header("Authorization","Bearer "+mentor)
-                .contentType("application/json").content("""
+    @Test void classInvitationAndServerResultAreSharedOnlyWithTheLinkedMentor() throws Exception {
+        // Unlike the older dashboard fixtures, the workspace/CBT routes require
+        // a registered level. Align the mocked clock with PostgreSQL because
+        // reports must occur AFTER the teacher-student relationship is created.
+        jdbc.update("UPDATE pengguna SET jenjang_siswa='SMA' WHERE id=?",aId);
+        jdbc.update("INSERT INTO profil_pengguna(pengguna_id,jenis,jenjang,kelas) VALUES (?,'SISWA','SMA','Kelas 10 SMA')",aId);
+        Instant beforeLink=databaseTime();
+        when(clock.instant()).thenReturn(beforeLink);
+        a=tokens.issue(aId,Role.SISWA).accessToken();
+        mentor=tokens.issue(mentorId,Role.MENTOR).accessToken();
+        otherMentor=tokens.issue(otherMentorId,Role.MENTOR).accessToken();
+
+        var invite = http.perform(post("/api/mentor/bimbingan/undangan").header("Authorization","Bearer "+mentor)
+                .contentType(MediaType.APPLICATION_JSON).content("""
                 {"targetTingkat":"SMA","tipeTiket":"WALI_KELAS","kelasTiket":"Kelas 10"}
-                """)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isCreated())
+                """)).andExpect(status().isCreated())
                 .andReturn();
         String code = json.readTree(invite.getResponse().getContentAsString()).get("kode").asText();
         for (int i = 0; i < 2; i++) {
-            http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                    .post("/api/siswa/bimbingan/hubungkan").header("Authorization","Bearer "+a)
-                    .contentType("application/json").content("""
+            http.perform(post("/api/siswa/bimbingan/hubungkan").header("Authorization","Bearer "+a)
+                    .contentType(MediaType.APPLICATION_JSON).content("""
                     {"kode":"%s","tingkat":"SMA","kelas":"Kelas 10 SMA"}
                     """.formatted(code)))
-                    .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
-            http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
-                    .put("/api/siswa/bimbingan/hasil/qa-session").header("Authorization","Bearer "+a)
-                    .contentType("application/json").content("""
-                    {"tingkat":"SMA","mode":"BERWAKTU","mapel":"Matematika","topik":"Aljabar","totalSoal":5,"totalBenar":4}
-                    """)).andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isNoContent());
+                    .andExpect(status().isOk());
         }
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM relasi_bimbingan WHERE siswa_id=?",Integer.class,aId));
+        Instant afterLink=databaseTime();
+        when(clock.instant()).thenReturn(afterLink);
+
+        // Supply approved teacher-bank questions, not invented client scores.
+        // The persisted answer is A for each fixture. A forged browser key B
+        // must not affect the server's grading (four A choices and one B = 80).
+        var payload=json.createObjectNode().put("tingkat","SMA").put("mapel","Matematika")
+                .put("subjek","Aljabar").put("mode","BERWAKTU");
+        var questions=payload.putArray("daftarSoal");
+        for(int n=1;n<=5;n++) {
+            var q=questions.addObject().put("id",n).put("tingkat","SMA").put("bagianMateriId",1)
+                    .put("topik","Aljabar").put("pertanyaan","x + "+n+" = "+(n+2)+". Berapa x?")
+                    .put("kunciJawabanIndex",1).put("pembahasan","x = 2.").put("kesulitan","MUDAH");
+            var options=q.putArray("opsi");
+            for(int i=0;i<4;i++)options.addObject().put("label",String.valueOf((char)('A'+i)))
+                    .put("teks",Integer.toString(i+2));
+            var stored=q.deepCopy();
+            stored.remove("kunciJawabanIndex");
+            stored.put("tingkatKesulitan","MUDAH");
+            var storedOptions=stored.withArray("opsi");
+            for(int i=0;i<storedOptions.size();i++)
+                ((com.fasterxml.jackson.databind.node.ObjectNode)storedOptions.get(i)).put("isBenar",i==0);
+            jdbc.update("""
+                    INSERT INTO bank_soal_guru(guru_id,id,tingkat,mapel,topik,isi,status_review,direview_at)
+                    VALUES (?,?,'SMA','Matematika','Aljabar',CAST(? AS jsonb),'DISETUJUI',CURRENT_TIMESTAMP)
+                    """,mentorId,n,stored.toString());
+        }
+        UUID id=UUID.randomUUID();
+        String cbt="/api/latihan/cbt-berwaktu/"+id;
+        String report="/api/siswa/bimbingan/hasil/"+id;
+        String forged="""
+                {"tingkat":"SMA","mode":"BERWAKTU","mapel":"Matematika","topik":"Aljabar","totalSoal":5,"totalBenar":5}
+                """;
+        http.perform(put(report).header("Authorization","Bearer "+a).contentType(MediaType.APPLICATION_JSON)
+                .content(forged)).andExpect(status().isBadRequest());
+        http.perform(put(cbt).header("Authorization","Bearer "+a).contentType(MediaType.APPLICATION_JSON)
+                .content(payload.toString())).andExpect(status().isOk());
+        for(int n=1;n<=5;n++)http.perform(put(cbt+"/jawaban/"+n).header("Authorization","Bearer "+a)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"selectedOpsiIndex\":"+(n==5?1:0)+"}"))
+                .andExpect(status().isNoContent());
+        for(int i=0;i<2;i++)http.perform(put(cbt+"/selesai").header("Authorization","Bearer "+a)
+                .contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isOk());
+        http.perform(put(report).header("Authorization","Bearer "+a).contentType(MediaType.APPLICATION_JSON)
+                .content(forged)).andExpect(status().isBadRequest());
+
         http.perform(get("/api/mentor/bimbingan/siswa").header("Authorization","Bearer "+mentor))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].riwayatPengerjaan.length()").value(1))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].riwayatPengerjaan[0].skor").value(80));
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].riwayatPengerjaan.length()").value(1))
+                .andExpect(jsonPath("$[0].riwayatPengerjaan[0].idSesi").value(id.toString()))
+                .andExpect(jsonPath("$[0].riwayatPengerjaan[0].totalSoal").value(5))
+                .andExpect(jsonPath("$[0].riwayatPengerjaan[0].totalBenar").value(4))
+                .andExpect(jsonPath("$[0].riwayatPengerjaan[0].skor").value(80))
+                .andExpect(jsonPath("$[0].riwayatPengerjaan[0].terverifikasi").value(true));
         http.perform(get("/api/mentor/bimbingan/siswa").header("Authorization","Bearer "+otherMentor))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.length()").value(0));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
         http.perform(get("/api/mentor/bimbingan/siswa").header("Authorization","Bearer "+a))
-                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+                .andExpect(status().isForbidden());
     }
 
+    private Instant databaseTime() {
+        return jdbc.queryForObject("SELECT clock_timestamp()",(rs,n)->rs.getTimestamp(1).toInstant());
+    }
 }

@@ -483,7 +483,7 @@ mvn -pl web-api -am package
 java -jar web-api/target/web-api-0.0.1-SNAPSHOT.jar
 ```
 
-Konfigurasi tambahan: `GEMINI_MODEL` (default `gemini-3.8-flash`),
+Konfigurasi tambahan: `GEMINI_MODEL` (default `gemini-3.1-flash-lite`),
 `GEMINI_TIMEOUT` (default `20s`, rentang 100 ms–30 s), dan
 `GEMINI_QUESTIONS_PER_SECTION` (default 5, rentang 1–10). Key kosong tidak
 menghalangi upload/register/login; generate bagian yang belum selesai akan
@@ -913,7 +913,9 @@ dikendalikan. Test mencakup isolasi dua SISWA, batas role/token, role yang dicab
 agregat anti-duplikasi, status/deadline, siswa baru, sesi lama, dua pagination,
 tie ordering, halaman kosong, tidak bocornya data privat, dan timeout yang aman
 di-retry. Pengukur JDBC tanpa mock query membuktikan read query tetap konstan:
-maksimal 3 untuk dashboard SISWA dan 7 untuk MENTOR (tidak termasuk SET timeout),
+maksimal 3 untuk data dashboard SISWA dan 7 untuk data MENTOR, ditambah satu
+query validasi akun/token aktif untuk JWT tanpa ID sesi (total 4 dan 8,
+tidak termasuk SET timeout),
 saat jumlah sesi atau siswa bertambah. Test transaksi lain yang commit tepat
 di antara query ringkasan/riwayat memastikan hasil dashboard tetap konsisten.
 Jalankan `mvn -Ppostgres-it clean install` dengan database lokal `*_test`.

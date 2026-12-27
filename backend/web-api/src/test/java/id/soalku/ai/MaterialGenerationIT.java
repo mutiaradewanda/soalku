@@ -37,6 +37,9 @@ class MaterialGenerationIT {
     private static final String SCHEMA="soalku_it_ai_"+UUID.randomUUID().toString().replace("-","");
     private static final Path ROOT=Path.of("target","generation-it-"+UUID.randomUUID()).toAbsolutePath();
     private static final ObjectMapper JSON=new ObjectMapper();
+    // Integration tests own both ends of the HTTP contract. Production model
+    // upgrades must not silently change the local fixture's request URL.
+    private static final String TEST_MODEL="gemini-integration-fixture";
     private static final byte[] JWT_KEY=new byte[32];
     private static final AtomicInteger CALLS=new AtomicInteger();
     private static final AtomicInteger FAIL_ON=new AtomicInteger();
@@ -56,7 +59,7 @@ class MaterialGenerationIT {
     private static HttpServer startServer() {
         try {
             var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);server.setExecutor(SERVER_THREADS);
-            server.createContext("/v1beta/models/gemini-3.8-flash:generateContent",exchange -> {
+            server.createContext("/v1beta/models/"+TEST_MODEL+":generateContent",exchange -> {
                 int number=CALLS.incrementAndGet();var request=JSON.readTree(exchange.getRequestBody().readNBytes(16*1024*1024));
                 int status=number==FAIL_ON.get() ? 429 : 200;
                 var schema=request.path("generationConfig").path("responseFormat").path("text").path("schema");
@@ -93,6 +96,7 @@ class MaterialGenerationIT {
         properties.add("soalku.jwt.secret",() -> Base64.getEncoder().encodeToString(JWT_KEY));
         properties.add("soalku.storage.root",ROOT::toString);
         properties.add("soalku.gemini.api-key",() -> "integration-test-key-only");
+        properties.add("soalku.gemini.model",() -> TEST_MODEL);
         properties.add("soalku.gemini.base-url",() -> "http://127.0.0.1:"+API.getAddress().getPort()+"/v1beta/");
         properties.add("soalku.gemini.timeout",() -> "1s");
         properties.add("soalku.gemini.questions-per-section",() -> "2");
