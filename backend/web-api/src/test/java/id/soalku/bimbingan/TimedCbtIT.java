@@ -59,6 +59,7 @@ class TimedCbtIT {
     @Autowired ObjectMapper json;
     @MockitoBean Clock clock;
     private long studentId;
+    private long otherStudentId;
     private String student;
     private String otherStudent;
     private String mentor;
@@ -100,7 +101,8 @@ class TimedCbtIT {
         when(clock.instant()).thenReturn(start);
         studentId = account(Role.SISWA);
         student = jwt.issue(studentId, Role.SISWA).accessToken();
-        otherStudent = jwt.issue(account(Role.SISWA), Role.SISWA).accessToken();
+        otherStudentId = account(Role.SISWA);
+        otherStudent = jwt.issue(otherStudentId, Role.SISWA).accessToken();
         mentor = jwt.issue(account(Role.MENTOR), Role.MENTOR).accessToken();
         // The production dataset is provisioned separately; this tiny fixture is in the isolated test schema only.
         jdbc.execute("CREATE TABLE IF NOT EXISTS dataset_soal(id text PRIMARY KEY,status text NOT NULL,payload jsonb NOT NULL)");
@@ -227,6 +229,9 @@ class TimedCbtIT {
         assertEquals(first.toString(),body(read("/aktif",student,200)).path("id").asText());
         write("/"+first+"/selesai",student,"{}",200);
         assertEquals(1,body(read("/kelemahan",student,200)).size());
+        // The simulated hour expired the control student's token too. Keep the
+        // isolation assertion authenticated, without relaxing the token TTL.
+        otherStudent=jwt.issue(otherStudentId,Role.SISWA).accessToken();
         assertEquals(0,body(read("/kelemahan",otherStudent,200)).size());
         UUID second=UUID.randomUUID();
         write("/"+second,student,payload,200);
