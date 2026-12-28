@@ -72,6 +72,12 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-failsafe-plugin</artifactId>
+                        <configuration>
+                            <systemPropertyVariables>
+                                <!-- Retired schema-specific contexts must release their pools. -->
+                                <spring.test.context.cache.maxSize>2</spring.test.context.cache.maxSize>
+                            </systemPropertyVariables>
+                        </configuration>
                         <executions>
                             <execution>
                                 <goals>
