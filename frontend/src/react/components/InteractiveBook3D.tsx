@@ -365,12 +365,14 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
 
     // Animation loop
     let rafId = 0;
-    const clock = new THREE.Clock();
+    const timer = new THREE.Timer();
+    timer.connect(document);
 
     const animate = () => {
       rafId = requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const t = clock.elapsedTime;
+      timer.update();
+      const dt = Math.min(timer.getDelta(), 0.05);
+      const t = timer.getElapsed();
       const targetCount = targetFlippedRef.current;
       const isOpen = targetCount > 0;
 
@@ -421,6 +423,7 @@ export const InteractiveBook3D: React.FC<InteractiveBook3DProps> = ({ onStartCli
 
     return () => {
       cancelAnimationFrame(rafId);
+      timer.dispose();
       resizeObs.disconnect();
       canvas.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("pointermove", onPointerMove);

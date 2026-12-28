@@ -1,9 +1,11 @@
 const gatewayPath = "/api/soalku-gateway";
 const pathParameter = "__soalku_api_path";
 
-function errorResponse(status, code, message) {
+function errorResponse(status, code, message, retryAfter = null) {
+  const headers = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" };
+  if (retryAfter) headers["Retry-After"] = retryAfter;
   return Response.json({ code, message }, {
-    status, headers: { "Cache-Control": "no-store" },
+    status, headers,
   });
 }
 
@@ -78,7 +80,16 @@ export default {
       if (upstream.status >= 300 && upstream.status < 400) {
         return errorResponse(502, "INVALID_BACKEND_RESPONSE", "Pengalihan dari backend SoalKu tidak didukung.");
       }
-      const responseHeaders = new Headers({ "Cache-Control": "no-store" });
+      // The API returns JSON or binary files, never HTML. A sleeping upstream
+      // may return a branded loading page (even with HTTP 200). Treat it as
+      // unavailable, not as an authenticated response or same-origin document.
+      const mediaType = (upstream.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+      if (mediaType === "text/html" || mediaType === "application/xhtml+xml") {
+        void upstream.body?.cancel().catch(() => {});
+        const status = upstream.status >= 500 ? upstream.status : 502;
+        return errorResponse(status, "BACKEND_UNAVAILABLE", "Server SoalKu belum siap atau tidak dapat dihubungi. Coba lagi nanti.", upstream.headers.get("retry-after"));
+      }
+      const responseHeaders = new Headers({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
       for (const name of ["content-type", "content-disposition", "retry-after", "www-authenticate"]) {
         const value = upstream.headers.get(name);
         if (value) responseHeaders.set(name, value);

@@ -462,9 +462,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         placeholder={
                           role === "sd"
                             ? "Contoh: 0012345678"
-                            : role === "smp"
-                              ? "nama@sekolah.sch.id atau 10 digit NISN"
-                              : "nama.guru@sekolah.sch.id atau NIP"
+                            : role === "guru"
+                              ? "nama.guru@sekolah.sch.id atau NIP"
+                              : "nama@sekolah.sch.id atau 10 digit NISN"
                         }
                         className={`w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
                       />
