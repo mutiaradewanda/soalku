@@ -45,6 +45,7 @@ export interface BackendUserResponse {
   role: "SISWA" | "MENTOR";
   jenjangSiswa: BackendStudentLevel | null;
   profil?: BackendProfile | null;
+  avatarDataUrl?: string | null;
   guruVerifikasi?: "PENDING"|"LEGACY"|"VERIFIED"|"REJECTED"|null;
 }
 
@@ -77,6 +78,19 @@ export const authApi = {
 
   async profile(profil: BackendProfile, token?: string): Promise<BackendUserResponse> {
     return apiFetch("/api/auth/me/profile", {method:"PUT", body:JSON.stringify(profil), headers:token?{Authorization:`Bearer ${token}`}:undefined});
+  },
+
+  async saveAvatar(dataUrl: string, token: string, legacyImport = false): Promise<{avatarDataUrl: string}> {
+    const result = await apiFetch<{avatarDataUrl: string}>("/api/auth/me/avatar", {
+      method:"PUT", body:JSON.stringify(legacyImport ? {dataUrl,legacyImport:true} : {dataUrl}), headers:{Authorization:`Bearer ${token}`},
+    });
+    if (typeof result?.avatarDataUrl !== "string" || !result.avatarDataUrl.startsWith("data:image/jpeg;base64,"))
+      throw new ApiError("Respons foto profil tidak valid.", 502, "INVALID_API_RESPONSE");
+    return result;
+  },
+
+  async deleteAvatar(token: string): Promise<void> {
+    await apiFetch<void>("/api/auth/me/avatar", {method:"DELETE", headers:{Authorization:`Bearer ${token}`}});
   },
 
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {

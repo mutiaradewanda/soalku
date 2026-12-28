@@ -131,6 +131,70 @@ class AuthIT {
     }
 
     @Test
+    void profileAvatarPersistsAcrossLoginsAndIsPrivateToEachAccount() throws Exception {
+        assertEquals(201, register("avatar-student@example.test", "SISWA", null));
+        assertEquals(201, register("mentor-avatar@example.test", "MENTOR", null));
+        String student = login("avatar-student@example.test");
+        String mentor = login("mentor-avatar@example.test");
+        String first = AvatarServiceTest.jpeg(20, 40, java.awt.Color.RED);
+        String second = AvatarServiceTest.jpeg(40, 20, java.awt.Color.BLUE);
+
+        http.perform(put("/api/auth/me/avatar").contentType("application/json").content(json.writeValueAsBytes(Map.of("dataUrl",first))))
+                .andExpect(status().isUnauthorized());
+        assertTrue(readAvatar(student).isNull());
+        assertTrue(readAvatar(mentor).isNull());
+        String savedStudent = saveAvatar(student, first);
+        String savedMentor = saveAvatar(mentor, second); // Pending teacher may edit own profile.
+        assertNotEquals(savedStudent, savedMentor);
+        assertEquals(2, count("foto_profil"));
+        assertEquals(savedStudent, readAvatar(login("avatar-student@example.test")).asText());
+        assertEquals(savedMentor, readAvatar(mentor).asText());
+        http.perform(put("/api/auth/me/avatar").header("Authorization","Bearer "+student).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("dataUrl",second,"legacyImport",true)))).andExpect(status().isConflict());
+        assertEquals(savedStudent, readAvatar(student).asText());
+
+        http.perform(put("/api/auth/me/avatar").header("Authorization","Bearer "+student).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("dataUrl","data:image/jpeg;base64,invalid")))).andExpect(status().isBadRequest());
+        assertEquals(savedStudent, readAvatar(student).asText());
+        http.perform(put("/api/auth/me/avatar").header("Authorization","Bearer "+student).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("dataUrl", first, "padding", "x".repeat(100_000))))).andExpect(status().isPayloadTooLarge());
+        assertEquals(savedStudent, readAvatar(student).asText());
+        String replaced = saveAvatar(student, second);
+        assertEquals(replaced, readAvatar(student).asText());
+        assertEquals(2, count("foto_profil"));
+        assertEquals(savedMentor, readAvatar(mentor).asText());
+
+        for(int retry=0;retry<2;retry++) http.perform(delete("/api/auth/me/avatar").header("Authorization","Bearer "+student))
+                .andExpect(status().isNoContent());
+        assertTrue(readAvatar(student).isNull());
+        assertEquals(savedMentor, readAvatar(mentor).asText());
+        assertEquals(1,count("foto_profil"));
+        http.perform(put("/api/auth/me/avatar").header("Authorization","Bearer "+student).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("dataUrl",first,"legacyImport",true)))).andExpect(status().isOk());
+        assertEquals(2,count("foto_profil"));
+        http.perform(delete("/api/auth/me/avatar").header("Authorization","Bearer "+student)).andExpect(status().isNoContent());
+        jdbc.update("DELETE FROM pengguna WHERE email='mentor-avatar@example.test'");
+        assertEquals(0,count("foto_profil"));
+    }
+
+    private JsonNode readAvatar(String token) throws Exception {
+        var response = http.perform(get("/api/auth/me").header("Authorization","Bearer "+token))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertTrue(response.getHeader("Cache-Control").contains("no-store"));
+        return json.readTree(response.getContentAsByteArray()).path("avatarDataUrl");
+    }
+
+    private String saveAvatar(String token, String dataUrl) throws Exception {
+        var response = http.perform(put("/api/auth/me/avatar").header("Authorization","Bearer "+token)
+                .contentType("application/json").content(json.writeValueAsBytes(Map.of("dataUrl",dataUrl))))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        assertTrue(response.getHeader("Cache-Control").contains("no-store"));
+        String saved = json.readTree(response.getContentAsByteArray()).path("avatarDataUrl").asText();
+        assertTrue(saved.startsWith("data:image/jpeg;base64,"));
+        return saved;
+    }
+
+    @Test
     void smaAccountCanOnlySignInThroughItsRegisteredPortal() throws Exception {
         String email = "student-sma@example.test";
         assertEquals(201, postJson("/api/auth/register", Map.of("nama", "Siswa SMA", "email", email,

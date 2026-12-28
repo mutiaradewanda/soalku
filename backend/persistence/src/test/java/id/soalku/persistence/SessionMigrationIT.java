@@ -119,6 +119,31 @@ class SessionMigrationIT {
             }finally{execute(c,"DROP SCHEMA "+schema+" CASCADE");}
         }
     }
+    @Test void avatarMigrationIsPrivateBoundedAndProtectsExistingPhotosOnRollback() throws Exception {
+        String url=System.getenv("SOALKU_TEST_DATABASE_URL");
+        assertNotNull(url);assertTrue(url.matches("jdbc:postgresql://(127\\.0\\.0\\.1|localhost):[0-9]+/[a-z0-9_]+_test"));
+        String user=System.getenv().getOrDefault("SOALKU_TEST_DATABASE_USERNAME","soalku_test"),password=System.getenv().getOrDefault("SOALKU_TEST_DATABASE_PASSWORD","");
+        String schema="soalku_it_avatar_"+UUID.randomUUID().toString().replace("-","");
+        try(var c=DriverManager.getConnection(url,user,password)) {
+            execute(c,"CREATE SCHEMA "+schema);c.setSchema(schema);
+            try {
+                Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration").configuration(Map.of("flyway.postgresql.transactional.lock","false")).target("13").load().migrate();
+                execute(c,"INSERT INTO pengguna(id,nama,email,password_hash,role,jenjang_siswa) VALUES(1,'Fixture','avatar@example.test','hash','SISWA','SMA')");
+                var latest=Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration").configuration(Map.of("flyway.postgresql.transactional.lock","false")).target("14").load();
+                assertEquals(1,latest.migrate().migrationsExecuted);assertEquals(0,latest.migrate().migrationsExecuted);
+                try(var rs=c.createStatement().executeQuery("SELECT relrowsecurity FROM pg_class WHERE oid='foto_profil'::regclass")){assertTrue(rs.next());assertTrue(rs.getBoolean(1));}
+                rejected(c,"23514","INSERT INTO foto_profil(pengguna_id,gambar) VALUES(1,decode(repeat('00',65537),'hex'))");
+                rejected(c,"23503","INSERT INTO foto_profil(pengguna_id,gambar) VALUES(2,decode('ff','hex'))");
+                execute(c,"INSERT INTO foto_profil(pengguna_id,gambar) VALUES(1,decode('ff','hex'))");
+                rejected(c,"23505","INSERT INTO foto_profil(pengguna_id,gambar) VALUES(1,decode('ff','hex'))");
+                String rollback;try(var in=getClass().getResourceAsStream("/db/rollback/U14__foto_profil.sql")){assertNotNull(in);rollback=new String(in.readAllBytes(),StandardCharsets.UTF_8);}
+                assertThrows(SQLException.class,()->execute(c,rollback));
+                execute(c,"DELETE FROM foto_profil");execute(c,rollback);execute(c,rollback);
+                assertEquals(1,latest.migrate().migrationsExecuted);
+                try(var rs=c.createStatement().executeQuery("SELECT count(*) FROM pengguna")){assertTrue(rs.next());assertEquals(1,rs.getInt(1));}
+            }finally{execute(c,"DROP SCHEMA "+schema+" CASCADE");}
+        }
+    }
     private static void execute(Connection c,String sql) throws SQLException { try(var st=c.createStatement()) { st.execute(sql); } }
     private static void rejected(Connection c,String state,String sql) { assertEquals(state,assertThrows(SQLException.class,()->execute(c,sql)).getSQLState()); }
 }

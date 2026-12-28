@@ -8,6 +8,7 @@ export interface BaseUser {
   token: string;
   portalVerified?: boolean;
   profileComplete?: boolean;
+  avatarDataUrl?: string | null;
 }
 
 export interface SdUser extends BaseUser {

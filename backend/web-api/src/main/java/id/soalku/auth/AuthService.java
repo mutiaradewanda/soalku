@@ -23,17 +23,19 @@ public class AuthService {
     private final Clock clock;
     private final String dummyHash;
     private final ProfileService profiles;
+    private final AvatarService avatars;
     private final RequestThrottle throttle;
     private final ApiProtectionProperties protection;
 
     public AuthService(PenggunaRepository users, KodeUndanganRepository invitations,
-                       PasswordEncoder passwords, RefreshSessionService sessions, Clock clock, ProfileService profiles,RequestThrottle throttle,ApiProtectionProperties protection) {
+                       PasswordEncoder passwords, RefreshSessionService sessions, Clock clock, ProfileService profiles,AvatarService avatars,RequestThrottle throttle,ApiProtectionProperties protection) {
         this.users = users;
         this.invitations = invitations;
         this.passwords = passwords;
         this.sessions = sessions;
         this.clock = clock;
         this.profiles = profiles;
+        this.avatars = avatars;
         this.throttle=throttle;this.protection=protection;
         this.dummyHash = passwords.encode(UUID.randomUUID().toString());
     }
@@ -68,7 +70,7 @@ public class AuthService {
         if (invitation != null) invitation.markUsed();
         log.atInfo().addKeyValue("event", "auth.register").addKeyValue("user_id", user.getId())
                 .addKeyValue("role", user.getRole()).log("Registration succeeded");
-        return UserResponse.from(user, request.profil() == null ? null : profiles.save(user, request.profil()));
+        return UserResponse.from(user, request.profil() == null ? null : profiles.save(user, request.profil()), null);
     }
 
     @Transactional(timeout=15)
@@ -104,7 +106,7 @@ public class AuthService {
                 new AuthFailure(HttpStatus.UNAUTHORIZED, "INVALID_ACCOUNT", "Akun tidak tersedia."));
         portalOf(user);
         log.atDebug().addKeyValue("event", "auth.me").addKeyValue("user_id", userId).log("Account identity read");
-        return UserResponse.from(user, profiles.get(userId));
+        return UserResponse.from(user, profiles.get(userId), avatars.get(userId));
     }
 
     @Transactional
@@ -112,7 +114,7 @@ public class AuthService {
         var user=users.findById(userId).orElseThrow(()->new AuthFailure(HttpStatus.UNAUTHORIZED,"INVALID_ACCOUNT","Akun tidak tersedia."));
         portalOf(user);
         var saved=profiles.save(user, profile);
-        return UserResponse.from(user,saved);
+        return UserResponse.from(user,saved,avatars.get(userId));
     }
 
     private static String normalizeEmail(String email) { return email.strip().toLowerCase(Locale.ROOT); }

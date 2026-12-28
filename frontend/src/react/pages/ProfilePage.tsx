@@ -5,10 +5,9 @@ import { useAuth } from "../context/AuthContext";
 import { authApi, type BackendProfile } from "../services/authApi";
 import { workspaceErrorMessage } from "../services/workspaceIntegrity";
 import {
-  getProfileAvatar,
-  removeProfileAvatar,
+  getLegacyProfileAvatar,
+  removeLegacyProfileAvatar,
   resizeImageToAvatarDataUrl,
-  saveProfileAvatar,
 } from "../services/avatarStorage";
 
 const doodleStyle: React.CSSProperties = {
@@ -22,7 +21,7 @@ const inputCls =
   "mt-1 block w-full rounded-xl border border-[#B8CFB3] bg-[#FEFAF3] px-3.5 py-2.5 text-sm font-normal text-slate-800 focus:outline-none focus:border-[#84A282] transition";
 
 export function ProfilePage() {
-  const { user, updateProfile, getDashboardRoute, logout } = useAuth();
+  const { user, updateProfile, updateAvatar, getDashboardRoute, logout } = useAuth();
   const [profile, setProfile] = useState<BackendProfile>(() =>
     user?.role === "guru"
       ? {
@@ -43,7 +42,7 @@ export function ProfilePage() {
         }
         : {}
   );
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(() => getProfileAvatar(user?.id));
+  const [avatarSaving, setAvatarSaving] = useState(false);
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -54,6 +53,8 @@ export function ProfilePage() {
   const [changing, setChanging] = useState(false);
 
   if (!user) return null;
+  const avatarUrl = user.avatarDataUrl ?? null;
+  const legacyAvatar = avatarUrl ? null : getLegacyProfileAvatar(user.id);
   const teacher = user.role === "guru";
   const verification = user.role === "guru" ? user.guruVerifikasi : null;
   const pending = verification === "PENDING" || verification === "REJECTED";
@@ -72,29 +73,29 @@ export function ProfilePage() {
     </label>
   );
 
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setMessage("Pilih berkas gambar (JPG, PNG, atau WebP) untuk foto profil.");
-      return;
-    }
+  const persistAvatar = async (prepare: () => Promise<string | null>, legacyImport = false) => {
+    if (saving || avatarSaving) return;
+    setAvatarSaving(true);
+    setMessage("");
     try {
-      const resized = await resizeImageToAvatarDataUrl(file);
-      saveProfileAvatar(user.id, resized);
-      setAvatarUrl(resized);
-      setMessage("Foto profil berhasil diperbarui.");
-    } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Gagal memproses foto profil.");
+      const dataUrl = await prepare();
+      await updateAvatar(dataUrl, legacyImport);
+      removeLegacyProfileAvatar(user.id);
+      setMessage(dataUrl ? "Foto profil tersimpan di server." : "Foto profil dihapus dari server.");
+    } catch (error) {
+      setMessage(error instanceof Error ? `Foto profil gagal disimpan: ${error.message}` : "Foto profil gagal diproses. Coba lagi.");
+    } finally {
+      setAvatarSaving(false);
     }
   };
 
-  const handleRemoveAvatar = () => {
-    removeProfileAvatar(user.id);
-    setAvatarUrl(null);
-    setMessage("Foto profil dikembalikan ke bawaan.");
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (file) void persistAvatar(() => resizeImageToAvatarDataUrl(file));
   };
+
+  const handleRemoveAvatar = () => void persistAvatar(async () => null);
 
   return (
     <main className="min-h-screen relative" style={doodleStyle}>
@@ -122,6 +123,7 @@ export function ProfilePage() {
             className="rounded-3xl bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] p-6 space-y-4 shadow-md"
             onSubmit={async (e) => {
               e.preventDefault();
+              if (avatarSaving) return;
               setSaving(true);
               setMessage("");
               try {
@@ -162,21 +164,31 @@ export function ProfilePage() {
                   <input
                     ref={avatarInputRef}
                     type="file"
-                    accept="image/*"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={avatarSaving || saving}
                     onChange={handleAvatarChange}
                     className="hidden"
                   />
                   <button
                     type="button"
+                    disabled={avatarSaving || saving}
                     onClick={() => avatarInputRef.current?.click()}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#F6E2E9]/50 border border-[#B8CFB3] text-xs font-bold text-[#60795e] shadow-sm transition"
                   >
                     <Camera className="w-3.5 h-3.5" />
-                    <span>{avatarUrl ? "Ganti Foto" : "Pilih Foto Profil"}</span>
+                    <span>{avatarSaving ? "Memproses foto..." : avatarUrl ? "Ganti Foto" : "Pilih Foto Profil"}</span>
                   </button>
+                  {legacyAvatar && (
+                    <button type="button" disabled={avatarSaving || saving}
+                      onClick={() => void persistAvatar(async () => legacyAvatar, true)}
+                      className="rounded-xl border border-[#B8CFB3] bg-white px-3 py-1.5 text-xs font-bold text-[#60795e]">
+                      Simpan foto lama ke akun
+                    </button>
+                  )}
                   {avatarUrl && (
                     <button
                       type="button"
+                      disabled={avatarSaving || saving}
                       onClick={handleRemoveAvatar}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-semibold text-rose-700 transition"
                     >
@@ -278,7 +290,7 @@ export function ProfilePage() {
 
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || avatarSaving}
               className="rounded-xl bg-[#60795e] hover:bg-[#4e634d] text-white px-5 py-2.5 text-sm font-bold shadow-sm transition disabled:opacity-50"
             >
               {saving ? "Menyimpan…" : "Simpan profil"}

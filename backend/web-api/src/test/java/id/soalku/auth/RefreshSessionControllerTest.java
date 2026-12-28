@@ -9,7 +9,7 @@ import static org.mockito.Mockito.*;
 
 class RefreshSessionControllerTest {
     private final RefreshSessionService sessions=mock(RefreshSessionService.class);
-    private final AuthController controller=new AuthController(mock(AuthService.class),mock(PasswordChangeService.class),sessions);
+    private final AuthController controller=new AuthController(mock(AuthService.class),mock(PasswordChangeService.class),sessions,mock(AvatarService.class),new com.fasterxml.jackson.databind.ObjectMapper());
     private static String cookie(UUID id){return id+"."+Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[32]);}
     @Test void missingClientHeaderOrWrongExpectedSessionCannotRotateOrRevokeAnotherAccount() {
         UUID id=UUID.randomUUID();String value=cookie(id);

@@ -1,9 +1,8 @@
 import { Link } from "react-router-dom";
 import { Loader2, LogOut, ShieldCheck, Target, UploadCloud, User } from "lucide-react";
-import { getProfileAvatar } from "../services/avatarStorage";
 
 interface StudentDashboardHeaderProps {
-  userId?: string;
+  avatarDataUrl?: string | null;
   name?: string;
   profileComplete?: boolean;
   isUploading: boolean;
@@ -16,9 +15,9 @@ const actionClass = "inline-flex min-h-11 items-center justify-center gap-1.5 ro
 const secondaryClass = "border border-[#B8CFB3] bg-[#FEFAF3] text-[#4e634d] hover:bg-[#F6E2E9]/50";
 
 export function StudentDashboardHeader({
-  userId, name, profileComplete, isUploading, onStartCbt, onUpload, onLogout,
+  avatarDataUrl, name, profileComplete, isUploading, onStartCbt, onUpload, onLogout,
 }: StudentDashboardHeaderProps) {
-  const customAvatar = getProfileAvatar(userId);
+  const customAvatar = avatarDataUrl;
 
   return (
     <header className="flex flex-col gap-3 rounded-2xl border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 bg-white p-3.5 shadow-lg shadow-black/8 md:flex-row md:items-center md:justify-between md:p-4">

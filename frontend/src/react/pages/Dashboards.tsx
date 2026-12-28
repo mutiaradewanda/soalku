@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useMateri } from "../context/MateriContext";
 import { useQuiz } from "../context/QuizContext";
-import { getProfileAvatar } from "../services/avatarStorage";
 import { newRequestId } from "../services/sessionId";
 import { studentsForLevel } from "../services/workspaceIntegrity";
 import { Materi } from "../types/materi";
@@ -193,7 +192,7 @@ export const SdDashboard: React.FC = () => {
         {materiError && <p role="alert" className="text-sm text-rose-700">{materiError}</p>}
         {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil</Link>.</p>}
         <StudentDashboardHeader
-          userId={user?.id}
+          avatarDataUrl={user?.avatarDataUrl}
           name={user?.name}
           profileComplete={Boolean(user?.profileComplete)}
           isUploading={isUploading}
@@ -690,7 +689,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
         {materiError && <p role="alert" className="text-sm text-rose-700">{materiError}</p>}
         {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil</Link>.</p>}
         <StudentDashboardHeader
-          userId={user?.id}
+          avatarDataUrl={user?.avatarDataUrl}
           name={user?.name}
           profileComplete={Boolean(user?.profileComplete)}
           isUploading={isUploading}
@@ -1486,8 +1485,8 @@ export const GuruDashboard: React.FC = () => {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-4 shadow-lg shadow-black/8">
           <Link to="/profil" title="Buka Profil Akun" className="group flex items-center gap-3 rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3] px-2.5 py-1.5 shadow-sm transition hover:border-[#84A282] hover:shadow-md">
             <div className="w-10 h-10 rounded-xl bg-white border border-[#B8CFB3] group-hover:border-[#84A282] overflow-hidden flex items-center justify-center shadow-sm shrink-0 transition">
-              {getProfileAvatar(user?.id) ? (
-                <img src={getProfileAvatar(user?.id)!} alt="Foto Profil" className="w-full h-full object-cover" />
+              {user?.avatarDataUrl ? (
+                <img src={user.avatarDataUrl} alt="Foto Profil" className="w-full h-full object-cover" />
               ) : user?.profileComplete ? (
                 <img src="/mascot/dragon-head-logo.png" alt="Profil SoalKu" className="w-full h-full object-contain p-1" />
               ) : (

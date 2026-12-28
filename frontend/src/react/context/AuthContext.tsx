@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from "react";
 import { AuthUser, LoginPayload, RegisterPayload, UserRole } from "../types/auth";
+import { createProfileMutationGuard } from "../services/profileMutationGuard";
 import { authApi, BackendPortal, BackendProfile, BackendUserResponse } from "../services/authApi";
 import { ApiError, clearToken, getToken, getSessionIdentity, refreshIfNeeded, TOKEN_KEY, SESSION_INVALIDATED, SESSION_REFRESHED} from "../services/apiClient";
 
@@ -7,6 +8,7 @@ interface AuthContextType {
   user: AuthUser | null; isAuthenticated: boolean; isCheckingSession: boolean;
   login: (payload:LoginPayload)=>Promise<AuthUser>; register:(payload:RegisterPayload)=>Promise<AuthUser>;
   logout:()=>void; getDashboardRoute:(role:UserRole)=>string; updateProfile:(profile:BackendProfile)=>Promise<void>;
+  updateAvatar:(dataUrl:string|null,legacyImport?:boolean)=>Promise<void>;
 }
 const AuthContext=createContext<AuthContextType|undefined>(undefined);
 const portals:Record<UserRole,BackendPortal>={sd:"SD",smp:"SMP",sma:"SMA",guru:"GURU"};
@@ -19,7 +21,7 @@ function legacyProfiles():AuthUser[]{try{return Object.values(JSON.parse(localSt
 function matchingLegacy(account:BackendUserResponse):AuthUser|undefined {return legacyProfiles().find(p=>p.id===String(account.id)&&p.role===accountRole(account));}
 function profileFromAccount(account:BackendUserResponse,token:string):AuthUser {
   const role=accountRole(account);if(!role)throw new Error("Jenjang akun belum ditetapkan.");const p=account.profil;
-  const base={id:String(account.id),name:account.nama,token,portalVerified:true,profileComplete:Boolean(p)};
+  const base={id:String(account.id),name:account.nama,token,portalVerified:true,profileComplete:Boolean(p),avatarDataUrl:account.avatarDataUrl??null};
   if(role==="guru")return {...base,role,guruVerifikasi:account.guruVerifikasi,nuptkOrNip:p?.identitas||"",subject:p?.mapel||"Guru Pembimbing",email:account.email,jenjang:p?.jenjang||"SD",isWaliKelas:p?.waliKelas,kelasWali:p?.kelasWali,isGuruMapel:p?.guruMapel,mapelAjar:p?.mapelAjar};
   const student={...base,nisn:p?.identitas||"",grade:p?.kelas|| (role==="sd"?"Kelas 4 SD":role==="smp"?"Kelas 8 SMP":"Kelas 10 SMA")};
   return role==="sd"?{...student,role,parentName:p?.namaOrtu||""}:{...student,role,contact:p?.kontak||account.email};
@@ -34,6 +36,7 @@ async function hydrate(account:BackendUserResponse,token:string,cache?:AuthUser|
 export const AuthProvider:React.FC<{children:React.ReactNode}>=({children})=>{
   const [user,setUser]=useState<AuthUser|null>(null);
   const userRef=useRef(user);userRef.current=user;
+  const profileMutation=useRef(createProfileMutationGuard());
   const [isCheckingSession,setChecking]=useState(Boolean(getToken()));
   useEffect(()=>{let active=true;const token=getToken();if(!token||token.startsWith("local_token_")){if(token)clearToken();setChecking(false);return;}
     const identity=getSessionIdentity(token);
@@ -78,8 +81,24 @@ export const AuthProvider:React.FC<{children:React.ReactNode}>=({children})=>{
     const a=await authApi.register({nama:guru?p.fullNameWithTitle:p.fullName,email,password:p.password,role:guru?"MENTOR":"SISWA",jenjangSiswa:guru?undefined:portals[p.role] as "SD"|"SMP"|"SMA",profil});
     const result=await authApi.login({email,password:p.password,portal:portals[p.role]});const u=profileFromAccount(a,result.accessToken);if(getSessionIdentity()!==getSessionIdentity(result.accessToken))throw new Error("Akun telah berubah.");setUser(u);return u;
   };
-  const updateProfile=async(profile:BackendProfile)=>{if(!user)throw new Error("Masuk kembali.");const identity=getSessionIdentity(user.token);if(getSessionIdentity()!==identity)throw new Error("Akun telah berubah.");const a=await authApi.profile(profile,user.token);if(getSessionIdentity()!==identity)throw new Error("Akun telah berubah.");setUser(profileFromAccount(a,getToken()!));};
+  // Serialize profile and avatar writes across page remounts in this provider.
+  const mutateProfile=async(action:(account:AuthUser,identity:string)=>Promise<void>)=>{
+    if(!user)throw new Error("Masuk kembali.");
+    await profileMutation.current(user.token,identity=>action(user,identity));
+  };
+  const updateProfile=async(profile:BackendProfile)=>mutateProfile(async(account,identity)=>{
+    const a=await authApi.profile(profile,account.token);
+    if(getSessionIdentity()!==identity)throw new Error("Akun telah berubah.");
+    setUser(current=>current&&current.id===account.id&&getSessionIdentity(current.token)===identity?profileFromAccount(a,getToken()!):current);
+  });
+  const updateAvatar=async(dataUrl:string|null,legacyImport=false)=>mutateProfile(async(account,identity)=>{
+    let avatarDataUrl:string|null=null;
+    if(dataUrl!==null) avatarDataUrl=(await authApi.saveAvatar(dataUrl,account.token,legacyImport)).avatarDataUrl;
+    else await authApi.deleteAvatar(account.token);
+    if(getSessionIdentity()!==identity)throw new Error("Akun telah berubah.");
+    setUser(current=>current&&current.id===account.id&&getSessionIdentity(current.token)===identity?{...current,avatarDataUrl}:current);
+  });
   const logout=()=>{void authApi.logout().catch(()=>{console.warn("Sesi lokal berakhir; pencabutan sesi server belum dapat dikonfirmasi.");});setUser(null);localStorage.removeItem("soalku_auth_user");};
-  return <AuthContext.Provider value={{user,isAuthenticated:!!user&&!isCheckingSession,isCheckingSession,login,register,logout,getDashboardRoute:r=>`/dashboard/${r}`,updateProfile}}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{user,isAuthenticated:!!user&&!isCheckingSession,isCheckingSession,login,register,logout,getDashboardRoute:r=>`/dashboard/${r}`,updateProfile,updateAvatar}}>{children}</AuthContext.Provider>;
 };
 export function useAuth(){const value=useContext(AuthContext);if(!value)throw new Error("useAuth harus digunakan di dalam AuthProvider");return value;}

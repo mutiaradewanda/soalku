@@ -16,10 +16,15 @@ final class ApiThrottleFilter extends OncePerRequestFilter {
     private final ObjectMapper json;
     ApiThrottleFilter(RequestThrottle limits,ApiProtectionProperties config,ObjectMapper json){this.limits=limits;this.config=config;this.json=json;}
     @Override protected void doFilterInternal(HttpServletRequest req,HttpServletResponse res,FilterChain chain)throws ServletException,IOException {
-        if(!"POST".equals(req.getMethod())){chain.doFilter(req,res);return;}
+        String method=req.getMethod();
         String path=req.getRequestURI().substring(req.getContextPath().length()); String key=null;int max=0;
+        boolean avatarMutation="/api/auth/me/avatar".equals(path)&&("PUT".equals(method)||"DELETE".equals(method));
+        if(!"POST".equals(method)&&!avatarMutation){chain.doFilter(req,res);return;}
         // Do not trust arbitrary client-supplied X-Forwarded-For. Proxy clients share an address budget.
-        if("/api/auth/login".equals(path)){key="login-address:"+req.getRemoteAddr();max=config.getLoginPerAddressMinute();}
+        if(avatarMutation) {
+            if(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken auth){key="avatar:"+auth.getName();max=12;}
+        }
+        else if("/api/auth/login".equals(path)){key="login-address:"+req.getRemoteAddr();max=config.getLoginPerAddressMinute();}
         else if("/api/auth/refresh".equals(path)){key="refresh-address:"+req.getRemoteAddr();max=600;}
         else if(path.startsWith("/api/auth/password-reset/")){key="reset-address:"+req.getRemoteAddr();max=20;}
         else if("/api/auth/register".equals(path)){key="register-address:"+req.getRemoteAddr();max=config.getRegisterPerAddressMinute();}

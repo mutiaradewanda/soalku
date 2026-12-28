@@ -1,6 +1,9 @@
 package id.soalku.auth;
 
 import jakarta.validation.Valid;
+import jakarta.servlet.http.HttpServletRequest;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
@@ -17,8 +20,10 @@ public class AuthController {
 
     private final PasswordChangeService passwords;
     private final RefreshSessionService sessions;
+    private final AvatarService avatars;
+    private final ObjectMapper json;
 
-    public AuthController(AuthService auth, PasswordChangeService passwords,RefreshSessionService sessions) { this.auth = auth; this.passwords = passwords;this.sessions=sessions; }
+    public AuthController(AuthService auth, PasswordChangeService passwords,RefreshSessionService sessions, AvatarService avatars, ObjectMapper json) { this.auth = auth; this.passwords = passwords;this.sessions=sessions; this.avatars=avatars; this.json=json; }
 
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
@@ -64,6 +69,34 @@ public class AuthController {
 
     @PutMapping("/me/profile")
     public UserResponse saveProfile(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody ProfileService.Profile profile) { return auth.saveProfile(Long.parseLong(jwt.getSubject()), profile); }
+
+    @PutMapping(value="/me/avatar", consumes="application/json")
+    public ResponseEntity<AvatarService.Avatar> saveAvatar(@AuthenticationPrincipal Jwt jwt, HttpServletRequest request) {
+        // Bound actual stream bytes before JSON parsing, even without a Content-Length header.
+        int limit = AvatarService.MAX_DATA_URL + 1024;
+        if (request.getContentLengthLong() > limit) throw oversizedAvatar();
+        AvatarService.Upload upload;
+        try {
+            byte[] body = request.getInputStream().readNBytes(limit + 1);
+            if (body.length > limit) throw oversizedAvatar();
+            upload = json.readerFor(AvatarService.Upload.class)
+                    .with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS).readValue(body);
+        } catch (IOException failure) {
+            throw new AuthFailure(HttpStatus.BAD_REQUEST,"INVALID_AVATAR","Format permintaan foto tidak valid.");
+        }
+        if (upload == null) throw new AuthFailure(HttpStatus.BAD_REQUEST,"INVALID_AVATAR","Format permintaan foto tidak valid.");
+        return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL,"no-store").body(avatars.save(Long.parseLong(jwt.getSubject()), upload.dataUrl(), upload.legacyImport()));
+    }
+
+    private static AuthFailure oversizedAvatar() {
+        return new AuthFailure(HttpStatus.PAYLOAD_TOO_LARGE,"AVATAR_TOO_LARGE","Ukuran permintaan foto melebihi batas.");
+    }
+
+    @DeleteMapping("/me/avatar")
+    public ResponseEntity<Void> removeAvatar(@AuthenticationPrincipal Jwt jwt) {
+        avatars.remove(Long.parseLong(jwt.getSubject()));
+        return ResponseEntity.noContent().header(HttpHeaders.CACHE_CONTROL,"no-store").build();
+    }
 
     @PutMapping("/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
