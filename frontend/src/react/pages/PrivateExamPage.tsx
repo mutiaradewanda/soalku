@@ -4,7 +4,7 @@ import { ArrowLeft, ChevronDown } from "lucide-react";
 import { apiFetch, getSessionIdentity } from "../services/apiClient";
 import { useAuth } from "../context/AuthContext";
 import { useQuiz } from "../context/QuizContext";
-import { extractDocumentText, generateExamQuestionsFromNotes } from "../services/aiExtractionService";
+import { extractDocumentText, generateExamQuestionsFromNotes, ocrPrivatePdf } from "../services/aiExtractionService";
 import { newRequestId } from "../services/sessionId";
 
 type Exam = {
@@ -28,7 +28,8 @@ type Exam = {
 type BankSummary = {id:string; tingkat:string; mapel:string; topik:string; judul:string; jumlahSoal:number};
 type BankQuestion = {pertanyaan:string; opsi:{label:string;teks:string}[];kunciJawabanIndex:number;pembahasan?:string};
 type Participant = {id:string;nama:string;kelas:string};
-type Score = {id:string;nama:string;totalSoal:number|null;totalBenar:number|null;selesaiAt:string|null};
+type Score = {id:string;nama:string;totalSoal:number|null;totalBenar:number|null;selesaiAt:string|null;status?:"SELESAI"|"BELUM_MULAI"|"MENGERJAKAN"|"TIDAK_HADIR"|"MENUNGGU_PENILAIAN"};
+const scoreStatus=(s:Score)=>({SELESAI:"Selesai",BELUM_MULAI:"Belum mulai",MENGERJAKAN:"Mengerjakan",TIDAK_HADIR:"Tidak hadir",MENUNGGU_PENILAIAN:"Menunggu penilaian"}[s.status??(s.selesaiAt?"SELESAI":"MENGERJAKAN")]);
 type Draft = { prompt: string; options: string[]; correct: number; explanation: string };
 const newQuestion = (): Draft => ({ prompt: "", options: ["", "", "", ""], correct: 0, explanation: "" });
 
@@ -47,6 +48,13 @@ const btn =
   "rounded-xl bg-[#60795e] hover:bg-[#4e634d] text-white px-4 py-2 text-xs sm:text-sm font-bold shadow-sm transition disabled:opacity-50";
 
 export function PrivateExamPage() {
+  const { user } = useAuth();
+  const identity = getSessionIdentity();
+  return user && identity ? <PrivateExamSession key={identity} identity={identity} /> : null;
+}
+
+function PrivateExamSession({identity}: {identity: string}) {
+  const current = () => identity === getSessionIdentity();
   const { user, getDashboardRoute } = useAuth();
   const { startPrivateExam } = useQuiz();
   const nav = useNavigate();
@@ -72,6 +80,7 @@ export function PrivateExamPage() {
   const [bankQuestions,setBankQuestions]=useState<BankQuestion[]>([]);
   const [selectedBank,setSelectedBank]=useState<BankSummary|null>(null);
   const [bankId,setBankId]=useState(newRequestId);
+  const [editingBank,setEditingBank]=useState<string|null>(null);
   const [kind,setKind]=useState<"UJIAN"|"LATIHAN"|"REMEDIAL">("UJIAN");
   const [target,setTarget]=useState<"all"|"class"|"students">("all");
   const [participants,setParticipants]=useState<Participant[]>([]);
@@ -79,6 +88,7 @@ export function PrivateExamPage() {
   const [targetStudents,setTargetStudents]=useState<string[]>([]);
   const [file,setFile]=useState<File|null>(null);
   const [count,setCount]=useState(5);
+  const [useOcr,setUseOcr]=useState(false);
   const [scoreExam,setScoreExam]=useState<Exam|null>(null);
   const [scores,setScores]=useState<Score[]>([]);
   const bankEndpoint="/api/mentor/ujian-privat/bank";
@@ -90,6 +100,7 @@ export function PrivateExamPage() {
   }));
 
   const readBanks=async(p:number)=>{
+    if(!current())return;
     try{const identity=getSessionIdentity();const data=await apiFetch<BankSummary[]>(bankEndpoint+"?page="+p);if(identity!==getSessionIdentity())return;setBanks(data);setBankPage(p);}
     catch(e){setMessage(e instanceof Error?e.message:"Bank soal tidak dapat dimuat.");}
   };
@@ -100,13 +111,16 @@ export function PrivateExamPage() {
   useEffect(()=>{setParticipants([]);setTargetClass("");setTargetStudents([]);},[level,subject,topic,target]);
 
   const saveBank=async()=>{
+    if(!current())return;
     setBusy(true);setMessage("");
     try{
-      await apiFetch(bankEndpoint,{method:"POST",body:JSON.stringify({id:bankId,tingkat:level,mapel:subject,topik:topic,judul:title,soal:questionPayload()})});
-      setBankId(newRequestId());setMessage("Bank soal privat tersimpan.");await readBanks(0);
+      const saved=await apiFetch<{info:BankSummary;soal:BankQuestion[]}>(editingBank?bankEndpoint+"/"+editingBank:bankEndpoint,{method:editingBank?"PUT":"POST",body:JSON.stringify({id:editingBank??bankId,tingkat:level,mapel:subject,topik:topic,judul:title,soal:questionPayload()})});
+      if(!current())return;
+      setSelectedBank(saved.info);setBankQuestions(saved.soal);setEditingBank(null);setBankId(newRequestId());setMessage("Bank soal privat tersimpan.");if(current())await readBanks(0);
     }catch(e){setMessage(e instanceof Error?e.message:"Gagal menyimpan bank.");}finally{setBusy(false);}
   };
   const openBank=async(b:BankSummary)=>{
+    if(!current())return;
     setBusy(true);setMessage("");
     try{
       const identity=getSessionIdentity();
@@ -114,6 +128,20 @@ export function PrivateExamPage() {
       if(identity!==getSessionIdentity())return;
       setSelectedBank(data.info);setBankQuestions(data.soal);
     }catch(e){setMessage(e instanceof Error?e.message:"Gagal memuat soal.");}finally{setBusy(false);}
+  };
+  const editBank=()=>{
+    if(!current()||!selectedBank||!window.confirm("Muat bank ke editor? Draf soal saat ini akan diganti."))return;
+    setEditingBank(selectedBank.id);setTitle(selectedBank.judul);setLevel(selectedBank.tingkat);setSubject(selectedBank.mapel);setTopic(selectedBank.topik);
+    setQuestions(bankQuestions.map(q=>({prompt:q.pertanyaan,options:q.opsi.map(o=>o.teks),correct:q.kunciJawabanIndex,explanation:q.pembahasan||""})));
+  };
+  const deleteBank=async()=>{
+    if(!current()||!selectedBank||!window.confirm("Hapus bank ini? Ujian yang sudah dibuat tidak akan berubah."))return;
+    setBusy(true);setMessage("");
+    try{
+      await apiFetch(bankEndpoint+"/"+selectedBank.id,{method:"DELETE"});
+      if(!current())return;
+      setSelectedBank(null);setBankQuestions([]);setEditingBank(null);setMessage("Bank dihapus. Ujian yang ada tetap utuh.");await readBanks(0);
+    }catch(e){setMessage(e instanceof Error?e.message:"Gagal menghapus bank.");}finally{setBusy(false);}
   };
   const addBankQuestion=(q:BankQuestion)=>{
     if(!selectedBank)return;
@@ -127,23 +155,29 @@ export function PrivateExamPage() {
     });
   };
   const loadParticipants=async()=>{
+    if(!current())return;
     setBusy(true);setMessage("");
     try{setParticipants(await apiFetch<Participant[]>(endpoint+"/peserta?"+new URLSearchParams({tingkat:level,mapel:subject,topik:topic})));}catch(e){setMessage(e instanceof Error?e.message:"Gagal memuat peserta.");}finally{setBusy(false);}
   };
   const generateFromFile=async()=>{
+    if(!current())return;
     if(!file||!subject.trim()||!topic.trim()){setMessage("Pilih PDF/DOCX dan isi mata pelajaran serta topik.");return;}
     if(file.size>10*1024*1024||!/\.(pdf|docx)$/i.test(file.name)){setMessage("Gunakan PDF/DOCX maksimal 10 MB.");return;}
     setBusy(true);setMessage("");
     try{
-      const notes=await extractDocumentText(file);
-      if(!notes.trim())throw new Error("Tidak ditemukan teks pada dokumen. Gunakan PDF berbasis teks atau DOCX.");
+      if(useOcr&&!window.confirm("PDF akan dikirim ke layanan AI Gemini untuk mengenali teks. Lanjutkan hanya jika dokumen boleh diproses oleh layanan eksternal."))return;
+      const notes=useOcr?await ocrPrivatePdf(file,identity):await extractDocumentText(file);
+      if(!current())return;
+      if(!notes.trim())throw new Error("Tidak ditemukan teks. Untuk PDF scan aktifkan OCR, atau pilih DOCX/PDF berbasis teks.");
       const items=await generateExamQuestionsFromNotes({pembahasan:notes.slice(0,10000),mataPelajaran:subject,tingkat:level as "SD"|"SMP"|"SMA",topik:topic,jumlahSoal:count});
+      if(!current())return;
       const draft=items.map(q=>({prompt:q.pertanyaan,options:q.opsi.map(o=>o.teks),correct:q.opsi.findIndex(o=>o.isBenar),explanation:q.pembahasan}));
       setQuestions(prev=>[...prev.filter(q=>q.prompt.trim()||q.options.some(o=>o.trim())),...draft].slice(0,50));
       setMessage("Soal hasil AI ditambahkan ke draf privat. Periksa pertanyaan dan kunci sebelum menyimpan.");
     }catch(e){setMessage(e instanceof Error?e.message:"Ekstraksi/generasi gagal.");}finally{setBusy(false);}
   };
   const loadScores=async(exam:Exam)=>{
+    if(!current())return;
     setBusy(true);setMessage("");
     try{
       const identity=getSessionIdentity();let items:Score[]=[];
@@ -154,16 +188,18 @@ export function PrivateExamPage() {
   };
 
   const exportExcel=async(exam:Exam)=>{
+    if(!current())return;
     setBusy(true);setMessage("");
     try{
       const data=await apiFetch<{nama:string;base64:string}>(endpoint+"/"+exam.id+"/nilai/excel");
+      if(!current())return;
       const bytes=Uint8Array.from(atob(data.base64),c=>c.charCodeAt(0));
       const url=URL.createObjectURL(new Blob([bytes],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));
       const link=document.createElement("a");link.href=url;link.download=data.nama;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }catch(e){setMessage(e instanceof Error?e.message:"Gagal mengekspor Excel.");}finally{setBusy(false);}
   };
   const printScores=()=>{
-    if(!scoreExam)return;
+    if(!current()||!scoreExam)return;
     const report=window.open("","_blank");
     if(!report){setMessage("Izinkan pop-up untuk mencetak laporan.");return;}
     const doc=report.document;
@@ -173,11 +209,12 @@ export function PrivateExamPage() {
     const table=doc.createElement("table"),head=table.createTHead().insertRow();
     for(const text of ["Nama","Benar / total","Nilai","Status"]){const cell=doc.createElement("th");cell.textContent=text;head.append(cell);}
     const body=table.createTBody();
-    for(const s of scores){const row=body.insertRow();for(const value of [s.nama,s.totalSoal!==null?s.totalBenar+" / "+s.totalSoal:"—",s.totalSoal&&s.totalBenar!==null?String(Math.round(s.totalBenar/s.totalSoal*100)):"—",s.selesaiAt?"Selesai":"Belum selesai"])row.insertCell().textContent=value;}
+    for(const s of scores){const row=body.insertRow();for(const value of [s.nama,s.totalSoal!==null?s.totalBenar+" / "+s.totalSoal:"—",s.totalSoal&&s.totalBenar!==null?String(Math.round(s.totalBenar/s.totalSoal*100)):"—",scoreStatus(s)])row.insertCell().textContent=value;}
     doc.body.append(table);report.focus();report.print();
   };
 
   const read = async (p: number) => {
+    if(!current())return;
     setLoading(true);
     try {
       const data = await apiFetch<Exam[]>(`${endpoint}?page=${p}`);
@@ -202,6 +239,8 @@ export function PrivateExamPage() {
     setQuestions((prev) => prev.map((q, i) => (i === index ? { ...q, ...patch } : q)));
 
   async function create() {
+    if(!current())return;
+    if(editingBank){setMessage("Simpan atau batalkan penyuntingan bank dahulu.");return;}
     if(target==="class"&&!targetClass||target==="students"&&!targetStudents.length){setMessage("Pilih peserta terlebih dahulu.");return;}
     setBusy(true);
     setMessage("");
@@ -227,7 +266,7 @@ export function PrivateExamPage() {
       setTitle("");
       setQuestions([newQuestion()]);
       setMessage("Ujian tersimpan. Hanya siswa yang memenuhi aturan tiket dan target peserta yang dapat melihat jadwalnya.");
-      await read(0);
+      if(current())await read(0);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Gagal membuat ujian.");
     } finally {
@@ -236,10 +275,12 @@ export function PrivateExamPage() {
   }
 
   const run = async (exam: Exam) => {
+    if(!current())return;
     setBusy(true);
     setMessage("");
     try {
       const session = await startPrivateExam(exam.id);
+      if(!current())return;
       nav(session.status === "SELESAI" ? "/latihan/hasil" : "/latihan/quiz");
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Ujian belum dapat dibuka.");
@@ -249,12 +290,13 @@ export function PrivateExamPage() {
   };
 
   const release = async (exam: Exam) => {
+    if(!current())return;
     if (!window.confirm("Rilis kunci jawaban kepada peserta yang telah menyelesaikan ujian? Setelah dirilis tidak bisa ditarik kembali.")) return;
     setBusy(true);
     setMessage("");
     try {
       await apiFetch(endpoint + `/${exam.id}/rilis`, { method: "PUT" });
-      await read(page);
+      if(current())await read(page);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Rilis belum berhasil.");
     } finally {
@@ -347,15 +389,17 @@ export function PrivateExamPage() {
               <section className="rounded-xl border border-[#B8CFB3] p-3 space-y-2">
                 <h3 className="font-bold">Bank soal privat</h3>
                 <p className="text-xs">Simpan draf sebagai bank tanpa jadwal, atau pilih soal dari bank milik Anda. Jangan gunakan ulang kunci yang telah dirilis kepada peserta.</p>
-                {banks.map(b=><button key={b.id} type="button" className="block text-sm text-[#60795e] underline" disabled={busy} onClick={()=>void openBank(b)}>{b.judul} · {b.tingkat} · {b.mapel} · {b.topik} ({b.jumlahSoal})</button>)}
+                {banks.map(b=><button key={b.id} type="button" className="block text-sm text-[#60795e] underline" disabled={busy||!!editingBank} onClick={()=>void openBank(b)}>{b.judul} · {b.tingkat} · {b.mapel} · {b.topik} ({b.jumlahSoal})</button>)}
                 <div className="flex gap-2"><button type="button" className={btn} disabled={!bankPage||busy} onClick={()=>void readBanks(bankPage-1)}>Sebelumnya</button><button type="button" className={btn} disabled={banks.length<50||busy} onClick={()=>void readBanks(bankPage+1)}>Berikutnya</button></div>
-                {selectedBank&&<div className="space-y-2"><button type="button" className={btn} onClick={()=>{setLevel(selectedBank.tingkat);setSubject(selectedBank.mapel);setTopic(selectedBank.topik);}}>Gunakan topik bank {selectedBank.judul}</button>
+                {editingBank&&<p role="status" className="text-sm font-bold">Mode edit bank. <button type="button" className="underline" disabled={busy} onClick={()=>setEditingBank(null)}>Batalkan mode edit</button></p>}
+                {selectedBank&&<div className="space-y-2"><div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy||!!editingBank} onClick={editBank}>Edit bank</button><button type="button" className="rounded-xl border border-rose-300 px-3 py-2 text-rose-700 text-sm" disabled={busy||!!editingBank} onClick={()=>void deleteBank()}>Hapus bank</button></div><button type="button" className={btn} onClick={()=>{setLevel(selectedBank.tingkat);setSubject(selectedBank.mapel);setTopic(selectedBank.topik);}}>Gunakan topik bank {selectedBank.judul}</button>
                   {bankQuestions.map((q,i)=><div className="flex items-start justify-between gap-2 text-sm" key={i}><span>{q.pertanyaan}</span><button type="button" className={btn} disabled={questions.some(v=>v.prompt.trim().toLowerCase()===q.pertanyaan.trim().toLowerCase())} onClick={()=>addBankQuestion(q)}>Pilih</button></div>)}</div>}
               </section>
               <section className="rounded-xl border border-[#B8CFB3] p-3 space-y-2">
                 <h3 className="font-bold">Buat draf soal dari materi</h3>
-                <p className="text-xs">PDF berbasis teks (maks. 30 halaman) atau DOCX, hingga 10 MB. Maksimal 10.000 karakter teks dikirim ke layanan AI; periksa hasil secara manual.</p>
-                <input type="file" accept=".pdf,.docx" onChange={e=>setFile(e.target.files?.[0]||null)}/>
+                <p className="text-xs">PDF berbasis teks (maks. 30 halaman) atau DOCX, hingga 10 MB. PDF scan: aktifkan OCR (maks. 3 MB, 30 halaman). Hasil AI wajib diperiksa manual.</p>
+                <input type="file" accept=".pdf,.docx" onChange={e=>{setFile(e.target.files?.[0]||null);setUseOcr(false);}}/>
+                {file?.name.toLowerCase().endsWith(".pdf")&&<label className="block text-sm"><input type="checkbox" checked={useOcr} onChange={e=>setUseOcr(e.target.checked)}/> Gunakan OCR AI untuk PDF scan / campuran</label>}
                 <label className="block text-sm">Jumlah soal <input type="number" min={1} max={20} value={count} onChange={e=>setCount(Number(e.target.value))}/></label>
                 <button type="button" className={btn} disabled={busy||!file||count<1||count>20} onClick={()=>void generateFromFile()}>Buat soal dengan AI</button>
               </section>
@@ -416,8 +460,8 @@ export function PrivateExamPage() {
                 >
                   Tambah soal
                 </button>
-                <button type="button" className={btn} disabled={busy||!title.trim()||!subject.trim()||!topic.trim()||questions.some(q=>!q.prompt.trim()||q.options.some(o=>!o.trim()))} onClick={()=>void saveBank()}>Simpan ke bank privat</button>
-                <button className={btn} disabled={busy}>
+                <button type="button" className={btn} disabled={busy||!title.trim()||!subject.trim()||!topic.trim()||questions.some(q=>!q.prompt.trim()||q.options.some(o=>!o.trim()))} onClick={()=>void saveBank()}>{editingBank?"Simpan perubahan bank":"Simpan ke bank privat"}</button>
+                <button className={btn} disabled={busy||!!editingBank}>
                   Simpan ujian
                 </button>
               </div>
@@ -432,8 +476,9 @@ export function PrivateExamPage() {
 
           {teacher&&scoreExam&&<section className="rounded-2xl bg-white border border-[#B8CFB3] p-4 space-y-3">
             <h2 className="font-bold">Nilai: {scoreExam.judul}</h2>
-            <div className="overflow-auto"><table className="w-full text-sm"><thead><tr><th>Nama</th><th>Benar / total</th><th>Nilai</th><th>Status</th></tr></thead><tbody>{scores.map(s=><tr key={s.id}><td>{s.nama}</td><td>{s.totalSoal!==null?s.totalBenar+" / "+s.totalSoal:"—"}</td><td>{s.totalSoal&&s.totalBenar!==null?Math.round(s.totalBenar/s.totalSoal*100):"—"}</td><td>{s.selesaiAt?"Selesai":"Belum selesai"}</td></tr>)}</tbody></table></div>
-            {!scores.length&&<p className="text-sm">Belum ada peserta yang mulai.</p>}
+            <p className="text-xs text-slate-600">Peserta berdasarkan tiket aktif yang sesuai sebelum penutupan dan seluruh siswa yang pernah memulai ujian.</p>
+            <div className="overflow-auto"><table className="w-full text-sm"><thead><tr><th>Nama</th><th>Benar / total</th><th>Nilai</th><th>Status</th></tr></thead><tbody>{scores.map(s=><tr key={s.id}><td>{s.nama}</td><td>{s.totalSoal!==null?s.totalBenar+" / "+s.totalSoal:"—"}</td><td>{s.totalSoal&&s.totalBenar!==null?Math.round(s.totalBenar/s.totalSoal*100):"—"}</td><td>{scoreStatus(s)}</td></tr>)}</tbody></table></div>
+            {!scores.length&&<p className="text-sm">Belum ada peserta yang memenuhi target.</p>}
             <div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy} onClick={()=>void exportExcel(scoreExam)}>Unduh Excel (.xlsx)</button><button type="button" className={btn} onClick={printScores}>Cetak / Simpan PDF</button><button type="button" className={btn} onClick={()=>setScoreExam(null)}>Tutup</button></div>
           </section>}
           <section className="space-y-3">

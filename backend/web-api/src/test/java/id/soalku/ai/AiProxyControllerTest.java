@@ -15,6 +15,22 @@ import org.springframework.security.oauth2.jwt.Jwt;
 class AiProxyControllerTest {
 
     @Test
+    void scannedPdfOcrValidatesAndReturnsOnlyTranscribedText() throws IOException {
+        var proxy=org.mockito.Mockito.mock(AiProxyService.class);
+        var controller=new AiProxyController(proxy);
+        var jwt=Jwt.withTokenValue("fixture").header("alg","none").subject("11").build();
+        var buffer=new java.io.ByteArrayOutputStream();
+        try(var pdf=new org.apache.pdfbox.pdmodel.PDDocument()){
+            pdf.addPage(new org.apache.pdfbox.pdmodel.PDPage());pdf.save(buffer);
+        }
+        String encoded=java.util.Base64.getEncoder().encodeToString(buffer.toByteArray());
+        var output=new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode().put("teks","  Fotosintesis  ");
+        org.mockito.Mockito.when(proxy.extractMaterial(org.mockito.ArgumentMatchers.eq(11L),org.mockito.ArgumentMatchers.anyString(),org.mockito.ArgumentMatchers.eq(encoded))).thenReturn(output);
+        assertThat(controller.ocrPdf(jwt,new AiProxyController.OcrRequest(encoded)).getBody().get("teks")).isEqualTo("Fotosintesis");
+        assertThatThrownBy(()->controller.ocrPdf(jwt,new AiProxyController.OcrRequest("bm90LXBkZg=="))).isInstanceOf(GenerationFailure.class);
+    }
+
+    @Test
     void returns503WhenGeminiNotConfigured() {
         var props = new GeminiProperties("", "gemini-2.5-flash",
                 URI.create("http://127.0.0.1:8080/v1beta/"), Duration.ofSeconds(5), 5);

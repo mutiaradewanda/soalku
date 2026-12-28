@@ -362,6 +362,22 @@ class TimedCbtIT {
         http.perform(post(path).header("Authorization","Bearer "+teacher).contentType(MediaType.APPLICATION_JSON).content(body.toString())).andExpect(status().isCreated());
         JsonNode owned=body(http.perform(get(path+"/"+bank).header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());
         assertEquals(0,owned.at("/soal/0/kunciJawabanIndex").asInt(-1));
+        UUID exam=UUID.randomUUID();
+        var examBody=body.deepCopy().put("id",exam.toString()).put("mulaiAt",start.toString()).put("tutupAt",start.plusSeconds(600).toString()).put("durasiMenit",5);
+        http.perform(post("/api/mentor/ujian-privat").header("Authorization","Bearer "+teacher).contentType(MediaType.APPLICATION_JSON).content(examBody.toString())).andExpect(status().isCreated());
+        String snapshot=jdbc.queryForObject("SELECT daftar_soal::text FROM ujian_privat WHERE id=?",String.class,exam);
+        body.put("judul","Bank revisi");
+        ((com.fasterxml.jackson.databind.node.ObjectNode)body.get("soal").get(0)).put("pertanyaan","Soal bank setelah diedit");
+        http.perform(put(path+"/"+bank).header("Authorization","Bearer "+mentor).contentType(MediaType.APPLICATION_JSON).content(body.toString())).andExpect(status().isNotFound());
+        http.perform(put(path+"/"+bank).header("Authorization","Bearer "+student).contentType(MediaType.APPLICATION_JSON).content(body.toString())).andExpect(status().isForbidden());
+        var edited=body(http.perform(put(path+"/"+bank).header("Authorization","Bearer "+teacher).contentType(MediaType.APPLICATION_JSON).content(body.toString())).andExpect(status().isOk()).andReturn());
+        assertEquals("Bank revisi",edited.at("/info/judul").asText());
+        assertEquals("Soal bank setelah diedit",edited.at("/soal/0/pertanyaan").asText());
+        http.perform(delete(path+"/"+bank).header("Authorization","Bearer "+mentor)).andExpect(status().isNotFound());
+        http.perform(delete(path+"/"+bank).header("Authorization","Bearer "+student)).andExpect(status().isForbidden());
+        http.perform(delete(path+"/"+bank).header("Authorization","Bearer "+teacher)).andExpect(status().isNoContent());
+        http.perform(get(path+"/"+bank).header("Authorization","Bearer "+teacher)).andExpect(status().isNotFound());
+        assertEquals(snapshot,jdbc.queryForObject("SELECT daftar_soal::text FROM ujian_privat WHERE id=?",String.class,exam));
         http.perform(get(path+"/"+bank).header("Authorization","Bearer "+mentor)).andExpect(status().isNotFound());
         http.perform(get(path+"/"+bank).header("Authorization","Bearer "+student)).andExpect(status().isForbidden());
     }
@@ -386,6 +402,16 @@ class TimedCbtIT {
         assertEquals(1,body(http.perform(get(path).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
         assertEquals(0,body(http.perform(get(path).header("Authorization","Bearer "+otherStudent)).andExpect(status().isOk()).andReturn()).size());
         http.perform(put(path+"/"+exam+"/mulai").header("Authorization","Bearer "+otherStudent)).andExpect(status().isNotFound());
+        String report="/api/mentor/ujian-privat/"+exam+"/nilai";
+        JsonNode before=body(http.perform(get(report).header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());
+        assertEquals(1,before.size());
+        assertEquals(Long.toString(studentId),before.get(0).path("id").asText());
+        assertEquals("BELUM_MULAI",before.get(0).path("status").asText());
+        assertTrue(before.get(0).path("totalBenar").isNull());
+        when(clock.instant()).thenReturn(start.plusSeconds(601));
+        JsonNode after=body(http.perform(get(report).header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());
+        assertEquals("TIDAK_HADIR",after.get(0).path("status").asText());
+        when(clock.instant()).thenReturn(start);
         UUID classroom=UUID.randomUUID();
         jdbc.update("UPDATE relasi_bimbingan SET kelas='Kelas 11' WHERE siswa_id=?",otherStudentId);
         payload.put("id",classroom.toString()).put("targetKelas","Kelas 10").put("jenis","REMEDIAL");payload.remove("targetSiswa");
@@ -393,6 +419,13 @@ class TimedCbtIT {
         assertEquals(2,body(http.perform(get(path).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
         assertEquals(0,body(http.perform(get(path).header("Authorization","Bearer "+otherStudent)).andExpect(status().isOk()).andReturn()).size());
         http.perform(put(path+"/"+classroom+"/mulai").header("Authorization","Bearer "+otherStudent)).andExpect(status().isNotFound());
+    }
+
+    @Test void privatePdfOcrRequiresTeacherRole() throws Exception {
+        String path="/api/mentor/soal/ocr";
+        http.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{\"pdfBase64\":\"bm90LXBkZg==\"}")).andExpect(status().isUnauthorized());
+        http.perform(post(path).header("Authorization","Bearer "+student).contentType(MediaType.APPLICATION_JSON).content("{\"pdfBase64\":\"bm90LXBkZg==\"}")).andExpect(status().isForbidden());
+        http.perform(post(path).header("Authorization","Bearer "+mentor).contentType(MediaType.APPLICATION_JSON).content("{\"pdfBase64\":\"bm90LXBkZg==\"}")).andExpect(status().isBadRequest());
     }
 
     @Test void retiredAdminNamespaceIsDeniedForEveryAccount() throws Exception {

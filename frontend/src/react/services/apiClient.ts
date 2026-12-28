@@ -128,6 +128,7 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
 
   let requestToken = headers.get("Authorization")?.match(/^Bearer (.+)$/i)?.[1];
   const requestIdentity=getSessionIdentity(requestToken??null);
+  const boundSession = Boolean(!publicAuth && requestIdentity && requestIdentity === getSessionIdentity());
   const mayRenew=Boolean(!publicAuth && endpoint.startsWith("/api/") && requestToken && requestIdentity===getSessionIdentity() && refreshable(requestToken));
   if(mayRenew && requestToken) {
     const current=getToken()!;
@@ -157,11 +158,6 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
     }
 
     // The timeout also covers body parsing, not only response headers.
-    // If unauthorized, clean up token (except when attempting login)
-    if (response.status === 401 && requestToken && getToken() === requestToken && !publicAuth) {
-      clearToken();
-    }
-
     let data: any = null;
     const contentType = response.headers.get("content-type");
     if (contentType && contentType.includes("application/json")) {
@@ -175,6 +171,14 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
       if (response.ok && response.status !== 204) {
         throw new ApiError("Respons API tidak valid. Periksa konfigurasi alamat backend SoalKu.", 502, "INVALID_API_RESPONSE");
       }
+    }
+
+    if (boundSession && requestIdentity !== getSessionIdentity()) {
+      throw new ApiError("Akun telah berubah.", 401, "SESSION_CHANGED");
+    }
+
+    if (response.status === 401 && requestToken && getToken() === requestToken && !publicAuth) {
+      clearToken();
     }
 
     if (!response.ok) {

@@ -32,7 +32,7 @@ class PrivateExamService {
     record BankSummary(UUID id,String tingkat,String mapel,String topik,String judul,int jumlahSoal) {}
     record Bank(BankSummary info,List<Question> soal) {}
     record Participant(String id,String nama,String kelas) {}
-    record Score(String id,String nama,Integer totalSoal,Integer totalBenar,Instant selesaiAt) {}
+    record Score(String id,String nama,Integer totalSoal,Integer totalBenar,Instant selesaiAt,String status) {}
     record Exam(UUID id,String judul,String tingkat,String mapel,String topik,Instant mulaiAt,Instant tutupAt,
                 int durasiMenit,int jumlahSoal,boolean kunciDirilis,UUID sesiId,boolean selesai,long jumlahPeserta,long jumlahSelesai,String jenis) {}
     static final String ELIGIBLE="""
@@ -43,6 +43,19 @@ class PrivateExamService {
               AND (t.bab IS NULL OR lower(btrim(t.bab))=lower(btrim(e.topik)))
               AND (e.target_kelas IS NULL OR lower(btrim(r.kelas))=lower(btrim(e.target_kelas)))
               AND (e.target_siswa IS NULL OR jsonb_exists(e.target_siswa,r.siswa_id::text)))
+        """;
+    // Current eligible roster (until closing time), plus every historical attempt.
+    // UNION deduplicates students who hold more than one matching ticket.
+    private static final String REPORT_ROSTER="""
+        SELECT r.siswa_id FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
+        JOIN pengguna u ON u.id=r.siswa_id AND u.role='SISWA' AND u.jenjang_siswa=e.tingkat
+        WHERE t.guru_id=e.guru_id AND NOT t.dicabut AND r.tingkat=e.tingkat
+          AND (t.tipe='WALI_KELAS' OR lower(btrim(t.mapel))=lower(btrim(e.mapel)))
+          AND (t.bab IS NULL OR lower(btrim(t.bab))=lower(btrim(e.topik)))
+          AND (e.target_kelas IS NULL OR lower(btrim(r.kelas))=lower(btrim(e.target_kelas)))
+          AND (e.target_siswa IS NULL OR jsonb_exists(e.target_siswa,r.siswa_id::text))
+          AND r.created_at<=e.tutup_at
+        UNION SELECT s.siswa_id FROM sesi_cbt_berwaktu s WHERE s.ujian_privat_id=e.id
         """;
     private final JdbcTemplate jdbc;private final ObjectMapper json;private final Clock clock;
     PrivateExamService(JdbcTemplate jdbc,ObjectMapper json,Clock clock){this.jdbc=jdbc;this.json=json;this.clock=clock;}
@@ -81,6 +94,20 @@ class PrivateExamService {
             """,c.id(),guru,c.tingkat().name(),c.mapel().strip(),c.topik().strip(),c.judul().strip(),encode(c.soal()));
         return bank(guru,c.id());
     }
+    @Transactional(timeout=10)
+    public Bank updateBank(long guru,UUID id,BankCreate c){
+        if(!id.equals(c.id()))throw invalid("ID bank tidak sesuai.");
+        validateQuestions(c.tingkat(),c.topik(),c.soal());
+        if(jdbc.update("""
+            UPDATE bank_soal_privat SET tingkat=?,mapel=?,topik=?,judul=?,daftar_soal=CAST(? AS jsonb)
+            WHERE id=? AND guru_id=?
+            """,c.tingkat().name(),c.mapel().strip(),c.topik().strip(),c.judul().strip(),encode(c.soal()),id,guru)==0)throw missing();
+        return bank(guru,id);
+    }
+    @Transactional(timeout=10)
+    public void deleteBank(long guru,UUID id){
+        if(jdbc.update("DELETE FROM bank_soal_privat WHERE id=? AND guru_id=?",id,guru)==0)throw missing();
+    }
     private BankSummary bankRow(ResultSet r)throws SQLException{
         return new BankSummary(r.getObject("id",UUID.class),r.getString("tingkat"),r.getString("mapel"),r.getString("topik"),r.getString("judul"),r.getInt("jumlah_soal"));
     }
@@ -112,11 +139,18 @@ class PrivateExamService {
     List<Score> scores(long guru,UUID exam,int page){
         owned(guru,exam);
         return jdbc.query("""
-            SELECT p.id,p.nama,s.selesai_at,h.total_soal,h.total_benar
-            FROM sesi_cbt_berwaktu s JOIN pengguna p ON p.id=s.siswa_id
-            LEFT JOIN hasil_cbt_browser h ON h.siswa_id=s.siswa_id AND h.id_sesi=s.id::text AND s.selesai_at IS NOT NULL
-            WHERE s.ujian_privat_id=? ORDER BY p.nama,p.id LIMIT 50 OFFSET ?
-            """,(r,n)->new Score(r.getString("id"),r.getString("nama"),r.getObject("total_soal",Integer.class),r.getObject("total_benar",Integer.class),r.getTimestamp("selesai_at")==null?null:r.getTimestamp("selesai_at").toInstant()),exam,offset(page));
+            SELECT p.id,p.nama,s.selesai_at,h.total_soal,h.total_benar,
+                CASE WHEN s.selesai_at IS NOT NULL THEN 'SELESAI'
+                     WHEN s.id IS NOT NULL AND s.berakhir_at<=? THEN 'MENUNGGU_PENILAIAN'
+                     WHEN s.id IS NOT NULL THEN 'MENGERJAKAN'
+                     WHEN e.tutup_at<=? THEN 'TIDAK_HADIR' ELSE 'BELUM_MULAI' END AS status
+            FROM ujian_privat e CROSS JOIN LATERAL ("""+REPORT_ROSTER+"""
+            ) roster
+            JOIN pengguna p ON p.id=roster.siswa_id
+            LEFT JOIN sesi_cbt_berwaktu s ON s.ujian_privat_id=e.id AND s.siswa_id=p.id
+            LEFT JOIN hasil_cbt_browser h ON h.siswa_id=p.id AND h.id_sesi=s.id::text AND s.selesai_at IS NOT NULL
+            WHERE e.id=? AND e.guru_id=? ORDER BY p.nama,p.id LIMIT 50 OFFSET ?
+            """,(r,n)->new Score(r.getString("id"),r.getString("nama"),r.getObject("total_soal",Integer.class),r.getObject("total_benar",Integer.class),r.getTimestamp("selesai_at")==null?null:r.getTimestamp("selesai_at").toInstant(),r.getString("status")),Timestamp.from(clock.instant()),Timestamp.from(clock.instant()),exam,guru,offset(page));
     }
     record Export(String nama,String base64) {}
     Export excel(long guru,UUID exam){
@@ -138,7 +172,7 @@ class PrivateExamService {
                         row.createCell(2).setCellValue(s.totalSoal());
                         if(s.totalBenar()!=null)row.createCell(3).setCellValue(Math.round(100.0*s.totalBenar()/s.totalSoal()));
                     }
-                    row.createCell(4).setCellValue(s.selesaiAt()==null?"Belum selesai":"Selesai");
+                    row.createCell(4).setCellValue(s.status().replace('_',' '));
                 }
                 if(batch.size()<50)break;
             }
@@ -154,8 +188,9 @@ class PrivateExamService {
     }
     private static final String TEACHER_ROWS="""
         SELECT e.*,NULL::uuid AS sesi_id,FALSE AS selesai, jsonb_array_length(e.daftar_soal) AS jumlah_soal,
-          (SELECT count(*) FROM sesi_cbt_berwaktu s WHERE s.ujian_privat_id=e.id) AS peserta,
-          (SELECT count(*) FROM sesi_cbt_berwaktu s WHERE s.ujian_privat_id=e.id AND (s.selesai_at IS NOT NULL OR s.berakhir_at<=CURRENT_TIMESTAMP)) AS selesai_count
+          (SELECT count(*) FROM ("""+REPORT_ROSTER+"""
+            ) roster) AS peserta,
+          (SELECT count(*) FROM sesi_cbt_berwaktu s WHERE s.ujian_privat_id=e.id AND s.selesai_at IS NOT NULL) AS selesai_count
         FROM ujian_privat e WHERE e.guru_id=?
         """;
     List<Exam> teacher(long guru,int page){return jdbc.query(TEACHER_ROWS+" ORDER BY e.created_at DESC,e.id LIMIT 50 OFFSET ?",this::row,guru,offset(page));}

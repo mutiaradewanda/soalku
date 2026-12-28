@@ -1,7 +1,7 @@
 import { Materi, BagianMateri, SoalMateri, TingkatMateri } from "../types/materi";
 import { SoalReview } from "../types/mentor";
 import { bimbinganApi } from "./bimbinganApi";
-import { apiFetch, getToken } from "./apiClient";
+import { apiFetch, getToken, getSessionIdentity } from "./apiClient";
 import { matchAiRevisions, validateAiQuestion } from "./workspaceIntegrity";
 import pdfWorkerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 
@@ -74,6 +74,20 @@ export const extractDocumentText = async (file: File): Promise<string> => {
 
   return "";
 };
+
+/** Explicit teacher opt-in; PDF is sent only to the existing authenticated AI backend. */
+export async function ocrPrivatePdf(file:File, identity:string):Promise<string> {
+  if (!file.name.toLowerCase().endsWith(".pdf") || file.size>3*1024*1024) throw new Error("OCR membutuhkan PDF maksimal 3 MB.");
+  if (getSessionIdentity()!==identity) throw new Error("Akun telah berubah.");
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  if (getSessionIdentity()!==identity) throw new Error("Akun telah berubah.");
+  let binary="";
+  for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  const response=await apiFetch<{teks:string}>("/api/mentor/soal/ocr",{method:"POST",body:JSON.stringify({pdfBase64:btoa(binary)})});
+  if (getSessionIdentity()!==identity) throw new Error("Akun telah berubah.");
+  if(typeof response.teks!=="string"||!response.teks.trim())throw new Error("PDF tidak menghasilkan teks yang dapat dibaca.");
+  return response.teks.slice(0,10000);
+}
 
 const extractTextFromPdfBuffer = async (file: File): Promise<string> => {
   try {

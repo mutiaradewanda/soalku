@@ -99,3 +99,11 @@ test('logout invalidates login even while a refresh response is in flight',async
   try{const request=api.apiFetch('/api/latihan/cbt/aktif');const rejected=assert.rejects(request);await started;const logout=authApi.logout();assert.equal(api.getToken(),null);complete(Response.json({accessToken:next,expiresIn:900}));await rejected;await logout;assert.equal(logoutCalls,1);assert.equal(api.getToken(),null);assert.equal(localStorage.getItem('soalku_logout_pending'),null);}
   finally{globalThis.fetch=original;api.clearToken();delete globalThis.localStorage;}
 });
+
+test('authenticated request rejects a successful response from a replaced account',async()=>{
+  globalThis.localStorage=storage();const original=globalThis.fetch;const api=await import('../src/react/services/apiClient.ts');
+  const old=jwt(sess,Math.floor(Date.now()/1000)+900),other=jwt('19ad31a0-a616-4f50-9481-48f057f68711',Math.floor(Date.now()/1000)+900,'other','8');
+  api.setToken(old);let complete;const started=new Promise(resolve=>{globalThis.fetch=async()=>{resolve();return new Promise(r=>{complete=r;});};});
+  try{const request=api.apiFetch('/api/mentor/ujian-privat');const rejected=assert.rejects(request,e=>e.code==='SESSION_CHANGED');await started;api.setToken(other);complete(Response.json([{judul:'private'}]));await rejected;}
+  finally{globalThis.fetch=original;api.clearToken();delete globalThis.localStorage;}
+});
