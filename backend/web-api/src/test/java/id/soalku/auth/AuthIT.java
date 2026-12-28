@@ -234,8 +234,6 @@ class AuthIT {
         assertEquals(400, register("other@example.test", "MENTOR", "single-use"));
         assertEquals("DIGUNAKAN", jdbc.queryForObject("SELECT status FROM " + SCHEMA + ".kode_undangan WHERE kode='single-use'", String.class));
         String token = login("mentor@example.test");
-        assertEquals(403, http.perform(get("/__test/mentor").header("Authorization", "Bearer " + token)).andReturn().getResponse().getStatus());
-        jdbc.update("UPDATE pengguna SET guru_verifikasi='VERIFIED' WHERE email='mentor@example.test'");
         assertEquals("MENTOR", SignedJWT.parse(token).getJWTClaimsSet().getStringClaim("role"));
         assertEquals(200, http.perform(get("/__test/mentor").header("Authorization", "Bearer " + token)).andReturn().getResponse().getStatus());
     }
@@ -329,9 +327,7 @@ class AuthIT {
 
     @Test
     void mentorJwtCanReachUnannotatedMentorController() throws Exception {
-        invite("guard-code", "AKTIF", Instant.now().plusSeconds(3600));
-        assertEquals(201, register("mentor-guard@example.test", "MENTOR", "guard-code"));
-        jdbc.update("UPDATE pengguna SET guru_verifikasi='VERIFIED' WHERE email='mentor-guard@example.test'");
+        assertEquals(201, register("mentor-guard@example.test", "MENTOR", null));
         String token = login("mentor-guard@example.test");
         for (String path : mentorPaths()) {
             for (var request : java.util.List.of(get(path), post(path))) {

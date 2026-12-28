@@ -9,6 +9,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.HashSet;
+import com.fasterxml.jackson.core.type.TypeReference;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -23,15 +24,25 @@ class PrivateExamService {
     record Create(@NotNull UUID id,@NotNull BimbinganDtos.Tingkat tingkat,@NotBlank @Size(max=150) String mapel,
                   @NotBlank @Size(max=255) String topik,@NotBlank @Size(max=255) String judul,
                   @NotNull Instant mulaiAt,@NotNull Instant tutupAt,@Min(5) @Max(120) int durasiMenit,
-                  @NotEmpty @Size(max=50) List<@Valid @NotNull Question> soal) {}
+                  @NotEmpty @Size(max=50) List<@Valid @NotNull Question> soal,
+                  @Pattern(regexp="UJIAN|LATIHAN|REMEDIAL") String jenis,@Size(max=80) String targetKelas,@Size(max=200) List<@Pattern(regexp="[1-9][0-9]{0,18}") String> targetSiswa) {}
+    record BankCreate(@NotNull UUID id,@NotNull BimbinganDtos.Tingkat tingkat,@NotBlank @Size(max=150) String mapel,
+                      @NotBlank @Size(max=255) String topik,@NotBlank @Size(max=255) String judul,
+                      @NotEmpty @Size(max=50) List<@Valid @NotNull Question> soal) {}
+    record BankSummary(UUID id,String tingkat,String mapel,String topik,String judul,int jumlahSoal) {}
+    record Bank(BankSummary info,List<Question> soal) {}
+    record Participant(String id,String nama,String kelas) {}
+    record Score(String id,String nama,Integer totalSoal,Integer totalBenar,Instant selesaiAt) {}
     record Exam(UUID id,String judul,String tingkat,String mapel,String topik,Instant mulaiAt,Instant tutupAt,
-                int durasiMenit,int jumlahSoal,boolean kunciDirilis,UUID sesiId,boolean selesai,long jumlahPeserta,long jumlahSelesai) {}
+                int durasiMenit,int jumlahSoal,boolean kunciDirilis,UUID sesiId,boolean selesai,long jumlahPeserta,long jumlahSelesai,String jenis) {}
     static final String ELIGIBLE="""
         EXISTS (SELECT 1 FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id JOIN pengguna p ON p.id=t.guru_id
             WHERE r.siswa_id=? AND t.guru_id=e.guru_id AND NOT t.dicabut AND r.tingkat=e.tingkat
-              AND p.role='MENTOR' AND p.guru_verifikasi IN ('LEGACY','VERIFIED')
+              AND p.role='MENTOR'
               AND (t.tipe='WALI_KELAS' OR lower(btrim(t.mapel))=lower(btrim(e.mapel)))
-              AND (t.bab IS NULL OR lower(btrim(t.bab))=lower(btrim(e.topik))))
+              AND (t.bab IS NULL OR lower(btrim(t.bab))=lower(btrim(e.topik)))
+              AND (e.target_kelas IS NULL OR lower(btrim(r.kelas))=lower(btrim(e.target_kelas)))
+              AND (e.target_siswa IS NULL OR jsonb_exists(e.target_siswa,r.siswa_id::text)))
         """;
     private final JdbcTemplate jdbc;private final ObjectMapper json;private final Clock clock;
     PrivateExamService(JdbcTemplate jdbc,ObjectMapper json,Clock clock){this.jdbc=jdbc;this.json=json;this.clock=clock;}
@@ -39,15 +50,102 @@ class PrivateExamService {
     public Exam create(long guru,Create c){
         validateQuestions(c.tingkat(),c.topik(),c.soal());
         if(c.mulaiAt()==null||c.tutupAt()==null||!c.tutupAt().isAfter(c.mulaiAt())||!c.tutupAt().isAfter(clock.instant())||java.time.Duration.between(c.mulaiAt(),c.tutupAt()).toMinutes()<c.durasiMenit())throw invalid("Jadwal harus menyediakan waktu yang cukup untuk ujian.");
-        String questions;
-        try{questions=json.writeValueAsString(c.soal());}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalArgumentException("Invalid private exam data",e);}
+        String targetClass=c.targetKelas()==null?null:c.targetKelas().strip();
+        var targets=c.targetSiswa();
+        if(targetClass!=null&&targetClass.isBlank() || targets!=null&&(targets.isEmpty()||new HashSet<>(targets).size()!=targets.size()) || targetClass!=null&&targets!=null)
+            throw invalid("Pilih satu jenis target peserta yang valid.");
+        if(targetClass!=null||targets!=null){
+            var eligible=participants(guru,c.tingkat(),c.mapel(),c.topik());
+            if(targetClass!=null&&eligible.stream().noneMatch(p->p.kelas().equalsIgnoreCase(targetClass))
+                ||targets!=null&&!eligible.stream().map(Participant::id).collect(java.util.stream.Collectors.toSet()).containsAll(targets))
+                throw invalid("Peserta harus terhubung melalui tiket yang sesuai.");
+        }
+        String questions=encode(c.soal());
         jdbc.update("""
-            INSERT INTO ujian_privat(id,guru_id,tingkat,mapel,topik,judul,daftar_soal,mulai_at,tutup_at,durasi_menit)
-            VALUES (?,?,?,?,?,?,CAST(? AS jsonb),?,?,?) ON CONFLICT(id) DO NOTHING
-            """,c.id(),guru,c.tingkat().name(),c.mapel().strip(),c.topik().strip(),c.judul().strip(),questions,Timestamp.from(c.mulaiAt()),Timestamp.from(c.tutupAt()),c.durasiMenit());
+            INSERT INTO ujian_privat(id,guru_id,tingkat,mapel,topik,judul,daftar_soal,mulai_at,tutup_at,durasi_menit,target_kelas,target_siswa,jenis)
+            VALUES (?,?,?,?,?,?,CAST(? AS jsonb),?,?,?,?,CAST(? AS jsonb),?) ON CONFLICT(id) DO NOTHING
+            """,c.id(),guru,c.tingkat().name(),c.mapel().strip(),c.topik().strip(),c.judul().strip(),questions,Timestamp.from(c.mulaiAt()),Timestamp.from(c.tutupAt()),c.durasiMenit(),targetClass,targets==null?null:encode(targets),c.jenis()==null?"UJIAN":c.jenis());
         var result=owned(guru,c.id());
         org.slf4j.LoggerFactory.getLogger(getClass()).atInfo().addKeyValue("event","exam.created").addKeyValue("exam_id",c.id()).addKeyValue("teacher_id",guru).log("Private exam created");
         return result;
+    }
+    private String encode(Object value){
+        try{return json.writeValueAsString(value);}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalArgumentException("Invalid private exam data",e);}
+    }
+    @Transactional(timeout=10)
+    public Bank saveBank(long guru,BankCreate c){
+        validateQuestions(c.tingkat(),c.topik(),c.soal());
+        jdbc.update("""
+            INSERT INTO bank_soal_privat(id,guru_id,tingkat,mapel,topik,judul,daftar_soal)
+            VALUES (?,?,?,?,?,?,CAST(? AS jsonb)) ON CONFLICT(id) DO NOTHING
+            """,c.id(),guru,c.tingkat().name(),c.mapel().strip(),c.topik().strip(),c.judul().strip(),encode(c.soal()));
+        return bank(guru,c.id());
+    }
+    private BankSummary bankRow(ResultSet r)throws SQLException{
+        return new BankSummary(r.getObject("id",UUID.class),r.getString("tingkat"),r.getString("mapel"),r.getString("topik"),r.getString("judul"),r.getInt("jumlah_soal"));
+    }
+    List<BankSummary> banks(long guru,int page){
+        return jdbc.query("""
+            SELECT id,tingkat,mapel,topik,judul,jsonb_array_length(daftar_soal) AS jumlah_soal
+            FROM bank_soal_privat WHERE guru_id=? ORDER BY created_at DESC,id LIMIT 50 OFFSET ?
+            """,(r,n)->bankRow(r),guru,offset(page));
+    }
+    Bank bank(long guru,UUID id){
+        return jdbc.query("""
+            SELECT *,jsonb_array_length(daftar_soal) AS jumlah_soal FROM bank_soal_privat WHERE guru_id=? AND id=?
+            """,(r,n)->{
+                try{return new Bank(bankRow(r),json.readValue(r.getString("daftar_soal"),new TypeReference<List<Question>>(){}));}
+                catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new SQLException("Invalid stored bank",e);}
+            },guru,id).stream().findFirst().orElseThrow(PrivateExamService::missing);
+    }
+    List<Participant> participants(long guru,BimbinganDtos.Tingkat tingkat,String mapel,String topik){
+        return jdbc.query("""
+            SELECT DISTINCT p.id,p.nama,r.kelas FROM relasi_bimbingan r
+            JOIN tiket_bimbingan t ON t.id=r.tiket_id
+            JOIN pengguna p ON p.id=r.siswa_id AND p.role='SISWA' AND p.jenjang_siswa=r.tingkat
+            WHERE t.guru_id=? AND NOT t.dicabut AND r.tingkat=?
+            AND (t.tipe='WALI_KELAS' OR lower(btrim(t.mapel))=lower(btrim(?)))
+            AND (t.bab IS NULL OR lower(btrim(t.bab))=lower(btrim(?)))
+            ORDER BY p.nama,p.id,r.kelas
+            """,(r,n)->new Participant(r.getString("id"),r.getString("nama"),r.getString("kelas")),guru,tingkat.name(),mapel,topik);
+    }
+    List<Score> scores(long guru,UUID exam,int page){
+        owned(guru,exam);
+        return jdbc.query("""
+            SELECT p.id,p.nama,s.selesai_at,h.total_soal,h.total_benar
+            FROM sesi_cbt_berwaktu s JOIN pengguna p ON p.id=s.siswa_id
+            LEFT JOIN hasil_cbt_browser h ON h.siswa_id=s.siswa_id AND h.id_sesi=s.id::text AND s.selesai_at IS NOT NULL
+            WHERE s.ujian_privat_id=? ORDER BY p.nama,p.id LIMIT 50 OFFSET ?
+            """,(r,n)->new Score(r.getString("id"),r.getString("nama"),r.getObject("total_soal",Integer.class),r.getObject("total_benar",Integer.class),r.getTimestamp("selesai_at")==null?null:r.getTimestamp("selesai_at").toInstant()),exam,offset(page));
+    }
+    record Export(String nama,String base64) {}
+    Export excel(long guru,UUID exam){
+        owned(guru,exam);
+        try(var workbook=new org.apache.poi.xssf.usermodel.XSSFWorkbook();var output=new java.io.ByteArrayOutputStream()){
+            var sheet=workbook.createSheet("Nilai");
+            var header=sheet.createRow(0);
+            String[] titles={"Nama","Benar","Jumlah soal","Nilai","Status"};
+            for(int i=0;i<titles.length;i++)header.createCell(i).setCellValue(titles[i]);
+            int index=1;
+            for(int page=0;page<41;page++){
+                var batch=scores(guru,exam,page);
+                for(var s:batch){
+                    if(index>2000)throw invalid("Ekspor maksimal 2000 peserta. Hubungi pengelola untuk laporan lebih besar.");
+                    var row=sheet.createRow(index++);
+                    row.createCell(0).setCellValue(s.nama());
+                    if(s.totalBenar()!=null)row.createCell(1).setCellValue(s.totalBenar());
+                    if(s.totalSoal()!=null&&s.totalSoal()>0){
+                        row.createCell(2).setCellValue(s.totalSoal());
+                        if(s.totalBenar()!=null)row.createCell(3).setCellValue(Math.round(100.0*s.totalBenar()/s.totalSoal()));
+                    }
+                    row.createCell(4).setCellValue(s.selesaiAt()==null?"Belum selesai":"Selesai");
+                }
+                if(batch.size()<50)break;
+            }
+            sheet.setColumnWidth(0,40*256);for(int i=1;i<5;i++)sheet.setColumnWidth(i,20*256);
+            workbook.write(output);
+            return new Export("nilai-"+exam+".xlsx",java.util.Base64.getEncoder().encodeToString(output.toByteArray()));
+        }catch(java.io.IOException e){throw new IllegalStateException("Gagal membuat laporan Excel",e);}
     }
     static void validateQuestions(BimbinganDtos.Tingkat level,String topic,List<Question> questions){
         if(level==BimbinganDtos.Tingkat.SEMUA||questions==null||questions.isEmpty()||questions.size()>50)throw invalid("Pilih jenjang dan 1–50 soal.");
@@ -63,7 +161,7 @@ class PrivateExamService {
     List<Exam> teacher(long guru,int page){return jdbc.query(TEACHER_ROWS+" ORDER BY e.created_at DESC,e.id LIMIT 50 OFFSET ?",this::row,guru,offset(page));}
     private Exam owned(long guru,UUID id){return jdbc.query(TEACHER_ROWS+" AND e.id=?",this::row,guru,id).stream().findFirst().orElseThrow(PrivateExamService::missing);}
     List<Exam> student(long student,int page){return jdbc.query("""
-        SELECT e.id,e.judul,e.tingkat,e.mapel,e.topik,e.mulai_at,e.tutup_at,e.durasi_menit,e.dirilis_at,
+        SELECT e.id,e.judul,e.tingkat,e.mapel,e.topik,e.jenis,e.mulai_at,e.tutup_at,e.durasi_menit,e.dirilis_at,
             jsonb_array_length(e.daftar_soal) AS jumlah_soal,s.id AS sesi_id,s.selesai_at IS NOT NULL AS selesai,0 AS peserta,0 AS selesai_count
           FROM ujian_privat e JOIN pengguna u ON u.id=? AND u.role='SISWA' AND u.jenjang_siswa=e.tingkat
           LEFT JOIN sesi_cbt_berwaktu s ON s.ujian_privat_id=e.id AND s.siswa_id=u.id
@@ -77,7 +175,7 @@ class PrivateExamService {
         jdbc.update("UPDATE ujian_privat SET dirilis_at=? WHERE guru_id=? AND id=? AND dirilis_at IS NULL AND tutup_at<=?",Timestamp.from(clock.instant()),guru,id,Timestamp.from(clock.instant()));
         return owned(guru,id);
     }
-    private Exam row(ResultSet r,int n)throws SQLException{return new Exam(r.getObject("id",UUID.class),r.getString("judul"),r.getString("tingkat"),r.getString("mapel"),r.getString("topik"),r.getTimestamp("mulai_at").toInstant(),r.getTimestamp("tutup_at").toInstant(),r.getInt("durasi_menit"),r.getInt("jumlah_soal"),r.getTimestamp("dirilis_at")!=null,r.getObject("sesi_id",UUID.class),r.getBoolean("selesai"),r.getLong("peserta"),r.getLong("selesai_count"));}
+    private Exam row(ResultSet r,int n)throws SQLException{return new Exam(r.getObject("id",UUID.class),r.getString("judul"),r.getString("tingkat"),r.getString("mapel"),r.getString("topik"),r.getTimestamp("mulai_at").toInstant(),r.getTimestamp("tutup_at").toInstant(),r.getInt("durasi_menit"),r.getInt("jumlah_soal"),r.getTimestamp("dirilis_at")!=null,r.getObject("sesi_id",UUID.class),r.getBoolean("selesai"),r.getLong("peserta"),r.getLong("selesai_count"),r.getString("jenis"));}
     private static long offset(int page){if(page<0||page>10000)throw invalid("Halaman tidak valid.");return page*50L;}
     static TimedCbtService.Failure invalid(String message){return new TimedCbtService.Failure(HttpStatus.BAD_REQUEST,"EXAM_INVALID",message);}
     static TimedCbtService.Failure missing(){return new TimedCbtService.Failure(HttpStatus.NOT_FOUND,"EXAM_NOT_FOUND","Ujian tidak tersedia.");}

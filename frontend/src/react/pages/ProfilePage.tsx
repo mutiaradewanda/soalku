@@ -56,8 +56,6 @@ export function ProfilePage() {
   const avatarUrl = user.avatarDataUrl ?? null;
   const legacyAvatar = avatarUrl ? null : getLegacyProfileAvatar(user.id);
   const teacher = user.role === "guru";
-  const verification = user.role === "guru" ? user.guruVerifikasi : null;
-  const pending = verification === "PENDING" || verification === "REJECTED";
   const gradeLevel = profile.jenjang;
   const grades =
     gradeLevel === "SD" ? [4, 5, 6] : gradeLevel === "SMP" ? [7, 8, 9] : gradeLevel === "SMA" ? [10, 11, 12] : [];
@@ -101,23 +99,13 @@ export function ProfilePage() {
     <main className="min-h-screen relative" style={doodleStyle}>
       <div className="min-h-screen bg-white/55 p-4 sm:p-6 md:p-10">
         <div className="max-w-xl mx-auto space-y-5">
-          {pending ? (
-            <button
-              onClick={logout}
-              className="inline-flex items-center gap-2 text-xs font-bold text-[#60795e] hover:text-[#4e634d] bg-white border border-[#B8CFB3] px-3.5 py-2 rounded-xl shadow-sm transition"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Keluar dan masuk kembali</span>
-            </button>
-          ) : (
-            <Link
-              to={getDashboardRoute(user.role)}
-              className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-[#60795e] bg-white border border-[#B8CFB3] px-3.5 py-2 rounded-xl shadow-sm transition"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>Kembali ke dasbor</span>
-            </Link>
-          )}
+          <Link
+            to={getDashboardRoute(user.role)}
+            className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-[#60795e] bg-white border border-[#B8CFB3] px-3.5 py-2 rounded-xl shadow-sm transition"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Kembali ke dasbor</span>
+          </Link>
 
           <form
             className="rounded-3xl bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] p-6 space-y-4 shadow-md"
@@ -200,17 +188,6 @@ export function ProfilePage() {
               </div>
             </div>
 
-            {pending && (
-              <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
-                {verification === "REJECTED"
-                  ? "Verifikasi guru belum disetujui. Hubungi pengelola SoalKu."
-                  : "Lengkapi profil lalu hubungi pengelola SoalKu untuk verifikasi identitas. Fitur guru aktif setelah disetujui; masuk ulang untuk melihat status terbaru."}
-              </p>
-            )}
-            {verification === "VERIFIED" && <p className="text-sm text-[#60795e] font-semibold">Identitas guru terverifikasi.</p>}
-            {verification === "LEGACY" && (
-              <p className="text-sm text-slate-600">Akun guru lama — akses tetap aktif selama peninjauan identitas.</p>
-            )}
             {!user.profileComplete && (
               <p role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
                 Profil belum tersimpan lengkap di server. Periksa identitas dan jenjang sebelum menyimpan.

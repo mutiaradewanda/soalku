@@ -97,9 +97,9 @@ public class SecurityConfiguration {
     }
 
     @Bean
-    SecurityFilterChain security(HttpSecurity http, ObjectMapper mapper,RequestThrottle limits,org.springframework.jdbc.core.JdbcTemplate jdbc) throws Exception {
+    SecurityFilterChain security(HttpSecurity http, ObjectMapper mapper,RequestThrottle limits) throws Exception {
         var authentication = new JwtAuthenticationConverter();
-        authentication.setJwtGrantedAuthoritiesConverter(new TeacherAccess(jdbc)::authorities);
+        authentication.setJwtGrantedAuthoritiesConverter(new TeacherAccess()::authorities);
         // Resource authentication still requires a signed bearer token. Cookie authentication is limited to refresh/logout.
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
@@ -118,6 +118,7 @@ public class SecurityConfiguration {
                 .requestMatchers(HttpMethod.POST, "/api/materi/*/generate").hasRole("SISWA")
                 .requestMatchers("/api/latihan", "/api/latihan/**").hasRole("SISWA")
                 .requestMatchers("/api/dashboard/siswa", "/api/dashboard/siswa/**").hasRole("SISWA")
+                .requestMatchers("/api/admin", "/api/admin/**").denyAll()
                 .requestMatchers("/api/mentor", "/api/mentor/**").hasRole("MENTOR")
                 .requestMatchers("/api/ai/**").hasAnyRole("SISWA","MENTOR")
                 .anyRequest().authenticated());

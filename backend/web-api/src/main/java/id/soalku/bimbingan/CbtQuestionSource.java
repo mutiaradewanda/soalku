@@ -47,7 +47,7 @@ final class CbtQuestionSource {
         }
         for(String row:jdbc.query("""
                 SELECT b.isi::text FROM bank_soal_guru b WHERE b.status_review='DISETUJUI' AND b.tingkat=?
-                AND EXISTS(SELECT 1 FROM pengguna p WHERE p.id=b.guru_id AND p.role='MENTOR' AND p.guru_verifikasi IN ('VERIFIED','LEGACY'))
+                AND EXISTS(SELECT 1 FROM pengguna p WHERE p.id=b.guru_id AND p.role='MENTOR')
                 AND lower(btrim(b.mapel))=lower(?) AND EXISTS (
                   SELECT 1 FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
                   WHERE r.siswa_id=? AND t.guru_id=b.guru_id AND NOT t.dicabut AND r.tingkat=b.tingkat

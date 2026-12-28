@@ -80,7 +80,7 @@ class BimbinganService {
         checkStudentLevel(siswa, request.tingkat());
         String profilKelas = jdbc.query("SELECT kelas FROM profil_pengguna WHERE pengguna_id=? AND kelas IS NOT NULL",(r,n)->r.getString(1),siswa).stream().findFirst().orElse(null);
         if(profilKelas != null && !kelas(profilKelas).equals(kelas(request.kelas()))) throw bad("Kelas tidak sesuai profil siswa.");
-        var locked = jdbc.query("SELECT t.id FROM tiket_bimbingan t JOIN pengguna p ON p.id=t.guru_id WHERE t.kode=? AND p.role='MENTOR' AND p.guru_verifikasi IN ('VERIFIED','LEGACY') FOR UPDATE OF t",
+        var locked = jdbc.query("SELECT t.id FROM tiket_bimbingan t JOIN pengguna p ON p.id=t.guru_id WHERE t.kode=? AND p.role='MENTOR' FOR UPDATE OF t",
                 (rs, row) -> rs.getObject("id", UUID.class), request.kode().strip().toUpperCase(Locale.ROOT));
         if (locked.isEmpty()) throw notFound();
         UUID id = locked.getFirst();

@@ -62,7 +62,6 @@ class DashboardIT {
         jdbc.execute("TRUNCATE TABLE "+SCHEMA+".pengguna CASCADE");
         aId=person("Siswa A",Role.SISWA);bId=person("Siswa B",Role.SISWA);emptyId=person("Belum latihan",Role.SISWA);
         mentorId=person("Mentor A",Role.MENTOR);otherMentorId=person("Mentor B",Role.MENTOR);
-        jdbc.update("UPDATE pengguna SET guru_verifikasi='LEGACY' WHERE role='MENTOR'");
         a=tokens.issue(aId,Role.SISWA).accessToken();b=tokens.issue(bId,Role.SISWA).accessToken();empty=tokens.issue(emptyId,Role.SISWA).accessToken();
         mentor=tokens.issue(mentorId,Role.MENTOR).accessToken();otherMentor=tokens.issue(otherMentorId,Role.MENTOR).accessToken();
         Long aSection=section(aId),aSection2=section(aId),bSection=section(bId);

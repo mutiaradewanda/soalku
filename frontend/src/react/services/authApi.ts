@@ -46,7 +46,6 @@ export interface BackendUserResponse {
   jenjangSiswa: BackendStudentLevel | null;
   profil?: BackendProfile | null;
   avatarDataUrl?: string | null;
-  guruVerifikasi?: "PENDING"|"LEGACY"|"VERIFIED"|"REJECTED"|null;
 }
 
 export const authApi = {

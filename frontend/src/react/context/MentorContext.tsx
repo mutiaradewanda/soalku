@@ -27,7 +27,6 @@ export const MentorProvider:React.FC<{children:React.ReactNode}>=({children})=>{
   const refresh=useCallback(async()=>{if(!user)return;const owner=user.id;const request=++seq.current;try{
     let next:Data;
     if(user.role==="guru"){
-      if(user.guruVerifikasi==="PENDING"||user.guruVerifikasi==="REJECTED"){setData(null);setError(null);return;}
       const result=await loadTeacherWorkspace({tickets:bimbinganApi.undangan,students:()=>bimbinganApi.siswa(studentPage),bank:workspaceApi.bank});
       if(ownerRef.current===owner&&request===seq.current){
         if(result.students)setHasMoreStudents(result.students.length===50);

@@ -61,7 +61,7 @@ public class AuthService {
         if (request.role() == Role.MENTOR && request.kodeUndangan() != null && !request.kodeUndangan().isBlank()) {
             invitation = invitations.findForRegistration(request.kodeUndangan().strip()).orElseThrow(AuthService::invalidInvitation);
             boolean mentorIssuer = users.findById(invitation.getDibuatOleh())
-                    .map(user -> user.getRole() == Role.MENTOR && TeacherAccess.allowed(user.getGuruVerifikasi())).orElse(false);
+                    .map(user -> user.getRole() == Role.MENTOR).orElse(false);
             if (!mentorIssuer || !invitation.isUsableAt(clock.instant())) throw invalidInvitation();
         }
 

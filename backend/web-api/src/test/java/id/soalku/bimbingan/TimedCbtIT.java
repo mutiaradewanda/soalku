@@ -327,6 +327,16 @@ class TimedCbtIT {
         assertEquals(-1,finished.at("/daftarSoal/0/kunciJawabanIndex").asInt());
         assertEquals(0,body(read("/kelemahan",student,200)).size());
         assertEquals(0,body(http.perform(get("/api/siswa/bimbingan/hasil").header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
+        String scorePath=teacherPath+"/"+exam+"/nilai";
+        JsonNode scores=body(http.perform(get(scorePath).header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());
+        assertEquals(1,scores.size());assertEquals(0,scores.get(0).path("totalBenar").asInt(-1));
+        http.perform(get(scorePath).header("Authorization","Bearer "+mentor)).andExpect(status().isNotFound());
+        http.perform(get(scorePath).header("Authorization","Bearer "+student)).andExpect(status().isForbidden());
+        JsonNode workbook=body(http.perform(get(scorePath+"/excel").header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());
+        try(var xlsx=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(Base64.getDecoder().decode(workbook.path("base64").asText())))){
+            assertEquals("Nama",xlsx.getSheetAt(0).getRow(0).getCell(0).getStringCellValue());
+            assertEquals(0.0,xlsx.getSheetAt(0).getRow(1).getCell(3).getNumericCellValue());
+        }
         String release=teacherPath+"/"+exam+"/rilis";
         http.perform(put(release).header("Authorization","Bearer "+mentor)).andExpect(status().isNotFound());
         http.perform(put(release).header("Authorization","Bearer "+teacher)).andExpect(status().isBadRequest());
@@ -338,6 +348,58 @@ class TimedCbtIT {
         assertEquals(1,body(http.perform(get("/api/siswa/bimbingan/hasil").header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
         assertEquals(id,body(http.perform(put(startPath).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).path("id").asText());
         assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM sesi_cbt_berwaktu WHERE siswa_id=? AND ujian_privat_id=?",Integer.class,studentId,exam));
+    }
+
+    @Test
+    void privateQuestionBankIsOwnerOnlyAndIndependentOfExamSchedule() throws Exception {
+        long teacherId=account(Role.MENTOR);
+        String teacher=jwt.issue(teacherId,Role.MENTOR).accessToken();
+        UUID bank=UUID.randomUUID();
+        String path="/api/mentor/ujian-privat/bank";
+        var body=json.createObjectNode().put("id",bank.toString()).put("tingkat","SMA")
+            .put("mapel","Matematika").put("topik","Penjumlahan").put("judul","Bank fixture");
+        body.set("soal",json.readTree(QUESTIONS).get("daftarSoal"));
+        http.perform(post(path).header("Authorization","Bearer "+teacher).contentType(MediaType.APPLICATION_JSON).content(body.toString())).andExpect(status().isCreated());
+        JsonNode owned=body(http.perform(get(path+"/"+bank).header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());
+        assertEquals(0,owned.at("/soal/0/kunciJawabanIndex").asInt(-1));
+        http.perform(get(path+"/"+bank).header("Authorization","Bearer "+mentor)).andExpect(status().isNotFound());
+        http.perform(get(path+"/"+bank).header("Authorization","Bearer "+student)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void targetedPrivateExamRejectsOtherLinkedStudents() throws Exception {
+        long teacherId=account(Role.MENTOR);
+        String teacher=jwt.issue(teacherId,Role.MENTOR).accessToken();
+        for(long id:new long[]{studentId,otherStudentId}){
+            UUID ticket=UUID.randomUUID();
+            jdbc.update("INSERT INTO tiket_bimbingan(id,kode,guru_id,tingkat,tipe,mapel) VALUES (?,?,?,'SMA','GURU_MAPEL','Matematika')",ticket,"QA-"+ticket,teacherId);
+            jdbc.update("INSERT INTO relasi_bimbingan(tiket_id,siswa_id,tingkat,kelas) VALUES (?,?,'SMA','Kelas 10')",ticket,id);
+        }
+        UUID exam=UUID.randomUUID();
+        var payload=json.createObjectNode().put("id",exam.toString()).put("tingkat","SMA").put("mapel","Matematika")
+            .put("topik","Penjumlahan").put("judul","Target fixture").put("mulaiAt",start.toString())
+            .put("tutupAt",start.plusSeconds(600).toString()).put("durasiMenit",5);
+        payload.set("soal",json.readTree(QUESTIONS).get("daftarSoal"));
+        payload.putArray("targetSiswa").add(Long.toString(studentId));
+        http.perform(post("/api/mentor/ujian-privat").header("Authorization","Bearer "+teacher).contentType(MediaType.APPLICATION_JSON).content(payload.toString())).andExpect(status().isCreated());
+        String path="/api/siswa/ujian-privat";
+        assertEquals(1,body(http.perform(get(path).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
+        assertEquals(0,body(http.perform(get(path).header("Authorization","Bearer "+otherStudent)).andExpect(status().isOk()).andReturn()).size());
+        http.perform(put(path+"/"+exam+"/mulai").header("Authorization","Bearer "+otherStudent)).andExpect(status().isNotFound());
+        UUID classroom=UUID.randomUUID();
+        jdbc.update("UPDATE relasi_bimbingan SET kelas='Kelas 11' WHERE siswa_id=?",otherStudentId);
+        payload.put("id",classroom.toString()).put("targetKelas","Kelas 10").put("jenis","REMEDIAL");payload.remove("targetSiswa");
+        http.perform(post("/api/mentor/ujian-privat").header("Authorization","Bearer "+teacher).contentType(MediaType.APPLICATION_JSON).content(payload.toString())).andExpect(status().isCreated());
+        assertEquals(2,body(http.perform(get(path).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
+        assertEquals(0,body(http.perform(get(path).header("Authorization","Bearer "+otherStudent)).andExpect(status().isOk()).andReturn()).size());
+        http.perform(put(path+"/"+classroom+"/mulai").header("Authorization","Bearer "+otherStudent)).andExpect(status().isNotFound());
+    }
+
+    @Test void retiredAdminNamespaceIsDeniedForEveryAccount() throws Exception {
+        String path="/api/admin/verifikasi-guru";
+        http.perform(get(path+"/akses").header("Authorization","Bearer "+mentor)).andExpect(status().isForbidden());
+        http.perform(get(path).header("Authorization","Bearer "+mentor)).andExpect(status().isForbidden());
+        http.perform(get(path).header("Authorization","Bearer "+student)).andExpect(status().isForbidden());
     }
 
     @Test
@@ -409,7 +471,7 @@ class TimedCbtIT {
 
     private long account(Role role) {
         return jdbc.queryForObject(
-                "INSERT INTO pengguna(nama,email,password_hash,role,jenjang_siswa,guru_verifikasi) VALUES ('CBT test',?,'fixture',?,?,'LEGACY') RETURNING id",
+                "INSERT INTO pengguna(nama,email,password_hash,role,jenjang_siswa,guru_verifikasi) VALUES ('CBT test',?,'fixture',?,?,'PENDING') RETURNING id",
                 Long.class, UUID.randomUUID() + "@example.test", role.name(), role == Role.SISWA ? "SMA" : null);
     }
 
