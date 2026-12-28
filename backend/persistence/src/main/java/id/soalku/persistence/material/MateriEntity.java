@@ -12,11 +12,18 @@ public class MateriEntity {
     @Column(name = "file_path", nullable = false, columnDefinition = "text") private String filePath;
     @Column(name = "diunggah_oleh", nullable = false) private Long diunggahOleh;
     @Enumerated(EnumType.STRING) @Column(nullable = false, length = 3) private Jenjang jenjang;
+    @Column(name = "storage_provider", nullable = false, length = 10) private String storageProvider="LOCAL";
     @Column(name = "created_at", insertable = false, updatable = false, nullable = false) private Instant createdAt;
     protected MateriEntity() { }
     public MateriEntity(String judul,String filePath,Long owner,Jenjang jenjang) {
         this.judul=judul; this.filePath=filePath; this.diunggahOleh=owner; this.jenjang=jenjang;
     }
+    public MateriEntity(String judul,String filePath,Long owner,Jenjang jenjang,String storageProvider) {
+        this(judul,filePath,owner,jenjang);
+        this.storageProvider=storageProvider;
+    }
+    public String getStorageProvider() { return storageProvider; }
+    public void promoteToSupabase() { storageProvider="SUPABASE"; }
     public Long getId() { return id; }
     public String getJudul() { return judul; }
     public String getFilePath() { return filePath; }

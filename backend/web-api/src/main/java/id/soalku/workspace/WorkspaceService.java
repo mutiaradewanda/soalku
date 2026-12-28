@@ -8,6 +8,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -21,18 +22,45 @@ import static id.soalku.workspace.WorkspaceValidation.*;
 class WorkspaceService {
     private static final Logger log=LoggerFactory.getLogger(WorkspaceService.class);
     private static final int PAGE=50;
-    private final JdbcTemplate jdbc;private final ObjectMapper json;
-    WorkspaceService(JdbcTemplate jdbc,ObjectMapper json){this.jdbc=jdbc;this.json=json;}
+    private final JdbcTemplate jdbc;private final ObjectMapper json;private final WorkspaceSourceService sources;
+    WorkspaceService(JdbcTemplate jdbc,ObjectMapper json,WorkspaceSourceService sources){this.jdbc=jdbc;this.json=json;this.sources=sources;}
     private JsonNode parse(String value)throws SQLException{try{return json.readTree(value);}catch(Exception e){throw new SQLException("Invalid stored workspace artifact",e);}}
     private long offset(int page){if(page<0)throw bad("Halaman tidak valid.");return (long)page*PAGE;}
     private String studentLevel(long owner){return jdbc.query("SELECT jenjang_siswa FROM pengguna WHERE id=? AND role='SISWA' AND jenjang_siswa IS NOT NULL",(r,n)->r.getString(1),owner).stream().findFirst().orElseThrow(()->bad("Jenjang siswa belum tersedia."));}
-    List<JsonNode> modules(long owner,int page){return jdbc.query("SELECT isi FROM modul_belajar_pribadi WHERE pengguna_id=? ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?",(r,n)->parse(r.getString("isi")),owner,PAGE,offset(page));}
-    @Transactional public JsonNode saveModule(long owner,long id,JsonNode body){String level=studentLevel(owner);module(body,id,level);
+    List<JsonNode> modules(long owner,int page){
+        return jdbc.query("""
+            SELECT m.isi,s.id AS source_id,s.nama_file,s.ukuran FROM modul_belajar_pribadi m
+            LEFT JOIN modul_berkas_sumber s ON s.id=m.sumber_berkas_id AND s.status='ATTACHED'
+            WHERE m.pengguna_id=? ORDER BY m.created_at DESC,m.id DESC LIMIT ? OFFSET ?
+            """,(r,n)->{
+                ObjectNode node=(ObjectNode)parse(r.getString("isi"));node.remove("sourceFile");
+                UUID source=r.getObject("source_id",UUID.class);
+                if(source!=null) node.set("sourceFile",json.valueToTree(new WorkspaceSourceService.SourceInfo(source,r.getString("nama_file"),r.getInt("ukuran"))));
+                return node;
+            },owner,PAGE,offset(page));
+    }
+    void validateModule(long owner,long id,JsonNode body){module(body,id,studentLevel(owner));}
+    @Transactional public JsonNode saveModule(long owner,long id,JsonNode body,UUID verified){
+        sources.lockOwner(owner);
+        String level=studentLevel(owner);module(body,id,level);
+        UUID current=jdbc.query("SELECT sumber_berkas_id FROM modul_belajar_pribadi WHERE pengguna_id=? AND id=?",(r,n)->r.getObject(1,UUID.class),owner,id)
+                .stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        // A raw client-supplied ID is not sufficient: controller verified the uploaded file first.
+        var source=sources.attach(owner,id,verified,current);
+        ObjectNode content=((ObjectNode)body).deepCopy();content.remove("sourceFile");
         jdbc.update("""
-           INSERT INTO modul_belajar_pribadi(pengguna_id,id,tingkat,isi) VALUES (?,?,?,CAST(? AS jsonb))
-           ON CONFLICT(pengguna_id,id) DO UPDATE SET isi=EXCLUDED.isi,updated_at=CURRENT_TIMESTAMP
-           """,owner,id,level,body.toString());log.atInfo().addKeyValue("event","workspace.module_saved").addKeyValue("owner",owner).addKeyValue("id",id).log("Private module saved");return body;}
-    void deleteModule(long owner,long id){jdbc.update("DELETE FROM modul_belajar_pribadi WHERE pengguna_id=? AND id=?",owner,id);}
+           INSERT INTO modul_belajar_pribadi(pengguna_id,id,tingkat,isi,sumber_berkas_id) VALUES (?,?,?,CAST(? AS jsonb),?)
+           ON CONFLICT(pengguna_id,id) DO UPDATE SET isi=EXCLUDED.isi,sumber_berkas_id=EXCLUDED.sumber_berkas_id,updated_at=CURRENT_TIMESTAMP
+           """,owner,id,level,content.toString(),source==null?null:source.id());
+        if(source!=null) content.set("sourceFile",json.valueToTree(source));
+        log.atInfo().addKeyValue("event","workspace.module_saved").addKeyValue("owner",owner).addKeyValue("id",id).log("Private module saved");return content;
+    }
+    @Transactional public void deleteModule(long owner,long id){
+        sources.lockOwner(owner);
+        UUID current=jdbc.query("SELECT sumber_berkas_id FROM modul_belajar_pribadi WHERE pengguna_id=? AND id=?",(r,n)->r.getObject(1,UUID.class),owner,id)
+                .stream().filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        jdbc.update("DELETE FROM modul_belajar_pribadi WHERE pengguna_id=? AND id=?",owner,id);sources.markDeleted(current);
+    }
     private static final String BANK="SELECT b.*,p.nama FROM bank_soal_guru b JOIN pengguna p ON p.id=b.guru_id ";
     private JsonNode bankRow(ResultSet r,int row)throws SQLException{ObjectNode value=(ObjectNode)parse(r.getString("isi"));value.put("statusReview",r.getString("status_review"));String note=r.getString("catatan_reviewer");if(note!=null)value.put("catatanReviewer",note);else value.remove("catatanReviewer");if(!"MENUNGGU".equals(r.getString("status_review")))value.put("reviewer",r.getString("nama"));else value.remove("reviewer");return value;}
     List<JsonNode> bank(long owner,int page){return jdbc.query(BANK+"WHERE b.guru_id=? ORDER BY b.created_at DESC,b.id DESC LIMIT ? OFFSET ?",this::bankRow,owner,PAGE,offset(page));}

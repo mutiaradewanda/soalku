@@ -5,6 +5,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.*;
 
 @Configuration
+@org.springframework.scheduling.annotation.EnableScheduling
 @EnableConfigurationProperties(StorageProperties.class)
 class MaterialConfiguration {
     @Bean DocumentExtractor documentExtractor(StorageProperties properties) {

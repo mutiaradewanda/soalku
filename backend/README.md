@@ -354,12 +354,15 @@ curl -X POST http://localhost:8080/api/materi/upload \
 Format yang didukung adalah PDF dan DOCX, maksimal **10 MiB** (10 × 1024 × 1024
 byte). Batas multipart diterapkan oleh server dan diperiksa lagi sebelum parser.
 Ekstensi dan isi dokumen diperiksa; MIME kiriman klien tidak dijadikan bukti
-format. File asli disimpan bersama gambar PNG hasil ekstraksi di direktori privat
-`MATERIAL_STORAGE_ROOT` (default `./data/materials`). Gunakan volume persisten
-yang hanya dapat ditulis proses aplikasi; jangan sajikan direktori ini sebagai
-static web root. Nama berkas/path dari klien dan nama entri ZIP tidak dipakai
-sebagai tujuan penulisan. Path relatif disimpan ke database; respons tidak
-membocorkan path fisik server. Backup database dan volume berkas sebagai satu kesatuan.
+format. File asli dan gambar PNG hasil ekstraksi memakai provider yang tercatat
+pada V15. Dalam mode development LOCAL, berkas tersimpan di direktori privat
+`MATERIAL_STORAGE_ROOT` (default `./data/materials`); jangan sajikan direktori
+ini sebagai static web root. Dalam mode production SUPABASE, berkas tersimpan
+di bucket privat tanpa fallback ke disk. Path relatif tercatat di database;
+respons tidak membocorkan path fisik server. Dashboard modul pribadi siswa
+SD/SMP/SMA memakai URL unggah/unduh bertanda tangan dan ledger V15.
+Lihat [panduan aktivasi dan pengujian Supabase Storage V15](README-material-storage.md).
+Backup database dan penyimpanan objek merupakan satu kesatuan.
 
 DOCX dipisah pada style `Heading1`–`Heading9`, `Title`, atau outline level;
 teks tabel ikut diekstrak. PDF memakai ukuran huruf relatif dan pola judul Bab

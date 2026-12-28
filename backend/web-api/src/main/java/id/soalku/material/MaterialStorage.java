@@ -13,12 +13,46 @@ import org.springframework.boot.actuate.health.*;
 public class MaterialStorage implements HealthIndicator {
     private static final Logger log = LoggerFactory.getLogger(MaterialStorage.class);
     private final Path root;
-    public MaterialStorage(StorageProperties properties) { root = properties.root(); }
+    private final SupabaseObjectStorage remote;
+    @org.springframework.beans.factory.annotation.Autowired
+    public MaterialStorage(StorageProperties properties) {
+        this(properties,properties.provider().equals("SUPABASE")?new SupabaseObjectStorage(properties):null);
+    }
+    MaterialStorage(StorageProperties properties,SupabaseObjectStorage remote) { this.root=properties.root();this.remote=remote; }
+    public String signedUpload(String path) throws IOException { if(remote==null) throw new IOException("Supabase Storage not configured");return remote.sign(path,true); }
+    public String signedDownload(String path) throws IOException { if(remote==null) throw new IOException("Supabase Storage not configured");return remote.sign(path,false); }
+    public void deleteCloudObject(String path) throws IOException { if(remote==null) throw new IOException("Supabase Storage not configured");remote.delete(path); }
+    public String provider() { return remote==null?"LOCAL":"SUPABASE"; }
+    public static final class AssetTooLarge extends IOException { public AssetTooLarge() { super("Material asset exceeds byte limit"); } }
+
+    public byte[] read(String provider,String relativePath,int maxBytes) throws IOException {
+        if(maxBytes<0) throw new AssetTooLarge();
+        if("SUPABASE".equals(provider)) {
+            if(remote==null) throw new IOException("Supabase Storage not configured");
+            return remote.read(relativePath,maxBytes);
+        }
+        if(!"LOCAL".equals(provider)) throw new IOException("Unknown material storage provider");
+        Path path=root.resolve(relativePath).normalize();
+        if(!path.startsWith(root)) throw new IOException("Invalid material storage path");
+        Path current=root;
+        for(var segment:root.relativize(path)) {
+            current=current.resolve(segment);
+            if(Files.isSymbolicLink(current)) throw new IOException("Symlink asset rejected");
+        }
+        if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)) throw new IOException("Material asset not available");
+        if(Files.size(path)>maxBytes) throw new AssetTooLarge();
+        try(var stream=Files.newInputStream(path)) {
+            byte[] result=stream.readNBytes(maxBytes+1);
+            if(result.length>maxBytes) throw new AssetTooLarge();
+            return result;
+        }
+    }
 
     record Staged(Path directory, Map<String,byte[]> files) { }
     record Published(Path directory, Set<String> files, boolean created) { }
 
     Staged stage(Map<String,byte[]> files) {
+        if(remote!=null) return new Staged(null,files);
         Path directory = null;
         try {
             Files.createDirectories(root.resolve(".staging"));
@@ -36,6 +70,11 @@ public class MaterialStorage implements HealthIndicator {
     }
 
     Published publish(Staged staged,String relativeDirectory) {
+        if(remote!=null) {
+            remote.publish(relativeDirectory,staged.files);
+            // Immutable remote objects remain recoverable on failed/ambiguous DB commit.
+            return new Published(null,staged.files.keySet(),false);
+        }
         Path destination = root.resolve(relativeDirectory).normalize();
         if (!destination.startsWith(root)) throw new IllegalArgumentException("Unsafe internal storage path");
         try {
@@ -56,7 +95,7 @@ public class MaterialStorage implements HealthIndicator {
             return new Published(destination,staged.files.keySet(),true);
         } catch (IOException failure) { throw storageFailure(failure); }
     }
-    void discard(Staged staged) { cleanup(staged.directory,staged.files.keySet()); }
+    void discard(Staged staged) { if(staged.directory!=null) cleanup(staged.directory,staged.files.keySet()); }
     void rollback(Published published) { if (published.created) cleanup(published.directory,published.files); }
     void transactionCompleted(Published published,int completion) {
         if (completion==org.springframework.transaction.support.TransactionSynchronization.STATUS_ROLLED_BACK) rollback(published);
@@ -81,6 +120,7 @@ public class MaterialStorage implements HealthIndicator {
     }
 
     @Override public Health health() {
+        if(remote!=null) return remote.healthy()?Health.up().build():Health.down().build();
         Path probe = null;
         try {
             Files.createDirectories(root);

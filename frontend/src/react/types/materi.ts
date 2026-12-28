@@ -37,6 +37,7 @@ export interface Materi {
   deskripsi: string;
   akurasi: number;
   status: StatusMateri;
+  sourceFile?: {id:string;name:string;size:number};
   namaFileAsli?: string;
   ukuranFileKb?: number;
   tanggalUpload: string;

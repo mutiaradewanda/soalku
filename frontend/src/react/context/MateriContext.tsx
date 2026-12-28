@@ -4,6 +4,7 @@ import { useAuth } from "./AuthContext";
 import { workspaceApi } from "../services/workspaceApi";
 import { workspaceErrorMessage } from "../services/workspaceIntegrity";
 import { getSessionIdentity } from "../services/apiClient";
+import { isStoredDocument, uploadSourceFile } from "../services/materialSource";
 import { Materi, TingkatMateri } from "../types/materi";
 import { extractAndProcessDocument } from "../services/aiExtractionService";
 import { getRemoteMathQuestionsAsync } from "../services/referenceQuestionBank";
@@ -84,6 +85,11 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     const newMateri = {...processed, bagianMateri: processed.bagianMateri.map(b => ({...b,
       generatedSoal: (b.generatedSoal ?? []).filter(q => unique.has(q.id)).map(q => {const normalized = unique.get(q.id)!; unique.delete(q.id); return {...normalized, kunciJawaban: normalized.opsi.find(o => o.isBenar)?.label ?? normalized.kunciJawaban};}),
     }))};
+    if(isStoredDocument(file)){
+      const checkSession=()=>{if(!owner||!expectedToken||getSessionIdentity()!==expectedToken||ownerRef.current!==owner)throw new Error("Akun siswa telah berubah.");};
+      const sourceFile=await uploadSourceFile(file,meta=>workspaceApi.reserveModuleFile(newMateri.id,meta),checkSession);
+      return persist({...newMateri,sourceFile},expectedToken);
+    }
     return persist(newMateri,expectedToken);
   };
 

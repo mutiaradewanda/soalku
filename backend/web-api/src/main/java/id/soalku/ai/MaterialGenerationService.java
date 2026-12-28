@@ -4,9 +4,8 @@ import id.soalku.core.*;
 import id.soalku.persistence.auth.PenggunaRepository;
 import id.soalku.persistence.material.*;
 import id.soalku.persistence.question.*;
-import id.soalku.material.StorageProperties;
+import id.soalku.material.MaterialStorage;
 import java.io.IOException;
-import java.nio.file.*;
 import java.time.*;
 import java.util.*;
 import org.slf4j.*;
@@ -29,7 +28,7 @@ public class MaterialGenerationService {
     private final OpsiJawabanRepository options;
     private final TransactionTemplate tx;
     private final Clock clock;
-    private final Path root;
+    private final MaterialStorage storage;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     public record SectionResult(Long bagianId,String status,String ringkasan,List<Long> soalIds,String code,String message) { }
@@ -39,11 +38,11 @@ public class MaterialGenerationService {
 
     public MaterialGenerationService(QuestionGeneratorService generator,GeminiProperties config,PenggunaRepository users,
             MateriRepository materials,BagianMateriRepository sections,GambarMateriRepository images,SoalRepository questions,
-            OpsiJawabanRepository options,PlatformTransactionManager manager,Clock clock,StorageProperties storage,
+            OpsiJawabanRepository options,PlatformTransactionManager manager,Clock clock,MaterialStorage storage,
             org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.generator=generator;this.config=config;this.users=users;this.materials=materials;this.sections=sections;
         this.images=images;this.questions=questions;this.options=options;this.tx=new TransactionTemplate(manager);
-        this.clock=clock;this.root=storage.root();this.jdbc=jdbc;this.tx.setTimeout(5);
+        this.clock=clock;this.storage=storage;this.jdbc=jdbc;this.tx.setTimeout(5);
     }
 
     public Outcome generate(Long owner,Long materialId) {
@@ -114,20 +113,14 @@ public class MaterialGenerationService {
             throw new QuestionGenerationException(INVALID_INPUT,"Bagian memerlukan teks 1–50.000 karakter. OCR belum tersedia untuk bagian tanpa teks.");
         var input=new ArrayList<QuestionGeneratorService.Image>();long remaining=10L*1024*1024;
         for(var picture:pictures) {
-            Path path=root.resolve(picture.getFilePath()).normalize();
-            if(!path.startsWith(root)) throw new QuestionGenerationException(INVALID_INPUT,"Lokasi gambar materi tidak valid.");
             try {
-                Path current=root;
-                for(var segment:root.relativize(path)) {
-                    current=current.resolve(segment);
-                    if(Files.isSymbolicLink(current)) throw new IOException("Symlink asset rejected");
-                }
-                if(Files.size(path)>remaining) throw new QuestionGenerationException(INVALID_INPUT,"Total gambar per bagian untuk AI maksimal 10 MiB.");
-                byte[] bytes;
-                try(var stream=Files.newInputStream(path)) { bytes=stream.readNBytes((int)remaining+1); }
-                if(bytes.length>remaining) throw new QuestionGenerationException(INVALID_INPUT,"Total gambar per bagian untuk AI maksimal 10 MiB.");
+                byte[] bytes=storage.read(material.getStorageProvider(),picture.getFilePath(),(int)remaining);
                 remaining-=bytes.length;input.add(new QuestionGeneratorService.Image(picture.getId(),bytes));
-            } catch(IOException failure) { throw new QuestionGenerationException(UNAVAILABLE,"Gambar materi tidak dapat dibaca. Materi tetap tersimpan.",failure); }
+            } catch(MaterialStorage.AssetTooLarge failure) {
+                throw new QuestionGenerationException(INVALID_INPUT,"Total gambar per bagian untuk AI maksimal 10 MiB.",failure);
+            } catch(IOException failure) {
+                throw new QuestionGenerationException(UNAVAILABLE,"Gambar materi tidak dapat dibaca. Materi tetap tersimpan.",failure);
+            }
         }
         return new QuestionGeneratorService.Request(material.getJenjang(),section.getJudulBagian(),section.getTeksAsli(),input,config.questionsPerSection());
     }

@@ -5,6 +5,9 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Materi } from "../types/materi";
+import { workspaceApi } from "../services/workspaceApi";
+import { validateDownloadUrl } from "../services/materialSource";
+import { getSessionIdentity } from "../services/apiClient";
 
 interface MateriDetailModalProps {
   materi: Materi | null;
@@ -19,7 +22,20 @@ export const MateriDetailModal: React.FC<MateriDetailModalProps> = ({
   onClose,
   onStartPractice,
 }) => {
+  const [downloadBusy,setDownloadBusy]=React.useState(false);
+  const [downloadError,setDownloadError]=React.useState("");
+  React.useEffect(()=>{setDownloadError("");},[materi?.id,isOpen]);
   if (!isOpen || !materi) return null;
+  const downloadSource=async()=>{
+    const session=getSessionIdentity();setDownloadBusy(true);setDownloadError("");
+    try{
+      const {url}=await workspaceApi.moduleDownloadUrl(materi.id);
+      if(!session||session!==getSessionIdentity())throw new Error("Akun siswa telah berubah.");
+      const anchor=document.createElement("a");anchor.href=validateDownloadUrl(url);anchor.rel="noreferrer noopener";anchor.referrerPolicy="no-referrer";
+      document.body.appendChild(anchor);anchor.click();anchor.remove();
+    }catch(error){setDownloadError(error instanceof Error?error.message:"Berkas tidak dapat diunduh.");}
+    finally{setDownloadBusy(false);}
+  };
   const hasQuestions = materi.bagianMateri.some((bagian) => (bagian.generatedSoal?.length ?? 0) > 0);
 
   return (
@@ -86,6 +102,12 @@ export const MateriDetailModal: React.FC<MateriDetailModalProps> = ({
         {/* Modal Footer */}
         <div className="p-4 px-6 bg-white border-t border-[#B8CFB3] flex flex-wrap items-center justify-end gap-3 shrink-0">
           {!hasQuestions && <p className="mr-auto text-xs text-slate-600">Modul ini belum berisi soal latihan.</p>}
+          {materi.sourceFile && <div className="mr-auto">
+            <button type="button" disabled={downloadBusy} onClick={()=>void downloadSource()} className="px-3 py-2 rounded-xl text-xs font-semibold border border-[#B8CFB3] hover:bg-slate-100 disabled:opacity-50">
+              {downloadBusy?"Menyiapkan berkas…":"Unduh file asli"}
+            </button>
+            {downloadError&&<p role="alert" className="text-xs text-red-600 mt-1">{downloadError}</p>}
+          </div>}
           <div className="flex items-center gap-2">
             <button
               onClick={onClose}

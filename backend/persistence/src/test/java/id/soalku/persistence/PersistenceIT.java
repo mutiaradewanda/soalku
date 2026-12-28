@@ -28,6 +28,40 @@ class PersistenceIT {
             "bagian_materi", "gambar_materi", "soal", "opsi_jawaban", "sesi_latihan", "riwayat_jawaban");
 
     @Test
+    void materialStorageMigrationPreservesLegacyAndProtectsSourceOwnership() throws Exception {
+        inSchema((connection,initial)->{
+            var settings=java.util.Map.of("flyway.postgresql.transactional.lock","false");
+            var v14=Flyway.configure().dataSource(databaseUrl(),databaseUser(),databasePassword())
+                    .defaultSchema(connection.getSchema()).locations("classpath:db/migration").configuration(settings).target("14").load();
+            v14.migrate();
+            execute(connection,"INSERT INTO pengguna(id,nama,email,password_hash,role,jenjang_siswa) VALUES(1,'A','a@example.test','hash','SISWA','SMA'),(2,'B','b@example.test','hash','SISWA','SMA')");
+            execute(connection,"INSERT INTO materi(id,judul,file_path,diunggah_oleh,jenjang) VALUES(1,'A','original.pdf',1,'SD')");
+            var v15=Flyway.configure().dataSource(databaseUrl(),databaseUser(),databasePassword())
+                    .defaultSchema(connection.getSchema()).locations("classpath:db/migration").configuration(settings).target("15").load();
+            assertEquals(1,v15.migrate().migrationsExecuted);assertEquals(0,v15.migrate().migrationsExecuted);
+            assertEquals(1,scalar(connection,"SELECT count(*) FROM materi WHERE storage_provider='LOCAL'"));
+            rejected(connection,"23514","UPDATE materi SET storage_provider='INVALID'");
+            execute(connection,"""
+                INSERT INTO modul_berkas_sumber(id,pengguna_id,modul_id,nama_file,ukuran,sha256,object_key,status,expires_at)
+                VALUES ('00000000-0000-0000-0000-000000000001',1,1,'x.pdf',1,repeat('a',64),'workspace/1/1/00000000-0000-0000-0000-000000000001/original.pdf','ATTACHED',now());
+                """);
+            rejected(connection,"23503","INSERT INTO modul_belajar_pribadi(pengguna_id,id,tingkat,isi,sumber_berkas_id) VALUES(2,1,'SMA','{}','00000000-0000-0000-0000-000000000001')");
+            execute(connection,"INSERT INTO modul_belajar_pribadi(pengguna_id,id,tingkat,isi,sumber_berkas_id) VALUES(1,1,'SMA','{}','00000000-0000-0000-0000-000000000001')");
+            String rollback;try(var stream=PersistenceIT.class.getResourceAsStream("/db/rollback/U15__penyimpanan_materi.sql")){
+                assertNotNull(stream);rollback=new String(stream.readAllBytes(),StandardCharsets.UTF_8);
+            }
+            assertThrows(SQLException.class,()->execute(connection,rollback));
+            assertEquals(1,scalar(connection,"SELECT count(*) FROM modul_berkas_sumber"));
+            execute(connection,"DELETE FROM modul_belajar_pribadi; DELETE FROM modul_berkas_sumber");
+            execute(connection,"UPDATE materi SET storage_provider='SUPABASE'");
+            assertThrows(SQLException.class,()->execute(connection,rollback));
+            execute(connection,"UPDATE materi SET storage_provider='LOCAL'");
+            execute(connection,rollback);
+            assertEquals(1,v15.migrate().migrationsExecuted);
+        });
+    }
+
+    @Test
     void generationMigrationCanBeReappliedRolledBackAndEnforcesNewInvariants() throws Exception {
         inSchema((connection, initial) -> {
             initial.migrate();
