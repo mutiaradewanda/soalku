@@ -1,7 +1,7 @@
 type Reservation = {id:string;uploadUrl:string};
 export type SourceFile = {id:string;name:string;size:number};
 
-export function isStoredDocument(file:File|null):file is File {
+export function isStoredDocument(file:File|null):boolean {
   return !!file && /\.(pdf|docx)$/i.test(file.name);
 }
 function privateUrl(value:string, action:"upload"|"download"):URL {
@@ -30,3 +30,22 @@ export async function uploadSourceFile(file:File,reserve:(meta:{name:string;size
   return {id:reservation.id,name:file.name,size:file.size};
 }
 export function validateDownloadUrl(url:string):string {return privateUrl(url,"download").toString();}
+
+export async function readStoredDocument(source:SourceFile,link:()=>Promise<{url:string}>,checkSession:()=>void,send:typeof fetch=fetch):Promise<File> {
+  if (!Number.isSafeInteger(source.size)||source.size<1||source.size>10*1024*1024) throw new Error("Ukuran berkas materi tidak valid.");
+  checkSession();
+  const {url}=await link();
+  checkSession();
+  const target=privateUrl(url,"download");
+  if(!target.pathname.split("/").includes(source.id))throw new Error("Identitas berkas unduhan tidak sesuai.");
+  const response=await send(target,{method:"GET",credentials:"omit",redirect:"error",
+    referrerPolicy:"no-referrer",signal:AbortSignal.timeout(120000)});
+  checkSession();
+  if(!response.ok)throw new Error("Berkas asli tidak dapat dibaca. Coba lagi.");
+  const length=response.headers.get("Content-Length");
+  if(length!==null&&!response.headers.get("Content-Encoding")&&Number(length)!==source.size)throw new Error("Ukuran berkas asli tidak sesuai.");
+  const blob=await response.blob();
+  checkSession();
+  if(blob.size!==source.size)throw new Error("Ukuran berkas asli tidak sesuai.");
+  return new File([blob],source.name,{type:/\.pdf$/i.test(source.name)?"application/pdf":"application/vnd.openxmlformats-officedocument.wordprocessingml.document"});
+}

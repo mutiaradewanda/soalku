@@ -6,8 +6,9 @@ import { useQuiz } from "../context/QuizContext";
 import { newRequestId } from "../services/sessionId";
 import { studentsForLevel } from "../services/workspaceIntegrity";
 import { Materi } from "../types/materi";
+import { isPendingDocument } from "../services/materialProcessing";
 import { SoalQuiz } from "../types/quiz";
-import { MateriDetailModal } from "../components/MateriDetailModal";
+import { MateriDetailModal, MaterialProcessingStatus } from "../components/MateriDetailModal";
 import { useMentor } from "../context/MentorContext";
 import { SiswaBinaan, SoalReview } from "../types/mentor";
 import { BeriCatatanModal } from "../components/BeriCatatanModal";
@@ -105,6 +106,7 @@ export const SdDashboard: React.FC = () => {
   };
 
   const sdMateriList = materiList.filter((m) => m.tingkat === "SD");
+  const sdHasQuestions=sdMateriList.some(m=>m.bagianMateri.some(b=>b.generatedSoal?.length));
   const detailMateri = materiList.find((m) => m.id === detailMateriId) || null;
 
   const handleDirectUpload = async (file: File) => {
@@ -131,12 +133,12 @@ export const SdDashboard: React.FC = () => {
 
     setIsUploading(true);
     setUploadFileName(file.name);
-    setUploadProgressStep("Mengekstrak dokumen & AI merangkum materi SD...");
+    setUploadProgressStep("Memvalidasi dan menyimpan dokumen...");
 
     try {
       const newMateri = await uploadMateri(file, "", "SD");
       setDetailMateriId(newMateri.id);
-      setUploadSuccess(`Berhasil! Modul "${file.name}" langsung diunggah dan dirangkum oleh AI.`);
+      setUploadSuccess(isPendingDocument(newMateri)?`Dokumen "${file.name}" tersimpan. AI diproses secara terpisah.`:`Modul "${file.name}" siap dipelajari.`);
       setTimeout(() => setUploadSuccess(null), 6000);
     } catch (err: any) {
       setUploadError(err?.message || "Gagal mengunggah dan mengekstrak berkas materi.");
@@ -197,6 +199,10 @@ export const SdDashboard: React.FC = () => {
           profileComplete={Boolean(user?.profileComplete)}
           isUploading={isUploading}
           onStartCbt={() => {
+            if (sdMateriList.length > 0 && !sdHasQuestions) {
+              setUploadError("Modul sudah tersimpan, tetapi soal AI belum tersedia. Buka modul dan coba ulang AI.");
+              return;
+            }
             if (sdMateriList.length === 0) {
               setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
               fileInputRef.current?.click();
@@ -221,7 +227,7 @@ export const SdDashboard: React.FC = () => {
               <b>{(user as any)?.parentName || "-"}</b>.{" "}
               {sdMateriList.length === 0
                 ? "Ayo unggah materi pelajaran (PDF) pertama kamu di bawah ini untuk belajar bersama AI SoalKu!"
-                : "Ayo buka modul belajarmu atau pilih latihan ceria hari ini!"}
+                : sdHasQuestions ? "Ayo buka modul belajarmu atau pilih latihan ceria hari ini!" : "Dokumen sudah tersimpan. Buka modul untuk melihat status AI atau coba ulang."}
             </p>
           </div>
           <div className="hidden sm:block relative z-10 shrink-0 pr-2">
@@ -285,7 +291,7 @@ export const SdDashboard: React.FC = () => {
                   </div>
                   <div>
                     <p className="text-sm font-bold text-slate-800">
-                      Sedang Mengunggah & Meringkas: {uploadFileName}
+                      Sedang Mengunggah: {uploadFileName}
                     </p>
                     <p className="text-xs text-slate-500 mt-1">{uploadProgressStep}</p>
                   </div>
@@ -476,6 +482,7 @@ export const SdDashboard: React.FC = () => {
                     <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                       {materi.deskripsi}
                     </p>
+                    <MaterialProcessingStatus materi={materi} />
                   </div>
 
                   <div className="pt-4 mt-3 border-t border-[#B8CFB3]/40 flex items-center justify-between gap-2">
@@ -563,6 +570,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
   };
 
   const smpMateriList = materiList.filter((m) => m.tingkat === level);
+  const smpHasQuestions=smpMateriList.some(m=>m.bagianMateri.some(b=>b.generatedSoal?.length));
   const detailMateri = materiList.find((m) => m.id === detailMateriId) || null;
 
   const lastRiwayat = currentSiswa?.riwayatPengerjaan?.[0];
@@ -628,12 +636,12 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
 
     setIsUploading(true);
     setUploadFileName(file.name);
-    setUploadProgressStep(`Mengekstrak dokumen & menyusun modul CBT ${level} via AI...`);
+    setUploadProgressStep("Memvalidasi dan menyimpan dokumen...");
 
     try {
       const newMateri = await uploadMateri(file, "", level);
       setDetailMateriId(newMateri.id);
-      setUploadSuccess(`Berhasil! Modul "${file.name}" langsung diunggah dan siap dipelajari.`);
+      setUploadSuccess(isPendingDocument(newMateri)?`Dokumen "${file.name}" tersimpan. AI diproses secara terpisah.`:`Modul "${file.name}" siap dipelajari.`);
       setTimeout(() => setUploadSuccess(null), 6000);
     } catch (err: any) {
       setUploadError(err?.message || "Gagal mengunggah dan memproses modul.");
@@ -694,6 +702,10 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
           profileComplete={Boolean(user?.profileComplete)}
           isUploading={isUploading}
           onStartCbt={() => {
+            if (smpMateriList.length > 0 && !smpHasQuestions) {
+              setUploadError("Modul sudah tersimpan, tetapi soal AI belum tersedia. Buka modul dan coba ulang AI.");
+              return;
+            }
             if (smpMateriList.length === 0) {
               setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
               fileInputRef.current?.click();
@@ -721,6 +733,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               <p className="text-[#FEFAF3]/95 text-xs sm:text-sm max-w-lg leading-relaxed">
                 {smpMateriList.length === 0
                   ? "Selamat datang! Unggah berkas modul pelajaran (PDF) untuk memulai rangkuman dan latihan soal adaptif AI."
+                  : !smpHasQuestions ? "Dokumen sudah tersimpan. Ringkasan dan soal AI belum selesai; buka modul untuk melihat statusnya."
                   : currentSiswa && currentSiswa.totalLatihan > 0
                     ? `Target Belajar: ${currentSiswa.totalLatihan} sesi latihan selesai. Terus tingkatkan capaian belajarmu!`
                     : "Modul siap dipelajari. Buka modul di bawah atau mulai latihan untuk menguji pemahaman!"}
@@ -873,7 +886,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                   </div>
                   <div>
                     <p className="text-sm font-bold text-slate-800">
-                      Sedang Mengunggah & Meringkas: {uploadFileName}
+                      Sedang Mengunggah: {uploadFileName}
                     </p>
                     <p className="text-xs text-slate-500 mt-1">{uploadProgressStep}</p>
                   </div>
@@ -1040,7 +1053,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-lg font-bold text-slate-900">Modul Sedang Dipelajari</h3>
-                <p className="text-xs text-slate-500">Hasil ekstraksi berkas materi dan kurikulum adaptif</p>
+                <p className="text-xs text-slate-500">Dokumen tersimpan dan ringkasan belajar yang tersedia</p>
               </div>
             </div>
 
@@ -1067,6 +1080,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                     <p className="text-xs text-slate-600 line-clamp-2 leading-relaxed">
                       {materi.deskripsi}
                     </p>
+                    <MaterialProcessingStatus materi={materi} />
 
                     {/* Akurasi bar */}
                     {materi.akurasi > 0 && (
@@ -1093,7 +1107,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
                       onClick={() => setDetailMateriId(materi.id)}
                       className="flex-1 py-2 bg-[#F6E2E9] hover:bg-[#F6E2E9]/80 border border-[#B8CFB3] text-[#739071] font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition"
                     >
-                      <span>Ringkasan & Soal AI</span>
+                      <span>{isPendingDocument(materi)?"Buka Dokumen":"Ringkasan & Soal AI"}</span>
                     </button>
                     <button
                       onClick={async () => {if(!window.confirm("Hapus modul ini?"))return;try{await deleteMateri(materi.id);}catch(error){setUploadError(error instanceof Error?error.message:"Gagal menghapus modul.");}}}
@@ -1115,6 +1129,10 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
           <div className="grid sm:grid-cols-3 gap-4">
             <div
               onClick={() => {
+                if (smpMateriList.length > 0 && !smpHasQuestions) {
+                  setUploadError("Modul sudah tersimpan, tetapi soal AI belum tersedia. Buka modul dan coba ulang AI.");
+                  return;
+                }
                 if (smpMateriList.length === 0) {
                   setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
                   fileInputRef.current?.click();
@@ -1136,6 +1154,10 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
 
             <div
               onClick={() => {
+                if (smpMateriList.length > 0 && !smpHasQuestions) {
+                  setUploadError("Modul sudah tersimpan, tetapi soal AI belum tersedia. Buka modul dan coba ulang AI.");
+                  return;
+                }
                 if (smpMateriList.length === 0) {
                   setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai simulasi ujian!");
                   fileInputRef.current?.click();
@@ -1157,6 +1179,10 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
 
             <div
               onClick={() => {
+                if (smpMateriList.length > 0 && !smpHasQuestions) {
+                  setUploadError("Modul sudah tersimpan, tetapi soal AI belum tersedia. Buka modul dan coba ulang AI.");
+                  return;
+                }
                 if (smpMateriList.length === 0) {
                   setUploadError("Silakan unggah berkas modul PDF terlebih dahulu sebelum memulai latihan!");
                   fileInputRef.current?.click();

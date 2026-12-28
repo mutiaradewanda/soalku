@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useMateri } from "../context/MateriContext";
 import { TingkatMateri } from "../types/materi";
+import { isPendingDocument } from "../services/materialProcessing";
 
 interface UploadMateriModalProps {
   isOpen: boolean;
@@ -96,8 +97,8 @@ export const UploadMateriModal: React.FC<UploadMateriModalProps> = ({
 
   const handleSampleSelect = (sampleName: string, sampleText: string) => {
     setErrorMessage(null);
-    const dummyFile = new File([sampleText], sampleName, { type: "application/pdf" });
-    setSelectedFile(dummyFile);
+    const sample = new File([sampleText], sampleName.replace(/\.pdf$/i,"")+".txt", { type: "text/plain" });
+    setSelectedFile(sample);
     setManualText(sampleText);
   };
 
@@ -111,22 +112,12 @@ export const UploadMateriModal: React.FC<UploadMateriModalProps> = ({
     setIsProcessing(true);
     setErrorMessage(null);
     setProgressPercent(20);
-    setProgressStep("Mengekstrak teks dokumen PDF via PDFBox & parser...");
+    setProgressStep("Memvalidasi dan menyimpan materi...");
 
     try {
-      await new Promise((r) => setTimeout(r, 600));
-      setProgressPercent(55);
-      setProgressStep("Menghubungi AI Gemini Engine untuk memecah bagian topik...");
-
-      await new Promise((r) => setTimeout(r, 700));
-      setProgressPercent(85);
-      setProgressStep("Menyusun ringkasan sederhana & butir soal berjenjang...");
-
-      await uploadMateri(selectedFile, manualText, tingkat, undefined, bahasaPengantar);
-
+      const saved=await uploadMateri(selectedFile, manualText, tingkat, undefined, bahasaPengantar);
       setProgressPercent(100);
-      setProgressStep("Selesai! Materi berhasil diekstraksi ke modul belajar.");
-      await new Promise((r) => setTimeout(r, 400));
+      setProgressStep(isPendingDocument(saved)?"Dokumen tersimpan. AI diproses secara terpisah.":"Materi siap dipelajari.");
 
       if (onSuccess) onSuccess();
       onClose();

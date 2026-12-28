@@ -828,7 +828,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
               >
                 <span>
                   {isSubmitting
-                    ? "Memproses..."
+                    ? "Menyiapkan server / memproses..."
                     : mode === "login"
                       ? `Masuk Sebagai ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : role === "sma" ? "Siswa SMA" : "Guru"}`
                       : `Daftar Akun ${role === "sd" ? "Siswa SD" : role === "smp" ? "Siswa SMP" : role === "sma" ? "Siswa SMA" : `Guru ${form.guruJenjang}`}`}

@@ -38,3 +38,12 @@ test('download only accepts private HTTPS signed URLs',()=>{
   assert.throws(()=>validateDownloadUrl('https://exampleproject.supabase.co/storage/v1/object/public/materi-private/file?token=abc'));
   assert.throws(()=>validateDownloadUrl('https://evil.example/storage/v1/object/sign/materi-private/file?token=abc'));
 });
+
+test('direct storage upload supports 10 MiB and rejects files above the limit before reserving',async()=>{
+  const file=new File([new Uint8Array(10*1024*1024)],'large.pdf');
+  const result=await uploadSourceFile(file,async meta=>{assert.equal(meta.size,10485760);return {id,uploadUrl:url};},()=>{},async(target,init)=>{
+    assert.equal(init.body.size,10485760);assert.equal(String(target),url);return new Response('',{status:200});
+  });
+  assert.equal(result.size,10485760);
+  await assert.rejects(uploadSourceFile(new File([new Uint8Array(10485761)],'large.pdf'),async()=>{throw Error('must not reserve');},()=>{}),/10 MB/);
+});

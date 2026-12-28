@@ -1,4 +1,4 @@
-import { ApiError, apiFetch, clearToken, getToken, getSessionId, getSessionIdentity, setToken, withSessionLock } from "./apiClient.ts";
+import { ApiError, apiFetch, clearToken, getToken, getSessionId, getSessionIdentity, setToken, withSessionLock, ensureBackendReady } from "./apiClient.ts";
 
 const PENDING_LOGOUT="soalku_logout_pending";
 function markPendingLogout(sid:string|null){try{if(sid)localStorage.setItem(PENDING_LOGOUT,sid);else localStorage.removeItem(PENDING_LOGOUT);}catch{}}
@@ -51,6 +51,7 @@ export interface BackendUserResponse {
 
 export const authApi = {
   async login(payload: BackendLoginRequest): Promise<BackendTokenResponse> {
+    await ensureBackendReady();
     return withSessionLock(async()=>{
       const result=await apiFetch<BackendTokenResponse>("/api/auth/login", {
         method: "POST",
@@ -63,6 +64,7 @@ export const authApi = {
   },
 
   async register(payload: BackendRegisterRequest): Promise<BackendUserResponse> {
+    await ensureBackendReady();
     return apiFetch<BackendUserResponse>("/api/auth/register", {
       method: "POST",
       body: JSON.stringify(payload),

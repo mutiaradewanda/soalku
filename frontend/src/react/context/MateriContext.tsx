@@ -4,7 +4,8 @@ import { useAuth } from "./AuthContext";
 import { workspaceApi } from "../services/workspaceApi";
 import { workspaceErrorMessage } from "../services/workspaceIntegrity";
 import { getSessionIdentity } from "../services/apiClient";
-import { isStoredDocument, uploadSourceFile } from "../services/materialSource";
+import { isStoredDocument, uploadSourceFile, readStoredDocument } from "../services/materialSource";
+import { storeDocumentDraft, processStoredDocument, normalizeMaterialQuestions, isPendingDocument } from "../services/materialProcessing";
 import { Materi, TingkatMateri } from "../types/materi";
 import { extractAndProcessDocument } from "../services/aiExtractionService";
 import { getRemoteMathQuestionsAsync } from "../services/referenceQuestionBank";
@@ -24,6 +25,8 @@ interface MateriContextType {
   deleteMateri: (id: number) => Promise<void>;
   materiError: string|null;
   materiLoading: boolean;
+  materialProcessing: (id:number)=>{busy:boolean;error?:string};
+  retryMaterial: (id:number)=>void;
   regenerateBagianMateri: (materiId: number, bagianId: number) => Promise<void>;
   resetToDefaultMateri: () => Promise<void>;
 }
@@ -32,20 +35,104 @@ const MateriContext = createContext<MateriContextType | undefined>(undefined);
 
 export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {user}=useAuth(); const owner=user?.role!=="guru"?user?.id:undefined;
+  const displayedIdentity=getSessionIdentity(user?.token??null);
   const [data,setData]=useState<{owner:string;items:Materi[]}|null>(null);
   const [activeId,setActiveId]=useState<number|null>(null);
   const [materiError,setMateriError]=useState<string|null>(null);
   const [materiLoading,setMateriLoading]=useState(false);
   const ownerRef=useRef(owner);ownerRef.current=owner;
   const revision=useRef(0);
+  const loadSequence=useRef(0);
+  const deleted=useRef(new Set<string>());
+  const attempts=useRef(new Set<string>());
+  const [processing,setProcessing]=useState<Record<string,{busy:boolean;error?:string}>>({});
+  const materialProcessing=(id:number)=>processing[`${displayedIdentity}:${id}`]??{busy:false};
   const materiList=data?.owner===owner?data?.items??[]:[];
   const activeMateri=materiList.find(m=>m.id===activeId)??null;
   const setActiveMateri=(m:Materi|null)=>setActiveId(m?.id??null);
-  useEffect(()=>{let active=true;setMateriError(null);setActiveId(null);if(!owner){setData(null);return;}
-    const load=async()=>{const seq=++revision.current;setMateriLoading(true);try{const items=await workspaceApi.modules();if(active&&ownerRef.current===owner&&seq===revision.current){setData({owner,items});setMateriError(null);}}catch(e){if(active&&ownerRef.current===owner&&seq===revision.current)setMateriError(workspaceErrorMessage(e,"Modul pribadi"));}finally{if(active&&ownerRef.current===owner&&seq===revision.current)setMateriLoading(false);}};
-    void load();window.addEventListener("focus",load);return()=>{active=false;window.removeEventListener("focus",load);};
-  },[owner]);
-  const persist=async(m:Materi,expectedToken:string|null)=>{if(!owner||!expectedToken||getSessionIdentity()!==expectedToken||ownerRef.current!==owner)throw new Error("Akun siswa telah berubah.");const saved=await workspaceApi.saveModule(m);if(ownerRef.current!==owner||getSessionIdentity()!==expectedToken)throw new Error("Akun siswa telah berubah.");revision.current++;setData(prev=>({owner,items:[saved,...(prev?.owner===owner?prev.items.filter(item=>item.id!==saved.id):[])]}));setActiveMateri(saved);return saved;};
+  useEffect(()=>{
+    let active=true;
+    setMateriError(null);setActiveId(null);setProcessing({});
+    if(!owner||!displayedIdentity){setData(null);setMateriLoading(false);return;}
+    const sameSession=()=>active&&ownerRef.current===owner&&getSessionIdentity()===displayedIdentity;
+    const load=async()=>{
+      const seq=++loadSequence.current,version=revision.current;
+      setMateriLoading(true);
+      try{
+        const items=await workspaceApi.modules();
+        if(!sameSession()||seq!==loadSequence.current)return;
+        // A concurrent save/delete changed the list while this read was in-flight.
+        if(version!==revision.current){void load();return;}
+        setData({owner,items});setMateriError(null);
+      }catch(e){
+        if(sameSession()&&seq===loadSequence.current)setMateriError(workspaceErrorMessage(e,"Modul pribadi"));
+      }finally{
+        if(sameSession()&&seq===loadSequence.current)setMateriLoading(false);
+      }
+    };
+    void load();window.addEventListener("focus",load);
+    return()=>{active=false;window.removeEventListener("focus",load);};
+  },[owner,displayedIdentity]);
+
+  const assertSession=(expected:string|null)=>{
+    if(!owner||!expected||displayedIdentity!==expected||getSessionIdentity()!==expected||ownerRef.current!==owner)
+      throw new Error("Akun siswa telah berubah.");
+  };
+  const assertNotDeleted=(key:string)=>{
+    if(deleted.current.has(key))throw new Error("Materi telah dihapus.");
+  };
+  const persist=async(m:Materi,expectedToken:string|null,activate=true)=>{
+    assertSession(expectedToken);
+    const key=`${expectedToken}:${m.id}`;
+    assertNotDeleted(key);
+    const saved=await workspaceApi.saveModule(m);
+    assertSession(expectedToken);assertNotDeleted(key);
+    revision.current++;
+    setData(prev=>({owner:owner!,items:[saved,...(prev&&prev.owner===owner?prev.items.filter(item=>item.id!==saved.id):[])]}));
+    if(activate)setActiveMateri(saved);
+    return saved;
+  };
+
+  const startProcessing=(draft:Materi,initialFile?:File,expected=displayedIdentity)=>{
+    assertSession(expected);
+    const key=`${expected}:${draft.id}`;
+    if(attempts.current.has(key))return;
+    attempts.current.add(key);
+    const checkSession=()=>{assertSession(expected);assertNotDeleted(key);};
+    const update=(state:{busy:boolean;error?:string})=>{
+      if(ownerRef.current===owner&&getSessionIdentity()===expected) setProcessing(prev=>({...prev,[key]:state}));
+    };
+    update({busy:true});
+    const generate=async()=>{
+      checkSession();
+      let wrote=false;
+      const result=await processStoredDocument(draft,{
+        checkSession,
+        current:async()=>(await workspaceApi.modules()).find(m=>m.id===draft.id),
+        read:()=>initialFile?Promise.resolve(initialFile):readStoredDocument(draft.sourceFile!,()=>workspaceApi.moduleDownloadUrl(draft.id),checkSession),
+        generate:file=>extractAndProcessDocument(file.name,file.name,draft.tingkat,Math.round(file.size/1024),file,draft.bahasaPengantar??"SESUAI_MODUL",checkSession),
+        save:async m=>{const saved=await persist(m,expected,false);wrote=true;return saved;}
+      });
+      checkSession();
+      // A different tab may already have completed it while this request waited for the lock.
+      if(!wrote){revision.current++;
+        setData(prev=>prev&&prev.owner===owner?{owner:prev.owner,items:prev.items.map(m=>m.id===result.id?result:m)}:prev);}
+    };
+    void (async()=>{
+      try{
+        if(typeof navigator!=="undefined"&&navigator.locks)await navigator.locks.request(`soalku-material:${owner}:${draft.id}`,generate);
+        else await generate();
+        update({busy:false});
+      }catch(error){
+        update({busy:false,error:error instanceof Error?error.message:"AI belum berhasil. Coba lagi."});
+      }finally{attempts.current.delete(key);}
+    })();
+  };
+
+  const retryMaterial=(id:number)=>{
+    const draft=materiList.find(m=>m.id===id);
+    if(draft&&isPendingDocument(draft)){try{startProcessing(draft);}catch(error){setMateriError(error instanceof Error?error.message:"AI belum dapat dimulai.");}}
+  };
 
   const uploadMateri = async (
     file: File | null,
@@ -55,42 +142,24 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     bahasaPengantar: "SESUAI_MODUL" | "INDONESIA" = "SESUAI_MODUL"
   ): Promise<Materi> => {
     const expectedToken=getSessionIdentity();
-    let fileName = customTitle || "Materi Mandiri Siswa.pdf";
-    let fileSizeKb = 150;
-    let contentToProcess = manualText;
-
-    if (file) {
-      fileName = file.name;
-      fileSizeKb = Math.round(file.size / 1024);
-
-      if (file.type === "text/plain" || file.name.endsWith(".txt")) {
-        try {
-          contentToProcess = await file.text();
-        } catch {
-          contentToProcess = manualText;
-        }
-      }
+    const checkSession=()=>assertSession(expectedToken);
+    checkSession();
+    if(file&&isStoredDocument(file)){
+      const saved=await storeDocumentDraft(file,tingkat,bahasaPengantar,{
+        checkSession,
+        upload:(id,original)=>uploadSourceFile(original,meta=>workspaceApi.reserveModuleFile(id,meta),checkSession),
+        save:m=>persist(m,expectedToken)
+      });
+      // Do not make successful upload depend on AI availability.
+      startProcessing(saved,file,expectedToken);
+      return saved;
     }
-
-    const processed = await extractAndProcessDocument(
-      fileName,
-      contentToProcess || fileName,
-      tingkat,
-      fileSizeKb,
-      file,
-      bahasaPengantar
-    );
-
-    const unique = new Map(uniqueQuestions(processed.bagianMateri.flatMap(b => b.generatedSoal ?? [])).map(q => [q.id, q]));
-    const newMateri = {...processed, bagianMateri: processed.bagianMateri.map(b => ({...b,
-      generatedSoal: (b.generatedSoal ?? []).filter(q => unique.has(q.id)).map(q => {const normalized = unique.get(q.id)!; unique.delete(q.id); return {...normalized, kunciJawaban: normalized.opsi.find(o => o.isBenar)?.label ?? normalized.kunciJawaban};}),
-    }))};
-    if(isStoredDocument(file)){
-      const checkSession=()=>{if(!owner||!expectedToken||getSessionIdentity()!==expectedToken||ownerRef.current!==owner)throw new Error("Akun siswa telah berubah.");};
-      const sourceFile=await uploadSourceFile(file,meta=>workspaceApi.reserveModuleFile(newMateri.id,meta),checkSession);
-      return persist({...newMateri,sourceFile},expectedToken);
-    }
-    return persist(newMateri,expectedToken);
+    const fileName=file?.name??customTitle??"Materi Mandiri Siswa";
+    const content=file?await file.text():manualText;
+    checkSession();
+    const processed=await extractAndProcessDocument(fileName,content,tingkat,file?Math.round(file.size/1024):0,file,bahasaPengantar,checkSession);
+    checkSession();
+    return persist(normalizeMaterialQuestions(processed),expectedToken);
   };
 
   const addDefaultMathModule = async (tingkat: TingkatMateri, kelas?: string): Promise<Materi> => {
@@ -174,7 +243,15 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return persist(newMateri,expectedToken);
   };
 
-  const deleteMateri=async(id:number)=>{if(!owner)throw new Error("Masuk sebagai siswa.");await workspaceApi.deleteModule(id);if(ownerRef.current!==owner)return;revision.current++;setData(prev=>prev?.owner===owner?{owner,items:prev.items.filter(m=>m.id!==id)}:prev);if(activeId===id)setActiveId(null);};
+  const deleteMateri=async(id:number)=>{
+    const expected=displayedIdentity;
+    assertSession(expected);await workspaceApi.deleteModule(id);
+    assertSession(expected);
+    deleted.current.add(`${expected}:${id}`);
+    revision.current++;
+    setData(prev=>prev&&prev.owner===owner?{owner:prev.owner,items:prev.items.filter(m=>m.id!==id)}:prev);
+    setActiveId(prev=>prev===id?null:prev);
+  };
   const regenerateBagianMateri=async(materiId:number,bagianId:number)=>{const token=getSessionIdentity();const m=materiList.find(item=>item.id===materiId);const part=m?.bagianMateri.find(b=>b.id===bagianId);if(!m||!part)throw new Error("Materi tidak ditemukan.");const fresh=await extractAndProcessDocument(part.judulBagian,part.teksRingkasan,m.tingkat);const items=uniqueQuestions(fresh.bagianMateri.flatMap(b=>b.generatedSoal??[])).map(q=>({...q,bagianMateriId:part.id}));if(!items.length)throw new Error("AI belum menghasilkan soal.");await persist({...m,bagianMateri:m.bagianMateri.map(b=>b.id===bagianId?{...b,generatedSoal:items}:b)},token);};
   const resetToDefaultMateri=async()=>{for(const m of materiList)await deleteMateri(m.id);};
 
@@ -184,6 +261,8 @@ export const MateriProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         materiList,
         materiError,
         materiLoading,
+        materialProcessing,
+        retryMaterial,
         activeMateri,
         setActiveMateri,
         uploadMateri,

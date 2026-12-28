@@ -8,6 +8,20 @@ import { Materi } from "../types/materi";
 import { workspaceApi } from "../services/workspaceApi";
 import { validateDownloadUrl } from "../services/materialSource";
 import { getSessionIdentity } from "../services/apiClient";
+import { useMateri } from "../context/MateriContext";
+import { isPendingDocument } from "../services/materialProcessing";
+
+export const MaterialProcessingStatus: React.FC<{materi:Materi;detailed?:boolean}> = ({materi,detailed=false})=>{
+  const {materialProcessing,retryMaterial}=useMateri();
+  if(!isPendingDocument(materi))return null;
+  const {busy,error}=materialProcessing(materi.id);
+  return <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+    <p role="status" className="font-semibold">{busy?"File tersimpan — AI sedang memproses":error?"File tersimpan — pemrosesan belum berhasil":"File tersimpan — AI belum selesai"}</p>
+    {detailed&&<p>{busy?"Kamu dapat menutup modul ini. Jika halaman ditutup, proses dapat dilanjutkan kembali.":"File asli tetap aman. Coba lagi untuk membuat ringkasan dan soal, tanpa mengunggah ulang."}</p>}
+    {detailed&&error&&<p role="alert">{error}</p>}
+    {!busy&&<button type="button" onClick={()=>retryMaterial(materi.id)} className="rounded-lg bg-white border border-amber-300 px-3 py-2 font-semibold hover:bg-amber-100">Coba ulang AI</button>}
+  </div>;
+};
 
 interface MateriDetailModalProps {
   materi: Materi | null;
@@ -66,15 +80,16 @@ export const MateriDetailModal: React.FC<MateriDetailModalProps> = ({
 
         {/* Scrollable Content */}
         <div className="p-6 space-y-6 overflow-y-auto bg-[#FEFAF3]">
+          <MaterialProcessingStatus materi={materi} detailed />
           {/* Ringkasan Utama */}
-          <div className="p-5 rounded-2xl bg-white border border-[#B8CFB3] shadow-sm space-y-2">
+          {!isPendingDocument(materi)&&<div className="p-5 rounded-2xl bg-white border border-[#B8CFB3] shadow-sm space-y-2">
             <div className="flex items-center gap-2 text-xs font-bold text-[#60795e] uppercase tracking-wider">
               <span>Ringkasan Ekstraksi AI (Bahasa Ramah {materi.tingkat})</span>
             </div>
             <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
               {materi.deskripsi}
             </p>
-          </div>
+          </div>}
 
           {/* Poin Kunci & Jembatan Keledai */}
           {materi.poinKunci && materi.poinKunci.length > 0 && (

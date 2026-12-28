@@ -121,8 +121,10 @@ export const extractAndProcessDocument = async (
   tingkat: TingkatMateri,
   fileSizeKb: number = 250,
   file?: File | null,
-  bahasaPengantar: "SESUAI_MODUL" | "INDONESIA" = "SESUAI_MODUL"
+  bahasaPengantar: "SESUAI_MODUL" | "INDONESIA" = "SESUAI_MODUL",
+  checkSession: () => void = () => {}
 ): Promise<Materi> => {
+  checkSession();
   const materiId = Date.now();
 
   // 1. Ekstrak teks utuh dari dokumen (PDF via PDF.js, DOCX via Mammoth)
@@ -138,6 +140,7 @@ export const extractAndProcessDocument = async (
     }
   }
 
+  checkSession();
   if (detectedText.trim().length <= 10) {
     throw new Error("Teks materi tidak dapat dibaca. Gunakan dokumen PDF/DOCX yang memiliki teks atau masukkan materi secara manual.");
   }
@@ -163,7 +166,9 @@ export const extractAndProcessDocument = async (
   // =========================================================================
   let activeBabRestriction: string | undefined;
   if (getToken()) {
+    checkSession();
     const teachers=await bimbinganApi.guru();
+    checkSession();
     activeBabRestriction=teachers.find(t=>t.targetBab&&(t.targetTingkat===tingkat||t.targetTingkat==="SEMUA"))?.targetBab?.trim();
   }
 
@@ -185,6 +190,7 @@ export const extractAndProcessDocument = async (
   // 0. Coba Generate Nyata via Backend Proxy (/api/ai/extract-materi) agar GEMINI_API_KEY tetap aman di server
   if (getToken()) {
     try {
+      checkSession();
       const backendParsed = await apiFetch<GeminiExtractedResponse & { mapel?: string }>("/api/ai/extract-materi", {
         method: "POST",
         body: JSON.stringify({
@@ -193,6 +199,7 @@ export const extractAndProcessDocument = async (
           textContent: (detectedText || "").slice(0, 38000),
         }),
       });
+      checkSession();
       if (backendParsed && backendParsed.isValidKurikulum === false) {
         throw new CurriculumValidationError(
           backendParsed.alasanPenolakan ||
@@ -254,7 +261,7 @@ export const extractAndProcessDocument = async (
     } catch (err) {
       if (err instanceof CurriculumValidationError) throw err;
       const detail = err instanceof Error ? err.message : "Server tidak dapat dihubungi.";
-      throw new Error(`Ekstraksi AI belum berhasil: ${detail} Tidak ada modul template yang disimpan.`);
+      throw new Error(`Ekstraksi AI belum berhasil: ${detail} Ringkasan dan soal belum dibuat.`);
     }
   }
   throw new Error("AI tidak menghasilkan materi yang valid. Silakan coba lagi.");

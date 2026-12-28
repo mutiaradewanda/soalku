@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { createBackendReadiness } from "./backendReadiness.ts";
 export class ApiError extends Error {
   status: number;
   code?: string;
@@ -20,17 +21,11 @@ export const SESSION_REFRESHED = "soalku:session-refreshed";
 // same-origin gateway in production and the Vite proxy in development/preview.
 const API_BASE_URL = "";
 
-let warmUpSent = false;
+export const ensureBackendReady = createBackendReadiness();
 
-/** Bangunkan backend (Render free tier) di background sebelum user selesai mengisi form login. */
+/** Start warming in the background; login/register share the same bounded read-only probe. */
 export function warmUpBackend(): void {
-  if (warmUpSent || typeof window === "undefined") return;
-  warmUpSent = true;
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 55000);
-  fetch(`${API_BASE_URL}/api/auth/me`, { method: "GET", signal: controller.signal })
-    .catch(() => {})
-    .finally(() => window.clearTimeout(timer));
+  if (typeof window !== "undefined") void ensureBackendReady().catch(()=>{ /* submission can retry */ });
 }
 
 export function getToken(): string | null {

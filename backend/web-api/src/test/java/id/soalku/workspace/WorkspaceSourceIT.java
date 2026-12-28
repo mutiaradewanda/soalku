@@ -90,6 +90,40 @@ class WorkspaceSourceIT {
             assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM modul_berkas_sumber WHERE id=?::uuid",Integer.class,source));
         }
     }
+    @Test void largePdfDraftSurvivesAiFailureAndCannotBeResurrectedAfterDelete() throws Exception {
+        long id=41;byte[] bytes=largePdf();
+        assertTrue(bytes.length>4_500_000&&bytes.length<=10*1024*1024,"fixture must exceed the Vercel body limit");
+        String source=reserve(id,"large.pdf",bytes).path("id").asText();
+        String key=jdbc.queryForObject("SELECT object_key FROM modul_berkas_sumber WHERE id=?::uuid",String.class,source);
+        when(storage.read("SUPABASE",key,bytes.length)).thenReturn(bytes);
+        var draft=(com.fasterxml.jackson.databind.node.ObjectNode)json.readTree(module(id,source));
+        draft.put("status","DIEKSTRAK").put("bahasaPengantar","INDONESIA");
+        http.perform(put(root(id)).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(draft.toString()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DIEKSTRAK"))
+            .andExpect(jsonPath("$.sourceFile.size").value(bytes.length));
+        // No AI success is necessary to list or retrieve the persisted PDF.
+        http.perform(get("/api/siswa/modul").header("Authorization","Bearer "+token))
+            .andExpect(status().isOk()).andExpect(jsonPath("$[0].status").value("DIEKSTRAK"));
+        http.perform(get("/api/siswa/modul").header("Authorization","Bearer "+other))
+            .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        http.perform(get(root(id)+"/source/download-url").header("Authorization","Bearer "+token)).andExpect(status().isOk());
+        http.perform(get(root(id)+"/source/download-url").header("Authorization","Bearer "+other)).andExpect(status().isNotFound());
+        http.perform(get(root(id)+"/source/download-url").header("Authorization","Bearer "+mentor)).andExpect(status().isForbidden());
+        var completed=draft.deepCopy().put("status","DIGENERATE");
+        var section=completed.withArray("bagianMateri").addObject().put("id",42).put("materiId",id).put("judulBagian","Persamaan");
+        var question=section.putArray("generatedSoal").addObject().put("id",4201).put("bagianMateriId",42)
+            .put("pertanyaan","Berapa hasil 2 + 2?").put("tingkatKesulitan","MUDAH");
+        var options=question.putArray("opsi");
+        for(int i=0;i<5;i++)options.addObject().put("label",String.valueOf((char)('A'+i))).put("teks",String.valueOf(4+i)).put("isBenar",i==0);
+        http.perform(put(root(id)).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(completed.toString()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DIGENERATE")).andExpect(jsonPath("$.sourceFile.id").value(source))
+            .andExpect(jsonPath("$.bagianMateri[0].generatedSoal[0].pertanyaan").value("Berapa hasil 2 + 2?"));
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM modul_berkas_sumber WHERE id=?::uuid AND status='ATTACHED'",Integer.class,source));
+        http.perform(delete(root(id)).header("Authorization","Bearer "+token)).andExpect(status().isNoContent());
+        http.perform(put(root(id)).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(completed.toString()))
+            .andExpect(status().isConflict());
+        assertEquals(0,jdbc.queryForObject("SELECT count(*) FROM modul_belajar_pribadi WHERE id=?",Integer.class,id));
+    }
     @Test void mismatchAndStorageOutageDoNotCreateModule() throws Exception {
         byte[] bytes=docx();var reservation=reserve(21,"lesson.docx",bytes);String source=reservation.path("id").asText();
         String key=jdbc.queryForObject("SELECT object_key FROM modul_berkas_sumber WHERE id=?::uuid",String.class,source);
@@ -104,6 +138,21 @@ class WorkspaceSourceIT {
         http.perform(post(root(31)+"/source/upload-url").header("Authorization","Bearer "+mentor).contentType(MediaType.APPLICATION_JSON).content(meta("lesson.docx",bytes))).andExpect(status().isForbidden());
         when(storage.provider()).thenReturn("LOCAL");
         http.perform(post(root(31)+"/source/upload-url").header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(meta("lesson.docx",bytes))).andExpect(status().isServiceUnavailable());
+    }
+    static byte[] largePdf() throws Exception {
+        var image=new java.awt.image.BufferedImage(1600,1200,java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var random=new Random(16);
+        for(int y=0;y<image.getHeight();y++)for(int x=0;x<image.getWidth();x++)image.setRGB(x,y,random.nextInt());
+        try(var doc=new PDDocument();var out=new ByteArrayOutputStream()){
+            var page=new PDPage();doc.addPage(page);
+            var picture=org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory.createFromImage(doc,image);
+            try(var stream=new PDPageContentStream(doc,page)){
+                stream.beginText();stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA),12);
+                stream.newLineAtOffset(20,700);stream.showText("Materi matematika untuk pelajar SMA.");stream.endText();
+                stream.drawImage(picture,20,400,160,120);
+            }
+            doc.save(out);return out.toByteArray();
+        }
     }
     static byte[] docx() throws Exception {try(var doc=new XWPFDocument();var out=new ByteArrayOutputStream()){doc.createParagraph().createRun().setText("Materi matematika untuk pelajar SMA.");doc.write(out);return out.toByteArray();}}
     static byte[] pdf() throws Exception {try(var doc=new PDDocument();var out=new ByteArrayOutputStream()){var page=new PDPage();doc.addPage(page);try(var stream=new PDPageContentStream(doc,page)){stream.beginText();stream.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA),12);stream.newLineAtOffset(20,700);stream.showText("Materi matematika untuk pelajar SMA.");stream.endText();}doc.save(out);return out.toByteArray();}}
