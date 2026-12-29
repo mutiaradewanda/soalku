@@ -93,3 +93,24 @@ was overridden. V3 audit: 189 documents, 7,994 rows, 304 VERIFIED,
 7,019 STRUCTURE_VALID, 671 QUARANTINE. A review is bound to file ID, item
 number, and the exact original stem/options/key. Raw source data remains
 private; only reviewed questions enter the snapshot.
+
+## Private academic AI pilot (no production writes)
+
+Recheck all V3 rows without any provider calls:
+
+```sh
+python3 scripts/dataset/validate_academic_ai.py --input scripts/dataset-output/v3/dataset_import.csv --output scripts/dataset-output/v3/academic-audit-new
+```
+
+Use new output directories; files are created with private permissions and existing evidence is never overwritten. The preflight ledger stores IDs, payload hashes, original status and candidate decisions. Existing quarantine is never sent to Gemini; exact review, metadata, context and option checks are conservative. `MANUAL_MATCH_REVIEW`, `EXACT_MATCH_REVIEW`, and `AI_MATCH_REVIEW` are **review candidates, not publication approval**. Four V3 context exceptions are bound to their exact full payload hashes; any edit requires a fresh review.
+
+After the owner approves the budget and rights to send source text, enter the Gemini API key in a trusted Terminal session (not the chat, repo, or GitHub CI). Confirm the model is enabled for the key and has enough quota. The pilot performs two independent blind requests per selected complete item, reverses options in the second request, validates the output schema and compares both answers with the original key. A failed request stops the batch; do not rerun blindly or exceed the approved budget. No Supabase or Drive credentials are needed.
+
+```zsh
+read -s 'GEMINI_API_KEY?Gemini API key: '; echo
+export GEMINI_API_KEY
+python3 scripts/dataset/validate_academic_ai.py --input scripts/dataset-output/v3/dataset_import.csv --output scripts/dataset-output/v3/academic-pilot-100 --execute --limit 100 --model gemini-3.1-flash-lite
+unset GEMINI_API_KEY
+```
+
+At most 200 provider calls; the five-second per-call pacing alone takes ~17 minutes, plus API latency. Provider quota/rate limit may stop the batch before completion. `pilot.jsonl` stores private results incrementally. Keep raw answer evidence and API keys out of GitHub. Review against source and teacher judgment, reconcile discrepancies, then obtain separate approval before publishing. No dataset synchronization or publication is performed by this command.

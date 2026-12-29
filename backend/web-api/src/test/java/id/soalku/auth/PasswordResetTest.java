@@ -15,6 +15,13 @@ class PasswordResetTest {
         assertTrue(a.matches("[A-Za-z0-9_-]{43}"));assertNotEquals(a,b);
         String digest=PasswordResetService.digest(a);assertEquals(64,digest.length());assertNotEquals(a,digest);assertEquals(digest,PasswordResetService.digest(a));
     }
+    @Test void mailContainsOnlyTheIntendedRecipientAndFragmentLink() {
+        String token=PasswordResetService.newToken();
+        var payload=ResendPasswordResetMailer.payload("SoalKu <reset@example.test>","receiver@example.test","https://soalku26.vercel.app/reset-password#token="+token);
+        assertEquals(java.util.List.of("receiver@example.test"),payload.get("to"));
+        assertTrue(payload.get("text").toString().contains("#token="+token));
+        assertFalse(payload.toString().contains("?token="));
+    }
     @Test void syntheticIdentitiesCannotReceiveEmailRecovery() {
         assertFalse(PasswordResetService.canDeliver("123@siswa.soalku.id"));
         assertFalse(PasswordResetService.canDeliver("123@guru.soalku.id"));

@@ -1,19 +1,13 @@
 package id.soalku.auth;
 
-import java.net.URI;
-import java.net.http.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.time.Duration;
 import java.util.Base64;
 import java.util.HexFormat;
-import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.concurrent.*;
 import jakarta.annotation.PreDestroy;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -29,12 +23,11 @@ class PasswordResetService {
     private final PasswordEncoder encoder;
     private final RequestThrottle throttle;
     private final PasswordResetProperties properties;
-    private final ObjectMapper json;
-    private final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
+    private final ResendPasswordResetMailer sender;
     private final ExecutorService mail=new ThreadPoolExecutor(1,2,30,TimeUnit.SECONDS,new ArrayBlockingQueue<>(30),r->{var t=new Thread(r,"password-reset-mail");t.setDaemon(true);return t;});
     private record Account(long id,long version,String email) {}
     private record Reset(long user,long version) {}
-    PasswordResetService(JdbcTemplate jdbc,PasswordEncoder encoder,RequestThrottle throttle,PasswordResetProperties properties,ObjectMapper json){this.jdbc=jdbc;this.encoder=encoder;this.throttle=throttle;this.properties=properties;this.json=json;}
+    PasswordResetService(JdbcTemplate jdbc,PasswordEncoder encoder,RequestThrottle throttle,PasswordResetProperties properties,ResendPasswordResetMailer sender){this.jdbc=jdbc;this.encoder=encoder;this.throttle=throttle;this.properties=properties;this.sender=sender;}
     boolean available(){return properties.available();}
     void request(String email){
         requireEnabled();String identity=email.strip().toLowerCase(Locale.ROOT);
@@ -43,18 +36,24 @@ class PasswordResetService {
         try{mail.execute(()->issueAndSend(identity));}catch(RejectedExecutionException e){LoggerFactory.getLogger(getClass()).warn("Password reset mail queue full");}
     }
     private void issueAndSend(String identity){
+        String pendingDigest=null;
         try{
             var account=jdbc.query("SELECT id,token_version,email FROM pengguna WHERE lower(email)=?",(rs,n)->new Account(rs.getLong(1),rs.getLong(2),rs.getString(3)),identity).stream().findFirst().orElse(null);
-            if(account==null)return;
+            if(account==null||!canDeliver(account.email()))return;
             String value=newToken();
-            jdbc.update("INSERT INTO reset_password(token_digest,pengguna_id,token_version,expires_at) VALUES (?,?,?,CURRENT_TIMESTAMP+INTERVAL '15 minutes')",digest(value),account.id(),account.version());
+            pendingDigest=digest(value);
+            jdbc.update("INSERT INTO reset_password(token_digest,pengguna_id,token_version,expires_at) VALUES (?,?,?,CURRENT_TIMESTAMP+INTERVAL '15 minutes')",pendingDigest,account.id(),account.version());
             // Fragment is not sent to the web server or included in ordinary access logs.
             String link="https://soalku26.vercel.app/reset-password#token="+value;
-            String body=json.writeValueAsString(Map.of("from",properties.getFrom(),"to",List.of(account.email()),"subject","Reset password SoalKu","text","Jika kamu meminta reset password, buka tautan berikut dalam 15 menit: "+link+"\nJika tidak, abaikan email ini."));
-            var req=HttpRequest.newBuilder(URI.create("https://api.resend.com/emails")).timeout(Duration.ofSeconds(12)).header("Authorization","Bearer "+properties.getApiKey()).header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(body)).build();
-            int status=client.send(req,HttpResponse.BodyHandlers.discarding()).statusCode();
-            if(status<200||status>=300){jdbc.update("DELETE FROM reset_password WHERE token_digest=?",digest(value));LoggerFactory.getLogger(getClass()).warn("Password reset mail rejected; status={}",status);}
+            int status=sender.send(account.email(),link);
+            if(status>=200&&status<300)pendingDigest=null;
+            else LoggerFactory.getLogger(getClass()).warn("Password reset mail rejected; status={}",status);
         }catch(InterruptedException e){Thread.currentThread().interrupt();}catch(Exception e){LoggerFactory.getLogger(getClass()).warn("Password reset dispatch failed: {}",e.getClass().getSimpleName());}
+        finally{
+            // Failed, timed-out or interrupted mail must not leave a usable recovery credential.
+            if(pendingDigest!=null)try{jdbc.update("DELETE FROM reset_password WHERE token_digest=? AND used_at IS NULL",pendingDigest);}
+            catch(org.springframework.dao.DataAccessException e){LoggerFactory.getLogger(getClass()).warn("Password reset cleanup failed: {}",e.getClass().getSimpleName());}
+        }
     }
     @Transactional(timeout=15)
     public void confirm(String token,String password){
@@ -74,5 +73,5 @@ class PasswordResetService {
     private static AuthFailure invalid(){return new AuthFailure(HttpStatus.BAD_REQUEST,"RESET_INVALID","Tautan reset tidak valid atau sudah kedaluwarsa. Minta tautan baru.");}
     static String newToken(){byte[] bytes=new byte[32];RANDOM.nextBytes(bytes);return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);}
     static String digest(String token){try{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII)));}catch(java.security.NoSuchAlgorithmException e){throw new IllegalStateException(e);}}
-    static boolean canDeliver(String email){String e=email.toLowerCase(Locale.ROOT);return e.contains("@")&&!e.endsWith("@siswa.soalku.id")&&!e.endsWith("@guru.soalku.id")&&!e.endsWith(".test")&&!e.endsWith("@example.com")&&!e.endsWith("@example.org")&&!e.endsWith("@example.net");}
+    static boolean canDeliver(String email){String e=email.toLowerCase(Locale.ROOT);return e.contains("@")&&!e.endsWith("@siswa.soalku.id")&&!e.endsWith("@guru.soalku.id")&&!e.endsWith(".test")&&!e.endsWith(".invalid")&&!e.endsWith(".localhost")&&!e.endsWith("@example.com")&&!e.endsWith("@example.org")&&!e.endsWith("@example.net");}
 }

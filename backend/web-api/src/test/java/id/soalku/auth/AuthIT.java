@@ -55,6 +55,8 @@ class AuthIT {
     private static final String PASSWORD = "Test-passphrase-123";
     static { new SecureRandom().nextBytes(SECRET); }
 
+    @org.springframework.test.context.bean.override.mockito.MockitoBean ResendPasswordResetMailer resetMailer;
+    @Autowired PasswordResetProperties resetProperties;
     private final MockMvc http;
     private final ObjectMapper json;
     private final JdbcTemplate jdbc;
@@ -455,6 +457,40 @@ class AuthIT {
                 .content(json.writeValueAsBytes(Map.of("currentPassword",PASSWORD,"newPassword","different-test-password"))))
                 .andExpect(status().isNoContent());
         http.perform(post("/api/auth/refresh").header("X-Requested-With","SoalKu").header("X-SoalKu-Session",refreshCookie(login).getValue().substring(0,36)).cookie(refreshCookie(login))).andExpect(status().isUnauthorized());
+    }
+    @Test void emailResetConsumesOneTimeTokenAndRevokesSessions() throws Exception {
+        String email="reset-recovery-fixture@school.edu";
+        assertEquals(201,register(email,"SISWA",null));
+        var login=loginResponse(email,"SMP");
+        String old=json.readTree(login.getContentAsByteArray()).path("accessToken").asText();
+        var cookie=refreshCookie(login);
+        resetProperties.setApiKey("fixture-not-real");resetProperties.setFrom("reset@example.test");resetProperties.setEnabled(true);
+        try{
+            org.mockito.Mockito.when(resetMailer.send(org.mockito.ArgumentMatchers.eq(email),org.mockito.ArgumentMatchers.anyString())).thenReturn(200);
+            var generic=http.perform(post("/api/auth/password-reset/request").contentType("application/json").content(json.writeValueAsBytes(Map.of("email",email)))).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+            var unknown=http.perform(post("/api/auth/password-reset/request").contentType("application/json").content(json.writeValueAsBytes(Map.of("email","nonexistent-reset@school.edu")))).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+            assertEquals(generic,unknown);
+            var link=org.mockito.ArgumentCaptor.forClass(String.class);
+            org.mockito.Mockito.verify(resetMailer,org.mockito.Mockito.timeout(5000)).send(org.mockito.ArgumentMatchers.eq(email),link.capture());
+            String token=link.getValue().split("#token=",2)[1];
+            String expired=PasswordResetService.newToken();
+            jdbc.update("INSERT INTO reset_password(token_digest,pengguna_id,token_version,created_at,expires_at) SELECT ?,id,token_version,CURRENT_TIMESTAMP-INTERVAL '2 hours',CURRENT_TIMESTAMP-INTERVAL '1 hour' FROM pengguna WHERE email=?",PasswordResetService.digest(expired),email);
+            http.perform(post("/api/auth/password-reset/confirm").contentType("application/json").content(json.writeValueAsBytes(Map.of("token",expired,"password","recovered-passphrase-456")))).andExpect(status().isBadRequest());
+            String stored=jdbc.queryForObject("SELECT token_digest FROM reset_password WHERE pengguna_id=(SELECT id FROM pengguna WHERE email=?) AND expires_at>CURRENT_TIMESTAMP",String.class,email);
+            assertEquals(PasswordResetService.digest(token),stored);
+            byte[] body=json.writeValueAsBytes(Map.of("token",token,"password","recovered-passphrase-456"));
+            http.perform(post("/api/auth/password-reset/confirm").contentType("application/json").content(body)).andExpect(status().isNoContent());
+            http.perform(post("/api/auth/password-reset/confirm").contentType("application/json").content(body)).andExpect(status().isBadRequest());
+            http.perform(get("/api/auth/me").header("Authorization","Bearer "+old)).andExpect(status().isUnauthorized());
+            http.perform(post("/api/auth/refresh").header("X-Requested-With","SoalKu").header("X-SoalKu-Session",cookie.getValue().substring(0,36)).cookie(cookie)).andExpect(status().isUnauthorized());
+            assertEquals(401,loginResponse(email,"SMP").getStatus());
+            http.perform(post("/api/auth/login").contentType("application/json").content(json.writeValueAsBytes(Map.of("email",email,"password","recovered-passphrase-456","portal","SMP")))).andExpect(status().isOk());
+        }finally{resetProperties.setEnabled(false);resetProperties.setApiKey("");resetProperties.setFrom("");}
+    }
+    @Test void disabledEmailRecoveryFailsClosed() throws Exception {
+        resetProperties.setEnabled(false);
+        assertFalse(json.readTree(http.perform(get("/api/auth/password-reset/status")).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("enabled").asBoolean());
+        http.perform(post("/api/auth/password-reset/request").contentType("application/json").content("{\"email\":\"qa@example.test\"}")).andExpect(status().isServiceUnavailable());
     }
     private static jakarta.servlet.http.Cookie refreshCookie(org.springframework.mock.web.MockHttpServletResponse response) {
         String header=response.getHeader("Set-Cookie");assertNotNull(header);String first=header.split(";",2)[0];
