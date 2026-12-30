@@ -1512,7 +1512,7 @@ export const GuruDashboard: React.FC = () => {
         {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil guru belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil dan jenjang</Link> sebelum menerbitkan tiket.</p>}
         {/* Top Navbar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-4 shadow-lg shadow-black/8">
-          <Link to="/profil" title="Buka Profil Akun" className="group flex min-w-0 max-w-full md:max-w-[360px] items-center gap-3 rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3] px-2.5 py-1.5 shadow-sm transition hover:border-[#84A282] hover:shadow-md">
+          <Link to="/profil" title="Buka Profil Akun" className="group flex min-w-0 max-w-full md:max-w-[400px] items-center gap-3 rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3] px-2.5 py-1.5 shadow-sm transition hover:border-[#84A282] hover:shadow-md">
             <div className="w-10 h-10 rounded-xl bg-white border border-[#B8CFB3] group-hover:border-[#84A282] overflow-hidden flex items-center justify-center shadow-sm shrink-0 transition">
               {user?.avatarDataUrl ? (
                 <img src={user.avatarDataUrl} alt="Foto Profil" className="w-full h-full object-cover" />

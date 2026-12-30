@@ -506,6 +506,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           name="sdName"
                           value={form.sdName}
                           onChange={handleInputChange}
+                          maxLength={80}
                           placeholder="Contoh: Aditya Bintang Pratama"
                           className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
                         />
@@ -545,6 +546,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           name="sdParentName"
                           value={form.sdParentName}
                           onChange={handleInputChange}
+                          maxLength={80}
                           placeholder="Nama lengkap ayah / ibu / wali"
                           className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
                         />
@@ -562,6 +564,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           name="smpName"
                           value={form.smpName}
                           onChange={handleInputChange}
+                          maxLength={80}
                           placeholder="Contoh: Arya Pratama Putra"
                           className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
                         />
@@ -619,6 +622,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           name="smaName"
                           value={form.smaName}
                           onChange={handleInputChange}
+                          maxLength={80}
                           placeholder="Contoh: Raka Pratama"
                           className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
                         />
@@ -676,6 +680,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           name="guruNameWithTitle"
                           value={form.guruNameWithTitle}
                           onChange={handleInputChange}
+                          maxLength={80}
                           placeholder="Contoh: Dra. Ratna Kumalasari, M.Pd."
                           className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
                         />
