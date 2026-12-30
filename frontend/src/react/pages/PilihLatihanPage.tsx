@@ -63,7 +63,7 @@ export const PilihLatihanPage: React.FC = () => {
     setDatasetSubjects([]); setDatasetMapel(""); setDatasetError("");
     if (!kelas) return;
     setDatasetLoading(true);
-    getRemoteDatasetSubjectsAsync(tingkat, kelas).then(subjects => {
+    getRemoteDatasetSubjectsAsync(tingkat, kelas, 10).then(subjects => {
       if (!active) return;
       setDatasetSubjects(subjects); setDatasetMapel(subjects[0]?.subject ?? "");
     }).catch(e => {

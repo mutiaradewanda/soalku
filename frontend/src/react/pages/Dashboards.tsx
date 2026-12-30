@@ -1459,7 +1459,10 @@ export const GuruDashboard: React.FC = () => {
       : "0%";
 
   const pendingQuestions = soalList.filter(
-    (s) => s.statusReview === "MENUNGGU" && (!s.tingkat || s.tingkat === guruJenjang)
+    (s) =>
+      s.statusReview === "MENUNGGU" &&
+      (!s.tingkat || s.tingkat === guruJenjang) &&
+      (roleMode !== "GURU_MAPEL" || s.mataPelajaran.toLowerCase() === teacherSubject.toLowerCase())
   );
   const pendingCount = pendingQuestions.length;
 

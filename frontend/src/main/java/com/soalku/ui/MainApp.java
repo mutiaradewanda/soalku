@@ -22,7 +22,8 @@ import java.io.File;
  * MainApp - Aplikasi Utama SoalKu (JavaFX Desktop)
  * Sesuai Spesifikasi PRD & Desain Sistem SoalKu:
  * - RBAC Terpadu: Siswa & Mentor.
- * - Alur Lengkap: Login -> Dasbor -> Unggah & Detail Materi -> Pilih Latihan -> CBT Quiz -> Hasil Sesi -> Evaluasi.
+ * - Alur Lengkap: Login -> Dasbor -> Unggah & Detail Materi -> Pilih Latihan ->
+ * CBT Quiz -> Hasil Sesi -> Evaluasi.
  */
 public class MainApp extends Application {
 
@@ -50,7 +51,7 @@ public class MainApp extends Application {
     @Override
     public void start(Stage primaryStage) {
         this.primaryStage = primaryStage;
-        primaryStage.setTitle("SoalKu - Adaptive AI Learning (SD & SMP)");
+        primaryStage.setTitle("SoalKu(SD & SMP)");
 
         rootLayout = new BorderPane();
         rootLayout.setStyle("-fx-background-color: #F8FAFC; -fx-font-family: " + Theme.FONT_FAMILY + ";");
@@ -58,14 +59,12 @@ public class MainApp extends Application {
         // 1. Header (dilengkapi tombol simulator Desktop / Mobile)
         headerComponent = new HeaderComponent(
                 () -> navigateTo("latihan"),
-                this::toggleDeviceMode
-        );
+                this::toggleDeviceMode);
 
         // 2. Sidebar dengan RBAC ketat & Logout (Dynamic Island Bawah)
         sidebarComponent = new SidebarComponent(
                 this::navigateTo,
-                () -> navigateTo("login")
-        );
+                () -> navigateTo("login"));
 
         // 3. Center Container
         centerContainer = new StackPane();
@@ -76,8 +75,7 @@ public class MainApp extends Application {
         dashboardView = new DashboardView(
                 mode -> launchQuizWithStrategy(mode, 10),
                 this::navigateTo,
-                this::handleUploadedFile
-        );
+                this::handleUploadedFile);
         mentorDashboardView = new MentorDashboardView(this::navigateTo);
         materiView = new MateriView();
         pilihLatihanView = new PilihLatihanView(this::launchQuizWithStrategy, () -> navigateTo("dasbor"));
@@ -93,7 +91,8 @@ public class MainApp extends Application {
             if (cssResource != null) {
                 scene.getStylesheets().add(cssResource.toExternalForm());
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
 
         // Responsivitas Dinamis Otomatis berdasarkan Lebar Layar (Desktop & Mobile)
         scene.widthProperty().addListener((obs, oldW, newW) -> {
@@ -112,7 +111,8 @@ public class MainApp extends Application {
     }
 
     private void toggleDeviceMode() {
-        if (primaryStage == null) return;
+        if (primaryStage == null)
+            return;
         isMobileSimulated = !isMobileSimulated;
         if (isMobileSimulated) {
             primaryStage.setWidth(430);
@@ -186,7 +186,8 @@ public class MainApp extends Application {
             }
 
             // Validasi Dashboard Guru & Fitur Khusus Pengajar
-            if (("dashboard/guru".equals(cleanRoute) || "bank".equals(cleanRoute) || "kode-undangan".equals(cleanRoute)) && !isGuru) {
+            if (("dashboard/guru".equals(cleanRoute) || "bank".equals(cleanRoute) || "kode-undangan".equals(cleanRoute))
+                    && !isGuru) {
                 showAccessDeniedAlert("Halaman ini hanya dapat diakses oleh akun Guru / Mentor!");
                 navigateTo(isSD ? "/dashboard/sd" : "/dashboard/smp");
                 return;
@@ -274,31 +275,27 @@ public class MainApp extends Application {
                     "Kelas 8 SMP",
                     repo.getBankSoal(),
                     repo.getRiwayatList(),
-                    jumlahSoal
-            );
+                    jumlahSoal);
             case BERWAKTU -> sesi = new ModeBerwaktuStrategy().inisialisasiSesi(
                     currentUser != null ? currentUser.getId() : repo.getCurrentSiswa().getId(),
                     "IPA Terpadu • Simulasi Ujian Berwaktu (30d/soal)",
                     "Kelas 8 SMP",
                     repo.getBankSoal(),
                     repo.getRiwayatList(),
-                    jumlahSoal
-            );
+                    jumlahSoal);
             default -> sesi = new ModeFokusKelemahanStrategy().inisialisasiSesi(
                     currentUser != null ? currentUser.getId() : repo.getCurrentSiswa().getId(),
                     "IPA Terpadu • Biologi Sistem Pencernaan (Adaptive AI)",
                     "Kelas 8 SMP",
                     repo.getBankSoal(),
                     repo.getRiwayatList(),
-                    jumlahSoal
-            );
+                    jumlahSoal);
         }
 
         quizView = new QuizView(
                 sesi,
                 this::showSessionResult,
-                () -> navigateTo("dasbor")
-        );
+                () -> navigateTo("dasbor"));
 
         headerComponent.updateBreadcrumb("Portal Siswa  ›  CBT Mode  ›  " + mode.getDisplayName());
         centerContainer.getChildren().setAll(quizView);
@@ -309,8 +306,7 @@ public class MainApp extends Application {
                 sesi,
                 () -> navigateTo("evaluasi"),
                 () -> navigateTo("dasbor"),
-                () -> navigateTo("latihan")
-        );
+                () -> navigateTo("latihan"));
         headerComponent.updateBreadcrumb("Portal Siswa  ›  Hasil Sesi Latihan & Pembahasan Kunci Jawaban");
         centerContainer.getChildren().setAll(sessionResultView);
     }

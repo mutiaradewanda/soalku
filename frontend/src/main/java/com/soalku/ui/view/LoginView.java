@@ -15,7 +15,8 @@ import java.util.function.Consumer;
 
 /**
  * LoginView - Layar Autentikasi Terpadu SoalKu
- * Dilengkapi Modal Awal Pemilihan Peran (Role Selection) sesuai referensi portal terpadu:
+ * Dilengkapi Modal Awal Pemilihan Peran (Role Selection) sesuai referensi
+ * portal terpadu:
  * 1. Modal Pemilihan Peran (Siswa SD, Siswa SMP, Guru)
  * 2. Form Autentikasi Dinamis (Login / Register) per Role
  */
@@ -30,17 +31,17 @@ public class LoginView extends StackPane {
     private StackPane modalOverlay;
 
     // Form inputs
-    private TextField txtIdentifier;      // Untuk login (NISN / Email / NIP)
-    private TextField txtNama;            // Nama Lengkap / beserta Gelar
-    private TextField txtNisn;            // NISN Siswa
-    private ComboBox<String> cbKelas;     // Dropdown Kelas (1-6 SD / 7-9 SMP)
+    private TextField txtIdentifier; // Untuk login (NISN / Email / NIP)
+    private TextField txtNama; // Nama Lengkap / beserta Gelar
+    private TextField txtNisn; // NISN Siswa
+    private ComboBox<String> cbKelas; // Dropdown Kelas (1-6 SD / 7-9 SMP)
     private ComboBox<String> cbJenjangGuru; // Dropdown Jenjang (Guru SD / Guru SMP)
-    private TextField txtOrangTua;        // Nama Orang Tua (SD)
-    private TextField txtKontak;          // Email/No HP (SMP)
-    private TextField txtNip;             // NIP/NUPTK (Guru)
-    private TextField txtMapel;           // Mata Pelajaran (Guru)
-    private TextField txtEmail;           // Email resmi (Guru)
-    private PasswordField txtPassword;    // Kata Sandi
+    private TextField txtOrangTua; // Nama Orang Tua (SD)
+    private TextField txtKontak; // Email/No HP (SMP)
+    private TextField txtNip; // NIP/NUPTK (Guru)
+    private TextField txtMapel; // Mata Pelajaran (Guru)
+    private TextField txtEmail; // Email resmi (Guru)
+    private PasswordField txtPassword; // Kata Sandi
 
     private VBox formContainer;
     private Label lblError;
@@ -79,9 +80,8 @@ public class LoginView extends StackPane {
         card.setMaxHeight(Region.USE_PREF_SIZE);
         card.setStyle(
                 "-fx-background-color: #FFFFFF; " +
-                "-fx-background-radius: 28px; " +
-                "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.45), 36, 0, 0, 14);"
-        );
+                        "-fx-background-radius: 28px; " +
+                        "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.45), 36, 0, 0, 14);");
 
         // 1. Header Modal/Card (Biru Gelap Navy/Indigo, Avatar, Judul, Tombol X)
         HBox header = new HBox(12);
@@ -89,23 +89,22 @@ public class LoginView extends StackPane {
         header.setPadding(new Insets(22, 24, 22, 24));
         header.setStyle(
                 "-fx-background-color: #131B31; " +
-                "-fx-background-radius: 28px 28px 0 0;"
-        );
+                        "-fx-background-radius: 28px 28px 0 0;");
 
         // Ikon Avatar Bulat di Kiri
         StackPane avatarBox = new StackPane(Icons.createIcon("avatar", "#38BDF8", 0.95));
         avatarBox.setPrefSize(42, 42);
         avatarBox.setStyle(
                 "-fx-background-color: rgba(14, 165, 233, 0.18); " +
-                "-fx-border-color: rgba(56, 189, 248, 0.45); " +
-                "-fx-border-radius: 12px; " +
-                "-fx-background-radius: 12px;"
-        );
+                        "-fx-border-color: rgba(56, 189, 248, 0.45); " +
+                        "-fx-border-radius: 12px; " +
+                        "-fx-background-radius: 12px;");
 
         // Judul & Subtitle
         VBox titleBox = new VBox(2);
         Label lblHeaderTitle = new Label("Portal Akses Masuk");
-        lblHeaderTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #FFFFFF; -fx-font-family: " + Theme.FONT_FAMILY + ";");
+        lblHeaderTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #FFFFFF; -fx-font-family: "
+                + Theme.FONT_FAMILY + ";");
 
         Label lblHeaderSub = new Label("Sistem Autentikasi Pengguna");
         lblHeaderSub.setStyle("-fx-font-size: 11px; -fx-text-fill: #94A3B8;");
@@ -120,11 +119,12 @@ public class LoginView extends StackPane {
         btnClose.setPrefSize(32, 32);
         btnClose.setStyle(
                 "-fx-background-color: rgba(255, 255, 255, 0.14); " +
-                "-fx-background-radius: 50%; " +
-                "-fx-cursor: hand;"
-        );
-        btnClose.setOnMouseEntered(e -> btnClose.setStyle("-fx-background-color: rgba(255, 255, 255, 0.28); -fx-background-radius: 50%; -fx-cursor: hand;"));
-        btnClose.setOnMouseExited(e -> btnClose.setStyle("-fx-background-color: rgba(255, 255, 255, 0.14); -fx-background-radius: 50%; -fx-cursor: hand;"));
+                        "-fx-background-radius: 50%; " +
+                        "-fx-cursor: hand;");
+        btnClose.setOnMouseEntered(e -> btnClose.setStyle(
+                "-fx-background-color: rgba(255, 255, 255, 0.28); -fx-background-radius: 50%; -fx-cursor: hand;"));
+        btnClose.setOnMouseExited(e -> btnClose.setStyle(
+                "-fx-background-color: rgba(255, 255, 255, 0.14); -fx-background-radius: 50%; -fx-cursor: hand;"));
         btnClose.setOnAction(e -> {
             // Default ke SD jika ditutup
             selectRoleAndOpenAuth(Role.SISWA_SD);
@@ -138,7 +138,8 @@ public class LoginView extends StackPane {
 
         VBox promptBox = new VBox(3);
         Label lblBodyTitle = new Label("Pilih Akses Masuk Portal");
-        lblBodyTitle.setStyle("-fx-font-size: 17px; -fx-font-weight: 900; -fx-text-fill: #0F172A; -fx-font-family: " + Theme.FONT_FAMILY + ";");
+        lblBodyTitle.setStyle("-fx-font-size: 17px; -fx-font-weight: 900; -fx-text-fill: #0F172A; -fx-font-family: "
+                + Theme.FONT_FAMILY + ";");
 
         Label lblBodySub = new Label("Silakan pilih jenis portal akun Anda:");
         lblBodySub.setStyle("-fx-font-size: 12px; -fx-text-fill: #64748B;");
@@ -154,8 +155,7 @@ public class LoginView extends StackPane {
                 "#0284C7",
                 "#E0F2FE",
                 "#BAE6FD",
-                () -> selectRoleAndOpenAuth(Role.SISWA_SD)
-        );
+                () -> selectRoleAndOpenAuth(Role.SISWA_SD));
 
         // Opsi 2: Siswa SMP (Aksen Hijau/Biru Muda)
         HBox cardSMP = createRoleOptionCard(
@@ -164,8 +164,7 @@ public class LoginView extends StackPane {
                 "#16A34A",
                 "#DCFCE7",
                 "#BBF7D0",
-                () -> selectRoleAndOpenAuth(Role.SISWA_SMP)
-        );
+                () -> selectRoleAndOpenAuth(Role.SISWA_SMP));
 
         // Opsi 3: Guru (Aksen Merah/Ungu/Rose)
         HBox cardGuru = createRoleOptionCard(
@@ -174,8 +173,7 @@ public class LoginView extends StackPane {
                 "#E11D48",
                 "#FFE4E6",
                 "#FECDD3",
-                () -> selectRoleAndOpenAuth(Role.GURU)
-        );
+                () -> selectRoleAndOpenAuth(Role.GURU));
 
         optionsList.getChildren().addAll(cardSD, cardSMP, cardGuru);
         body.getChildren().addAll(promptBox, optionsList);
@@ -190,22 +188,19 @@ public class LoginView extends StackPane {
             String iconColor,
             String iconBg,
             String iconBorder,
-            Runnable onClick
-    ) {
+            Runnable onClick) {
         HBox box = new HBox(14);
         box.setAlignment(Pos.CENTER_LEFT);
         box.setPadding(new Insets(14, 18, 14, 18));
 
-        String normalStyle =
-                "-fx-background-color: #FFFFFF; " +
+        String normalStyle = "-fx-background-color: #FFFFFF; " +
                 "-fx-border-color: #E2E8F0; " +
                 "-fx-border-width: 1.5px; " +
                 "-fx-border-radius: 18px; " +
                 "-fx-background-radius: 18px; " +
                 "-fx-cursor: hand;";
 
-        String hoverStyle =
-                "-fx-background-color: #F8FAFC; " +
+        String hoverStyle = "-fx-background-color: #F8FAFC; " +
                 "-fx-border-color: " + iconColor + "; " +
                 "-fx-border-width: 1.5px; " +
                 "-fx-border-radius: 18px; " +
@@ -223,14 +218,14 @@ public class LoginView extends StackPane {
         iconPane.setPrefSize(44, 44);
         iconPane.setStyle(
                 "-fx-background-color: " + iconBg + "; " +
-                "-fx-border-color: " + iconBorder + "; " +
-                "-fx-border-radius: 14px; " +
-                "-fx-background-radius: 14px;"
-        );
+                        "-fx-border-color: " + iconBorder + "; " +
+                        "-fx-border-radius: 14px; " +
+                        "-fx-background-radius: 14px;");
 
         // Teks Tebal di Tengah
         Label lblTitle = new Label(title);
-        lblTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: #1E293B; -fx-font-family: " + Theme.FONT_FAMILY + ";");
+        lblTitle.setStyle("-fx-font-size: 14px; -fx-font-weight: 800; -fx-text-fill: #1E293B; -fx-font-family: "
+                + Theme.FONT_FAMILY + ";");
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
@@ -262,9 +257,8 @@ public class LoginView extends StackPane {
         card.setMaxHeight(Region.USE_PREF_SIZE);
         card.setStyle(
                 "-fx-background-color: #FFFFFF; " +
-                "-fx-background-radius: 28px; " +
-                "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.4), 36, 0, 0, 14);"
-        );
+                        "-fx-background-radius: 28px; " +
+                        "-fx-effect: dropshadow(three-pass-box, rgba(0,0,0,0.4), 36, 0, 0, 14);");
 
         // Header Form Tematik sesuai Role
         HBox cardHeader = new HBox(12);
@@ -291,15 +285,16 @@ public class LoginView extends StackPane {
 
         cardHeader.setStyle(
                 "-fx-background-color: " + headerGradient + "; " +
-                "-fx-background-radius: 28px 28px 0 0;"
-        );
+                        "-fx-background-radius: 28px 28px 0 0;");
 
         VBox headerTitles = new VBox(2);
-        Label lblAppTitle = new Label("SoalKu - Adaptive AI Learning");
-        lblAppTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #FFFFFF; -fx-font-family: " + Theme.FONT_FAMILY + ";");
+        Label lblAppTitle = new Label("SoalKu");
+        lblAppTitle.setStyle("-fx-font-size: 16px; -fx-font-weight: 900; -fx-text-fill: #FFFFFF; -fx-font-family: "
+                + Theme.FONT_FAMILY + ";");
 
         Label lblBadge = new Label(roleBadgeText);
-        lblBadge.setStyle("-fx-font-size: 10px; -fx-font-weight: 800; -fx-text-fill: #E0F2FE; -fx-background-color: rgba(255,255,255,0.2); -fx-background-radius: 12px; -fx-padding: 2 8 2 8;");
+        lblBadge.setStyle(
+                "-fx-font-size: 10px; -fx-font-weight: 800; -fx-text-fill: #E0F2FE; -fx-background-color: rgba(255,255,255,0.2); -fx-background-radius: 12px; -fx-padding: 2 8 2 8;");
         headerTitles.getChildren().addAll(lblAppTitle, lblBadge);
 
         Region spacer = new Region();
@@ -309,13 +304,12 @@ public class LoginView extends StackPane {
         Button btnBackToRoles = new Button("← Ganti Peran");
         btnBackToRoles.setStyle(
                 "-fx-background-color: rgba(255,255,255,0.2); " +
-                "-fx-text-fill: #FFFFFF; " +
-                "-fx-font-size: 11px; " +
-                "-fx-font-weight: 800; " +
-                "-fx-background-radius: 10px; " +
-                "-fx-padding: 6 12 6 12; " +
-                "-fx-cursor: hand;"
-        );
+                        "-fx-text-fill: #FFFFFF; " +
+                        "-fx-font-size: 11px; " +
+                        "-fx-font-weight: 800; " +
+                        "-fx-background-radius: 10px; " +
+                        "-fx-padding: 6 12 6 12; " +
+                        "-fx-cursor: hand;");
         btnBackToRoles.setOnAction(e -> showRoleSelectionModal());
 
         cardHeader.getChildren().addAll(headerTitles, spacer, btnBackToRoles);
@@ -328,7 +322,8 @@ public class LoginView extends StackPane {
         lblError.setVisible(false);
         lblError.setManaged(false);
         lblError.setWrapText(true);
-        lblError.setStyle("-fx-text-fill: #DC2626; -fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 8 12 8 12; -fx-background-color: #FEF2F2; -fx-background-radius: 8px; -fx-border-color: #FECACA; -fx-border-radius: 8px;");
+        lblError.setStyle(
+                "-fx-text-fill: #DC2626; -fx-font-size: 11px; -fx-font-weight: 700; -fx-padding: 8 12 8 12; -fx-background-color: #FEF2F2; -fx-background-radius: 8px; -fx-border-color: #FECACA; -fx-border-radius: 8px;");
 
         formContainer = new VBox(10);
 
@@ -352,18 +347,21 @@ public class LoginView extends StackPane {
         btnSubmit = new Button();
         btnSubmit.setMaxWidth(Double.MAX_VALUE);
         btnSubmit.setPrefHeight(42);
-        btnSubmit.setStyle("-fx-background-color: " + themeColor + "; -fx-text-fill: #FFFFFF; -fx-font-size: 13px; -fx-font-weight: 800; -fx-background-radius: 10px; -fx-cursor: hand;");
+        btnSubmit.setStyle("-fx-background-color: " + themeColor
+                + "; -fx-text-fill: #FFFFFF; -fx-font-size: 13px; -fx-font-weight: 800; -fx-background-radius: 10px; -fx-cursor: hand;");
         btnSubmit.setOnAction(e -> handleSubmit());
 
         btnDemoAccount = new Button();
         btnDemoAccount.setMaxWidth(Double.MAX_VALUE);
-        btnDemoAccount.setStyle("-fx-background-color: #FEF3C7; -fx-border-color: #FDE68A; -fx-border-radius: 8px; -fx-text-fill: #92400E; -fx-font-size: 11px; -fx-font-weight: 800; -fx-background-radius: 8px; -fx-padding: 8; -fx-cursor: hand;");
+        btnDemoAccount.setStyle(
+                "-fx-background-color: #FEF3C7; -fx-border-color: #FDE68A; -fx-border-radius: 8px; -fx-text-fill: #92400E; -fx-font-size: 11px; -fx-font-weight: 800; -fx-background-radius: 8px; -fx-padding: 8; -fx-cursor: hand;");
         btnDemoAccount.setOnAction(e -> handleFastDemoLogin());
 
         HBox switchRow = new HBox(6);
         switchRow.setAlignment(Pos.CENTER);
         btnSwitchMode = new Button();
-        btnSwitchMode.setStyle("-fx-background-color: transparent; -fx-text-fill: " + themeColor + "; -fx-font-size: 12px; -fx-font-weight: 700; -fx-cursor: hand; -fx-underline: true;");
+        btnSwitchMode.setStyle("-fx-background-color: transparent; -fx-text-fill: " + themeColor
+                + "; -fx-font-size: 12px; -fx-font-weight: 700; -fx-cursor: hand; -fx-underline: true;");
         btnSwitchMode.setOnAction(e -> {
             isRegisterMode = !isRegisterMode;
             lblError.setVisible(false);
@@ -404,8 +402,7 @@ public class LoginView extends StackPane {
                         createFieldGroup("Nama Lengkap Siswa:", txtNama),
                         createFieldGroup("NISN / ID Siswa SD:", txtNisn),
                         createFieldGroup("Pilihan Kelas (4 - 6):", cbKelas),
-                        createFieldGroup("Nama Orang Tua / Wali:", txtOrangTua)
-                );
+                        createFieldGroup("Nama Orang Tua / Wali:", txtOrangTua));
             } else if (selectedRole == Role.SISWA_SMP) {
                 btnSubmit.setText("Daftar Akun Siswa SMP");
                 btnSwitchMode.setText("Sudah punya akun Siswa SMP? Masuk di sini");
@@ -423,8 +420,7 @@ public class LoginView extends StackPane {
                         createFieldGroup("Nama Lengkap Siswa:", txtNama),
                         createFieldGroup("NISN Siswa SMP:", txtNisn),
                         createFieldGroup("Pilihan Kelas (7 - 9):", cbKelas),
-                        createFieldGroup("Email Aktif / No. HP:", txtKontak)
-                );
+                        createFieldGroup("Email Aktif / No. HP:", txtKontak));
             } else {
                 btnSubmit.setText("Daftar Akun Guru");
                 btnSwitchMode.setText("Sudah punya akun Guru? Masuk di sini");
@@ -439,8 +435,7 @@ public class LoginView extends StackPane {
                         createFieldGroup("Nama Lengkap & Gelar:", txtNama),
                         createFieldGroup("NIP / NUPTK:", txtNip),
                         createFieldGroup("Mata Pelajaran yang Diampu:", txtMapel),
-                        createFieldGroup("Email Resmi Sekolah:", txtEmail)
-                );
+                        createFieldGroup("Email Resmi Sekolah:", txtEmail));
             }
 
             txtPassword.setPromptText("Minimal 8 karakter");
@@ -480,7 +475,8 @@ public class LoginView extends StackPane {
         VBox box = new VBox(4);
         Label lbl = new Label(labelText);
         lbl.setStyle("-fx-font-size: 11px; -fx-font-weight: 700; -fx-text-fill: #334155;");
-        inputControl.setStyle("-fx-background-color: #F8FAFC; -fx-border-color: #CBD5E1; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 8; -fx-font-size: 12px;");
+        inputControl.setStyle(
+                "-fx-background-color: #F8FAFC; -fx-border-color: #CBD5E1; -fx-border-radius: 8px; -fx-background-radius: 8px; -fx-padding: 8; -fx-font-size: 12px;");
         box.getChildren().addAll(lbl, inputControl);
         return box;
     }
@@ -555,7 +551,8 @@ public class LoginView extends StackPane {
                 newUser.setMataPelajaran(mapel);
             }
 
-            if (onLoginSuccess != null) onLoginSuccess.accept(newUser);
+            if (onLoginSuccess != null)
+                onLoginSuccess.accept(newUser);
 
         } else {
             // Mode Login
@@ -568,21 +565,26 @@ public class LoginView extends StackPane {
             Pengguna targetUser;
             if (selectedRole == Role.SISWA_SD) {
                 targetUser = DataRepository.getInstance().getCurrentSiswaSD();
-                if (targetUser == null) targetUser = new Pengguna(101, "Siswa SD", identifier, Role.SISWA_SD, "Siswa SD Kelas 4");
+                if (targetUser == null)
+                    targetUser = new Pengguna(101, "Siswa SD", identifier, Role.SISWA_SD, "Siswa SD Kelas 4");
             } else if (selectedRole == Role.SISWA_SMP) {
                 targetUser = DataRepository.getInstance().getCurrentSiswaSMP();
-                if (targetUser == null) targetUser = new Pengguna(102, "Siswa SMP", identifier, Role.SISWA_SMP, "Siswa SMP Kelas 8");
+                if (targetUser == null)
+                    targetUser = new Pengguna(102, "Siswa SMP", identifier, Role.SISWA_SMP, "Siswa SMP Kelas 8");
             } else {
                 targetUser = DataRepository.getInstance().getCurrentGuru();
-                if (targetUser == null) targetUser = new Pengguna(103, "Guru Pengajar", identifier, Role.GURU, "Guru Mata Pelajaran");
+                if (targetUser == null)
+                    targetUser = new Pengguna(103, "Guru Pengajar", identifier, Role.GURU, "Guru Mata Pelajaran");
             }
 
-            if (onLoginSuccess != null) onLoginSuccess.accept(targetUser);
+            if (onLoginSuccess != null)
+                onLoginSuccess.accept(targetUser);
         }
     }
 
     private void handleFastDemoLogin() {
-        if (onLoginSuccess == null) return;
+        if (onLoginSuccess == null)
+            return;
 
         if (selectedRole == Role.SISWA_SD) {
             onLoginSuccess.accept(DataRepository.getInstance().getCurrentSiswaSD());

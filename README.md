@@ -84,7 +84,7 @@ mvn clean install -DskipTests
 java -jar web-api/target/web-api-0.0.1-SNAPSHOT.jar
 ```
 
-Flyway membuat skema `soalku` dan menjalankan migrasi V1–V7 saat backend menyala.
+Flyway membuat skema `soalku` dan menjalankan migrasi V1–V16 saat backend menyala (`V15` untuk penyimpanan berkas materi `LOCAL`/`SUPABASE`, dan `V16` untuk `bank_soal_privat` serta penargetan `ujian_privat` guru).
 
 Migrasi V7 mencatat jenjang akun siswa. Akun lama yang terhubung ke tiket guru dengan jenjang konsisten dipetakan otomatis. Jika belum ada data yang cukup, pengelola dapat mengisi jenjang berdasarkan catatan sekolah sebelum siswa masuk kembali. [Pemulihan akun siswa lama](backend/README.md#pemulihan-jenjang-akun-siswa-lama)
 

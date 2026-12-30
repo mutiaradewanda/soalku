@@ -309,7 +309,9 @@ export async function getRemoteSubjectQuestionsAsync(
 }
 
 export async function getRemoteDatasetSubjectsAsync(
-  jenjang: "SD" | "SMP" | "SMA", kelas: string
+  jenjang: "SD" | "SMP" | "SMA",
+  kelas: string,
+  minCount: number = 1
 ): Promise<{subject: string; count: number}[]> {
   await loadRemoteDatasetQuestions();
   const kelasNum = parseGradeNumber(kelas);
@@ -319,7 +321,10 @@ export async function getRemoteDatasetSubjectsAsync(
     if (q.jenjang === jenjang && q.kelas?.includes(kelasNum))
       counts.set(q.mataPelajaran, (counts.get(q.mataPelajaran) ?? 0) + 1);
   }
-  return [...counts].sort(([a],[b]) => a.localeCompare(b)).map(([subject,count])=>({subject,count}));
+  return [...counts]
+    .filter(([, count]) => count >= minCount)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([subject, count]) => ({ subject, count }));
 }
 
 export function getRemoteMathQuestions(

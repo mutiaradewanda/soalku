@@ -1,10 +1,10 @@
-# SoalKu - Adaptive AI Learning (Desktop JavaFX)
+# SoalKu (Desktop JavaFX)
 
 Aplikasi Desktop berbasis **Java 21 (LTS)** dan **JavaFX** yang dirancang sesuai dengan spesifikasi Proposal & PRD Final Mata Kuliah Praktikum Pemrograman Berbasis Obyek (PENS 2026), dengan tampilan antarmuka modern, interaktif, dan presisi tinggi sesuai mockup desain.
 
 ---
 
-## 📸 Fitur & Antarmuka Utama
+## Fitur & Antarmuka Utama
 
 1. **Dasbor Belajar Siswa (Student Dashboard)**:
    - Banner sambutan gradien modern (*Halo, Arya Pratama - Siswa SMP Kelas 8*) lengkap dengan *Streak Belajar (5 Hari)*, *XP Pekan Ini (1.450 XP)*, dan *Target Harian (3/4 Bab, 75%)*.
@@ -38,7 +38,7 @@ Aplikasi Desktop berbasis **Java 21 (LTS)** dan **JavaFX** yang dirancang sesuai
 
 ---
 
-## 🏛️ Penerapan Konsep OOP & Design Pattern
+## Penerapan Konsep OOP & Design Pattern
 
 - **Abstraksi & Pewarisan (Inheritance)**:
   - Kelas abstrak [`Soal`](file:///c:/Users/HP%20VICTUS/Downloads/soalku/frontend/src/main/java/com/soalku/model/Soal.java) diturunkan ke [`SoalPilihanGandaSD`](file:///c:/Users/HP%20VICTUS/Downloads/soalku/frontend/src/main/java/com/soalku/model/SoalPilihanGandaSD.java) dan [`SoalPilihanGandaSMP`](file:///c:/Users/HP%20VICTUS/Downloads/soalku/frontend/src/main/java/com/soalku/model/SoalPilihanGandaSMP.java).
@@ -56,7 +56,7 @@ Aplikasi Desktop berbasis **Java 21 (LTS)** dan **JavaFX** yang dirancang sesuai
 
 ---
 
-## 🚀 Cara Menjalankan Aplikasi
+## Cara Menjalankan Aplikasi
 
 Pastikan sistem Anda telah terpasang **Java 21+** (atau Java 26 yang sudah terinstal).
 
@@ -75,7 +75,7 @@ Dengan Maven terpasang, jalankan `npm run dev:javafx` dari folder `frontend` di 
 
 ---
 
-## 🌐 Web Application & Progressive Web App (PWA)
+## Web Application & Progressive Web App (PWA)
 
 Versi web dan PWA berjalan di browser modern di macOS, Windows, Linux, Android, iOS, dan iPadOS. Untuk pengguna ponsel, buka URL HTTPS yang sama di browser.
 
@@ -110,4 +110,3 @@ npx vercel --prod
 3. Pilih repository Anda, atur root directory ke `frontend`, lalu klik **Import**.
 4. Framework otomatis terdeteksi sebagai **Vite**.
 5. Klik **Deploy** — selesai! Proyek akan aktif dengan URL HTTPS resmi.
-
