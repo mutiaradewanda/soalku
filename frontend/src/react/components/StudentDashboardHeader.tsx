@@ -24,7 +24,7 @@ export function StudentDashboardHeader({
       <Link
         to="/profil"
         title="Buka Profil Akun"
-        className="group flex min-w-0 items-center gap-3 rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3] px-2.5 py-1.5 shadow-sm transition hover:border-[#84A282] hover:shadow-md"
+        className="group flex min-w-0 max-w-full md:max-w-[280px] items-center gap-3 rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3] px-2.5 py-1.5 shadow-sm transition hover:border-[#84A282] hover:shadow-md"
       >
         <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#B8CFB3] bg-white shadow-sm transition group-hover:border-[#84A282]">
           {customAvatar ? (

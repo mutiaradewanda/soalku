@@ -1512,7 +1512,7 @@ export const GuruDashboard: React.FC = () => {
         {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil guru belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil dan jenjang</Link> sebelum menerbitkan tiket.</p>}
         {/* Top Navbar */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-4 shadow-lg shadow-black/8">
-          <Link to="/profil" title="Buka Profil Akun" className="group flex items-center gap-3 rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3] px-2.5 py-1.5 shadow-sm transition hover:border-[#84A282] hover:shadow-md">
+          <Link to="/profil" title="Buka Profil Akun" className="group flex min-w-0 max-w-full md:max-w-[360px] items-center gap-3 rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3] px-2.5 py-1.5 shadow-sm transition hover:border-[#84A282] hover:shadow-md">
             <div className="w-10 h-10 rounded-xl bg-white border border-[#B8CFB3] group-hover:border-[#84A282] overflow-hidden flex items-center justify-center shadow-sm shrink-0 transition">
               {user?.avatarDataUrl ? (
                 <img src={user.avatarDataUrl} alt="Foto Profil" className="w-full h-full object-cover" />
@@ -1522,14 +1522,21 @@ export const GuruDashboard: React.FC = () => {
                 <User className="w-5 h-5 text-[#60795e]" aria-hidden="true" />
               )}
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-base font-bold text-slate-900 group-hover:text-[#60795e] transition">{user?.name}</h2>
-                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#84A282] text-white">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="truncate text-sm sm:text-base font-bold text-slate-900 group-hover:text-[#60795e] transition" title={user?.name}>{user?.name}</h2>
+                <span className="shrink-0 whitespace-nowrap text-[10px] font-black px-2 py-0.5 rounded-full bg-[#84A282] text-white">
                   Guru {guruJenjang}
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p
+                className="truncate text-[11px] text-slate-500"
+                title={
+                  roleMode === "WALI_KELAS"
+                    ? `Mode Wali Kelas (${validProfileClass || myKodeList.find(t => t.tipeTiket === "WALI_KELAS")?.kelasTiket || "Kelas " + (guruJenjang === "SMA" ? "10" : guruJenjang === "SMP" ? "7" : "4")}) • Memantau Seluruh Mata Pelajaran`
+                    : `Mode Guru Mapel • Fokus Mata Pelajaran ${(user as any)?.mapelAjar || "Matematika"}`
+                }
+              >
                 {roleMode === "WALI_KELAS"
                   ? `Mode Wali Kelas (${validProfileClass || myKodeList.find(t => t.tipeTiket === "WALI_KELAS")?.kelasTiket || "Kelas " + (guruJenjang === "SMA" ? "10" : guruJenjang === "SMP" ? "7" : "4")}) • Memantau Seluruh Mata Pelajaran`
                   : `Mode Guru Mapel • Fokus Mata Pelajaran ${(user as any)?.mapelAjar || "Matematika"}`}
