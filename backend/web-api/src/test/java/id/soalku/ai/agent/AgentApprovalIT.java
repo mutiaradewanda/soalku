@@ -83,9 +83,9 @@ class AgentApprovalIT {
         ownerId = jdbc.queryForObject("INSERT INTO pengguna(nama,email,password_hash,role) VALUES('Guru A','a-c@example.test','fixture','MENTOR') RETURNING id", Long.class);
         otherMentorId = jdbc.queryForObject("INSERT INTO pengguna(nama,email,password_hash,role) VALUES('Guru B','b-c@example.test','fixture','MENTOR') RETURNING id", Long.class);
         studentId = jdbc.queryForObject("INSERT INTO pengguna(nama,email,password_hash,role,jenjang_siswa) VALUES('Siswa C','s-c@example.test','fixture','SISWA','SMA') RETURNING id", Long.class);
-        ownerToken = jwt.issue(ownerId, Role.MENTOR, "Guru A");
-        otherMentorToken = jwt.issue(otherMentorId, Role.MENTOR, "Guru B");
-        studentToken = jwt.issue(studentId, Role.SISWA, "Siswa C");
+        ownerToken = jwt.issue(ownerId, Role.MENTOR).accessToken();
+        otherMentorToken = jwt.issue(otherMentorId, Role.MENTOR).accessToken();
+        studentToken = jwt.issue(studentId, Role.SISWA).accessToken();
 
         byte[] bytes = "Klorofil menyerap cahaya matahari untuk fotosintesis.".getBytes(StandardCharsets.UTF_8);
         UUID sourceId = repo.reserveSource(ownerId, "materi.txt", "TEXT", bytes.length,
