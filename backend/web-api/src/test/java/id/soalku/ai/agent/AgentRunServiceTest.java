@@ -16,6 +16,7 @@ import static org.mockito.Mockito.*;
 class AgentRunServiceTest {
     private final AgentRunRepository repository=mock(AgentRunRepository.class);
     private final AgentSourceService sources=mock(AgentSourceService.class);
+    private final AgentDraftService drafts=mock(AgentDraftService.class);
     private final UUID source=UUID.randomUUID();
     private final Target target=new Target("SMA","Biologi","Sel",2);
     private GeminiProperties config(String key){
@@ -23,7 +24,7 @@ class AgentRunServiceTest {
     }
     private StartRequest request(Boolean consent){return new StartRequest(source,"SMA","Biologi","Sel",2,consent);}
     @Test void optInAndIdempotencyAreRequiredBeforeQueueing(){
-        var service=new AgentRunService(repository,sources,config("fixture"),true);
+        var service=new AgentRunService(repository,sources,drafts,config("fixture"),true);
         for(Boolean consent:new Boolean[]{null,false}){
             assertEquals("INVALID_RUN",assertThrows(AgentRunException.class,()->service.start(91,"key",request(consent))).code());
         }
@@ -33,12 +34,12 @@ class AgentRunServiceTest {
         verifyNoInteractions(repository,sources);
     }
     @Test void disabledOrUnconfiguredAgentNeverQueues(){
-        assertThrows(AgentRunException.class,()->new AgentRunService(repository,sources,config("fixture"),false).start(91,"key",request(true)));
-        assertThrows(AgentRunException.class,()->new AgentRunService(repository,sources,config(""),true).start(91,"key",request(true)));
+        assertThrows(AgentRunException.class,()->new AgentRunService(repository,sources,drafts,config("fixture"),false).start(91,"key",request(true)));
+        assertThrows(AgentRunException.class,()->new AgentRunService(repository,sources,drafts,config(""),true).start(91,"key",request(true)));
         verifyNoInteractions(repository,sources);
     }
     @Test void controllerUsesJwtSubjectAndReturnsAcceptedNoStore(){
-        var service=new AgentRunService(repository,sources,config("fixture"),true);
+        var service=new AgentRunService(repository,sources,drafts,config("fixture"),true);
         var controller=new AgentRunController(service);
         var run=new RunSummary(UUID.randomUUID(),source,target,"QUEUED","gemini-3.1-flash-lite",0,null,null,Instant.now().plusSeconds(300),Instant.now(),Instant.now());
         when(repository.start(91,source,target,"gemini-3.1-flash-lite","key")).thenReturn(run);

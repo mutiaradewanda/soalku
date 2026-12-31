@@ -63,6 +63,10 @@ class AgentRunController {
     ResponseEntity<RunView> review(@AuthenticationPrincipal Jwt jwt,@PathVariable UUID id,@RequestBody ReviewRequest req){
         return response(HttpStatus.OK,service.review(owner(jwt),id,req));
     }
+    @GetMapping("/drafts/approved")
+    ResponseEntity<List<AgentDraftService.ApprovedDraftSummary>> approvedDrafts(@AuthenticationPrincipal Jwt jwt,@RequestParam(defaultValue="0")int page){
+        return response(HttpStatus.OK,service.approvedDrafts(owner(jwt),page));
+    }
     @ExceptionHandler(AgentRunException.class)
     ResponseEntity<Map<String,String>> rejected(AgentRunException error){
         return response(error.status(),Map.of("code",error.code(),"message",error.getMessage()));

@@ -12,11 +12,12 @@ import static id.soalku.ai.agent.AgentRunDtos.*;
 class AgentRunService {
     private final AgentRunRepository repository;
     private final AgentSourceService sources;
+    private final AgentDraftService drafts;
     private final GeminiProperties gemini;
     private final boolean enabled;
-    AgentRunService(AgentRunRepository repository,AgentSourceService sources,GeminiProperties gemini,
+    AgentRunService(AgentRunRepository repository,AgentSourceService sources,AgentDraftService drafts,GeminiProperties gemini,
                     @Value("${soalku.agent.enabled:false}") boolean enabled){
-        this.repository=repository;this.sources=sources;this.gemini=gemini;this.enabled=enabled;
+        this.repository=repository;this.sources=sources;this.drafts=drafts;this.gemini=gemini;this.enabled=enabled;
     }
     SourceInfo upload(long owner,String filename,byte[] bytes){
         if(!enabled)throw AgentRunException.unavailable();
@@ -50,5 +51,8 @@ class AgentRunService {
     RunView review(long owner,UUID run,ReviewRequest req){
         if(req!=null&&req.questions()!=null&&req.questions().size()>10)throw AgentRunException.bad("INVALID_REVIEW","Maksimal 10 soal per draf.");
         return repository.review(owner,run,req);
+    }
+    List<AgentDraftService.ApprovedDraftSummary> approvedDrafts(long owner,int page){
+        return drafts.listApproved(owner,page);
     }
 }

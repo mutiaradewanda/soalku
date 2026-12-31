@@ -28,6 +28,7 @@ import {
   School,
   BookCheck,
   KeyRound,
+  Sparkles,
   Activity,
   Users,
   Flame,
@@ -1580,6 +1581,14 @@ export const GuruDashboard: React.FC = () => {
               className="relative px-3.5 py-2 rounded-xl bg-[#F6E2E9] border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-[#739071] hover:bg-[#F6E2E9]/80 text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
             >
               <span>Review Bank Soal</span>
+            </Link>
+
+            <Link
+              to="/mentor/agent"
+              className="px-3.5 py-2 rounded-xl bg-[#60795e] border border-[#4e634d] border-b-2 border-b-[#3e503d] text-white hover:bg-[#4e634d] text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Asisten Agen AI</span>
             </Link>
 
             <Link

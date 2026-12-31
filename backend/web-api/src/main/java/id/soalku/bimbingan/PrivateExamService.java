@@ -13,6 +13,9 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import id.soalku.ai.agent.AgentDraftService;
+import id.soalku.ai.agent.AgentRunException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -24,8 +27,14 @@ class PrivateExamService {
     record Create(@NotNull UUID id,@NotNull BimbinganDtos.Tingkat tingkat,@NotBlank @Size(max=150) String mapel,
                   @NotBlank @Size(max=255) String topik,@NotBlank @Size(max=255) String judul,
                   @NotNull Instant mulaiAt,@NotNull Instant tutupAt,@Min(5) @Max(120) int durasiMenit,
-                  @NotEmpty @Size(max=50) List<@Valid @NotNull Question> soal,
-                  @Pattern(regexp="UJIAN|LATIHAN|REMEDIAL") String jenis,@Size(max=80) String targetKelas,@Size(max=200) List<@Pattern(regexp="[1-9][0-9]{0,18}") String> targetSiswa) {}
+                  @Size(max=50) List<@Valid @NotNull Question> soal,
+                  @Pattern(regexp="UJIAN|LATIHAN|REMEDIAL") String jenis,@Size(max=80) String targetKelas,@Size(max=200) List<@Pattern(regexp="[1-9][0-9]{0,18}") String> targetSiswa,
+                  UUID agentDraftId,@Min(1) Integer agentDraftVersion) {
+        Create(UUID id,BimbinganDtos.Tingkat tingkat,String mapel,String topik,String judul,Instant mulaiAt,Instant tutupAt,
+               int durasiMenit,List<Question> soal,String jenis,String targetKelas,List<String> targetSiswa){
+            this(id,tingkat,mapel,topik,judul,mulaiAt,tutupAt,durasiMenit,soal,jenis,targetKelas,targetSiswa,null,null);
+        }
+    }
     record BankCreate(@NotNull UUID id,@NotNull BimbinganDtos.Tingkat tingkat,@NotBlank @Size(max=150) String mapel,
                       @NotBlank @Size(max=255) String topik,@NotBlank @Size(max=255) String judul,
                       @NotEmpty @Size(max=50) List<@Valid @NotNull Question> soal) {}
@@ -57,11 +66,14 @@ class PrivateExamService {
           AND r.created_at<=e.tutup_at
         UNION SELECT s.siswa_id FROM sesi_cbt_berwaktu s WHERE s.ujian_privat_id=e.id
         """;
-    private final JdbcTemplate jdbc;private final ObjectMapper json;private final Clock clock;
-    PrivateExamService(JdbcTemplate jdbc,ObjectMapper json,Clock clock){this.jdbc=jdbc;this.json=json;this.clock=clock;}
+    private final JdbcTemplate jdbc;private final ObjectMapper json;private final Clock clock;private final AgentDraftService agentDrafts;
+    PrivateExamService(JdbcTemplate jdbc,ObjectMapper json,Clock clock){this(jdbc,json,clock,null);}
+    @Autowired
+    PrivateExamService(JdbcTemplate jdbc,ObjectMapper json,Clock clock,AgentDraftService agentDrafts){this.jdbc=jdbc;this.json=json;this.clock=clock;this.agentDrafts=agentDrafts;}
     @Transactional(timeout=10)
     public Exam create(long guru,Create c){
-        validateQuestions(c.tingkat(),c.topik(),c.soal());
+        List<Question> resolvedQuestions=resolveExamQuestions(guru,c);
+        validateQuestions(c.tingkat(),c.topik(),resolvedQuestions);
         if(c.mulaiAt()==null||c.tutupAt()==null||!c.tutupAt().isAfter(c.mulaiAt())||!c.tutupAt().isAfter(clock.instant())||java.time.Duration.between(c.mulaiAt(),c.tutupAt()).toMinutes()<c.durasiMenit())throw invalid("Jadwal harus menyediakan waktu yang cukup untuk ujian.");
         String targetClass=c.targetKelas()==null?null:c.targetKelas().strip();
         var targets=c.targetSiswa();
@@ -73,7 +85,7 @@ class PrivateExamService {
                 ||targets!=null&&!eligible.stream().map(Participant::id).collect(java.util.stream.Collectors.toSet()).containsAll(targets))
                 throw invalid("Peserta harus terhubung melalui tiket yang sesuai.");
         }
-        String questions=encode(c.soal());
+        String questions=encode(resolvedQuestions);
         jdbc.update("""
             INSERT INTO ujian_privat(id,guru_id,tingkat,mapel,topik,judul,daftar_soal,mulai_at,tutup_at,durasi_menit,target_kelas,target_siswa,jenis)
             VALUES (?,?,?,?,?,?,CAST(? AS jsonb),?,?,?,?,CAST(? AS jsonb),?) ON CONFLICT(id) DO NOTHING
@@ -81,6 +93,27 @@ class PrivateExamService {
         var result=owned(guru,c.id());
         org.slf4j.LoggerFactory.getLogger(getClass()).atInfo().addKeyValue("event","exam.created").addKeyValue("exam_id",c.id()).addKeyValue("teacher_id",guru).log("Private exam created");
         return result;
+    }
+    private List<Question> resolveExamQuestions(long guru,Create c){
+        if(c.agentDraftId()==null&&c.agentDraftVersion()==null){
+            if(c.soal()==null||c.soal().isEmpty())throw invalid("Pilih jenjang dan 1–50 soal.");
+            return c.soal();
+        }
+        if(c.agentDraftId()==null||c.agentDraftVersion()==null)throw invalid("Jalur agen memerlukan agentDraftId dan agentDraftVersion.");
+        if(c.soal()!=null&&!c.soal().isEmpty())throw invalid("Jalur agen mengambil soal langsung dari draf yang disetujui.");
+        if(agentDrafts==null)throw new TimedCbtService.Failure(HttpStatus.SERVICE_UNAVAILABLE,"AGENT_UNAVAILABLE","Layanan draf agen belum tersedia.");
+        final AgentDraftService.ApprovedDraftSnapshot snapshot;
+        try{snapshot=agentDrafts.loadApprovedSnapshot(guru,c.agentDraftId(),c.agentDraftVersion());}
+        catch(AgentRunException ex){throw new TimedCbtService.Failure(ex.status(),ex.code(),ex.getMessage());}
+        if(!snapshot.level().equals(c.tingkat().name()))throw invalid("Jenjang ujian tidak sesuai dengan draf agen yang disetujui.");
+        var out=new java.util.ArrayList<Question>(snapshot.questions().size());
+        for(int i=0;i<snapshot.questions().size();i++){
+            var q=snapshot.questions().get(i);
+            var opts=new java.util.ArrayList<Option>(q.options().size());
+            for(int j=0;j<q.options().size();j++)opts.add(new Option(String.valueOf((char)('A'+j)),q.options().get(j)));
+            out.add(new Question(i+1L,c.tingkat(),1L,c.topik().strip(),q.text(),opts,q.answerIndex(),q.explanation(),"SEDANG",null,null,null,false));
+        }
+        return out;
     }
     private String encode(Object value){
         try{return json.writeValueAsString(value);}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalArgumentException("Invalid private exam data",e);}

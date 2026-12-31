@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import { apiFetch, getSessionIdentity } from "../services/apiClient";
+import { agentAssessmentApi } from "../services/agentAssessmentApi";
+import type { ApprovedAgentDraftSummary } from "../types/agentAssessment";
 import { useAuth } from "../context/AuthContext";
 import { useQuiz } from "../context/QuizContext";
 import { extractDocumentText, generateExamQuestionsFromNotes, ocrPrivatePdf } from "../services/aiExtractionService";
@@ -91,6 +93,12 @@ function PrivateExamSession({identity}: {identity: string}) {
   const [useOcr,setUseOcr]=useState(false);
   const [scoreExam,setScoreExam]=useState<Exam|null>(null);
   const [scores,setScores]=useState<Score[]>([]);
+  const [searchParams]=useSearchParams();
+  const initialAgentId=searchParams.get("agentDraftId");
+  const initialAgentVer=searchParams.get("version");
+  const [questionSourceMode,setQuestionSourceMode]=useState<"MANUAL"|"AGENT">(initialAgentId&&initialAgentVer?"AGENT":"MANUAL");
+  const [approvedAgentDrafts,setApprovedAgentDrafts]=useState<ApprovedAgentDraftSummary[]>([]);
+  const [selectedAgentDraftKey,setSelectedAgentDraftKey]=useState(initialAgentId&&initialAgentVer?`${initialAgentId}:${initialAgentVer}`:"");
   const bankEndpoint="/api/mentor/ujian-privat/bank";
 
   const questionPayload=()=>questions.map((q,i)=>({
@@ -106,7 +114,17 @@ function PrivateExamSession({identity}: {identity: string}) {
   };
   useEffect(()=>{
     setBanks([]);setBankQuestions([]);setSelectedBank(null);setScoreExam(null);setScores([]);setQuestions([newQuestion()]);setParticipants([]);setTargetStudents([]);setTargetClass("");setFile(null);
-    if(teacher)void readBanks(0);
+    if(teacher){
+      void readBanks(0);
+      void agentAssessmentApi.listApprovedDrafts(0).then(items=>{
+        if(!current())return;
+        setApprovedAgentDrafts(items);
+        if(selectedAgentDraftKey){
+          const matched=items.find(d=>`${d.draftId}:${d.version}`===selectedAgentDraftKey);
+          if(matched){setLevel(matched.level);setSubject(matched.subject);setTopic(matched.topic);}
+        }
+      }).catch(()=>{ /* agent feature optional when disabled */ });
+    }
   },[teacher,user?.id]);
   useEffect(()=>{setParticipants([]);setTargetClass("");setTargetStudents([]);},[level,subject,topic,target]);
 
@@ -242,6 +260,14 @@ function PrivateExamSession({identity}: {identity: string}) {
     if(!current())return;
     if(editingBank){setMessage("Simpan atau batalkan penyuntingan bank dahulu.");return;}
     if(target==="class"&&!targetClass||target==="students"&&!targetStudents.length){setMessage("Pilih peserta terlebih dahulu.");return;}
+    let agentDraftId:string|undefined;
+    let agentDraftVersion:number|undefined;
+    if(questionSourceMode==="AGENT"){
+      const chosen=approvedAgentDrafts.find(d=>`${d.draftId}:${d.version}`===selectedAgentDraftKey);
+      if(!chosen){setMessage("Pilih paket Agentic AI berstatus APPROVED terlebih dahulu.");return;}
+      agentDraftId=chosen.draftId;
+      agentDraftVersion=chosen.version;
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -256,7 +282,7 @@ function PrivateExamSession({identity}: {identity: string}) {
           mulaiAt: new Date(opens).toISOString(),
           tutupAt: new Date(closes).toISOString(),
           durasiMenit: minutes,
-          soal: questionPayload(),
+          ...(questionSourceMode==="AGENT" ? { agentDraftId, agentDraftVersion } : { soal: questionPayload() }),
           jenis: kind,
           targetKelas: target==="class"?targetClass:null,
           targetSiswa: target==="students"?targetStudents:null,
@@ -329,6 +355,41 @@ function PrivateExamSession({identity}: {identity: string}) {
               }}
             >
               <h2 className="font-bold text-xl text-slate-900">Buat Ujian / Tugas</h2>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={()=>setQuestionSourceMode("MANUAL")} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${questionSourceMode==="MANUAL"?"bg-[#60795e] text-white border-[#60795e]":"bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"}`}>
+                  Soal Manual / Bank Privat
+                </button>
+                <button type="button" onClick={()=>setQuestionSourceMode("AGENT")} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${questionSourceMode==="AGENT"?"bg-[#60795e] text-white border-[#60795e]":"bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"}`}>
+                  Paket Agentic AI (APPROVED)
+                </button>
+              </div>
+              {questionSourceMode==="AGENT" && (
+                <div className="rounded-2xl border border-[#84A282] bg-[#FEFAF3] p-4 space-y-2">
+                  <label className="block text-xs sm:text-sm font-semibold text-slate-800">
+                    Pilih Paket Agentic AI yang Sudah Disetujui
+                    <select
+                      className={selectClass + " mt-1"}
+                      value={selectedAgentDraftKey}
+                      onChange={e=>{
+                        const val=e.target.value;
+                        setSelectedAgentDraftKey(val);
+                        const chosen=approvedAgentDrafts.find(d=>`${d.draftId}:${d.version}`===val);
+                        if(chosen){setLevel(chosen.level);setSubject(chosen.subject);setTopic(chosen.topic);}
+                      }}
+                    >
+                      <option value="">-- Pilih paket APPROVED --</option>
+                      {approvedAgentDrafts.map(d=>(
+                        <option key={`${d.draftId}:${d.version}`} value={`${d.draftId}:${d.version}`}>
+                          {d.level} • {d.subject} — {d.topic} (v{d.version}, {d.questionCount} soal)
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="text-xs text-slate-600">
+                    Hanya paket berstatus APPROVED yang tampil. Soal diambil langsung dari snapshot server terverifikasi. <Link to="/mentor/agent" className="font-bold text-[#60795e] underline">Kelola draf di Asisten Agen AI</Link>.
+                  </p>
+                </div>
+              )}
               <label className="block text-sm font-semibold">Jenis penugasan
                 <select className={selectClass} value={kind} onChange={e=>setKind(e.target.value as typeof kind)}>
                   <option value="UJIAN">Ujian privat</option><option value="LATIHAN">Latihan terjadwal</option><option value="REMEDIAL">Remedial terjadwal</option>
@@ -403,7 +464,7 @@ function PrivateExamSession({identity}: {identity: string}) {
                 <label className="block text-sm">Jumlah soal <input type="number" min={1} max={20} value={count} onChange={e=>setCount(Number(e.target.value))}/></label>
                 <button type="button" className={btn} disabled={busy||!file||count<1||count>20} onClick={()=>void generateFromFile()}>Buat soal dengan AI</button>
               </section>
-              {questions.map((q, i) => (
+              {questionSourceMode==="MANUAL" && questions.map((q, i) => (
                 <fieldset key={i} className="border border-[#B8CFB3] rounded-2xl p-4 space-y-3 bg-[#FEFAF3]/60">
                   <legend className="font-bold text-sm text-[#60795e] px-2">Soal {i + 1}</legend>
                   <label className="block text-xs sm:text-sm font-semibold text-slate-700">
@@ -452,15 +513,19 @@ function PrivateExamSession({identity}: {identity: string}) {
               ))}
 
               <div className="flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  className="border border-[#B8CFB3] bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold text-[#60795e] transition"
-                  disabled={questions.length >= 50}
-                  onClick={() => setQuestions((p) => [...p, newQuestion()])}
-                >
-                  Tambah soal
-                </button>
-                <button type="button" className={btn} disabled={busy||!title.trim()||!subject.trim()||!topic.trim()||questions.some(q=>!q.prompt.trim()||q.options.some(o=>!o.trim()))} onClick={()=>void saveBank()}>{editingBank?"Simpan perubahan bank":"Simpan ke bank privat"}</button>
+                {questionSourceMode==="MANUAL" && (
+                  <>
+                    <button
+                      type="button"
+                      className="border border-[#B8CFB3] bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold text-[#60795e] transition"
+                      disabled={questions.length >= 50}
+                      onClick={() => setQuestions((p) => [...p, newQuestion()])}
+                    >
+                      Tambah soal
+                    </button>
+                    <button type="button" className={btn} disabled={busy||!title.trim()||!subject.trim()||!topic.trim()||questions.some(q=>!q.prompt.trim()||q.options.some(o=>!o.trim()))} onClick={()=>void saveBank()}>{editingBank?"Simpan perubahan bank":"Simpan ke bank privat"}</button>
+                  </>
+                )}
                 <button className={btn} disabled={busy||!!editingBank}>
                   Simpan ujian
                 </button>
