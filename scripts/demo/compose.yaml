@@ -1,0 +1,65 @@
+# Development-only rehearsal. No production .env, connection URL, or service key is read.
+name: soalku-demo-local
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: soalku_demo
+      POSTGRES_USER: soalku_demo
+      POSTGRES_PASSWORD: ${SOALKU_DEMO_DB_PASSWORD:?Generate a dedicated demo password}
+    volumes:
+      - demo_db:/var/lib/postgresql/data
+    networks: [demo_private]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U soalku_demo -d soalku_demo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  backend:
+    build:
+      context: ../../backend
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/soalku_demo
+      DB_USERNAME: soalku_demo
+      DB_PASSWORD: ${SOALKU_DEMO_DB_PASSWORD:?Generate a dedicated demo password}
+      JWT_SECRET: ${SOALKU_DEMO_JWT_SECRET:?Generate a dedicated demo signing key}
+      JWT_ISSUER: soalku-demo-local
+      MATERIAL_STORAGE_PROVIDER: LOCAL
+      MATERIAL_STORAGE_ROOT: /tmp/soalku-demo-materials
+      GEMINI_API_KEY: ""
+      PASSWORD_RESET_ENABLED: "false"
+      PASSWORD_RESET_RESEND_API_KEY: ""
+      PASSWORD_RESET_FROM: ""
+      SUPABASE_STORAGE_URL: ""
+      SUPABASE_STORAGE_KEY: ""
+      PORT: "8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [demo_private]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health | grep -q 'UP'"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 20s
+  frontend:
+    build:
+      context: ../../frontend
+      dockerfile: ../scripts/demo/Dockerfile.frontend
+    environment:
+      SOALKU_DEV_API_URL: http://backend:8080
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:15173:5173"
+    networks: [demo_private, demo_web]
+    volumes:
+      - ./seed.mjs:/demo/seed.mjs:ro
+networks:
+  demo_private:
+    internal: true
+  demo_web: {}
+volumes:
+  demo_db: {}

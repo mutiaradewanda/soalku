@@ -1,0 +1,165 @@
+{
+  "description": "Soal dummy orisinal khusus lingkungan demo; tidak diimpor dari dataset production.",
+  "questions": [
+    {
+      "id": "DEMO-001",
+      "validation_status": "VERIFIED",
+      "subject": "Matematika",
+      "level": "SMP",
+      "grade": 8,
+      "chapter": "Aljabar",
+      "question": "Jika 2x + 3 = 11, nilai x adalah …",
+      "options": {
+        "A": "2",
+        "B": "3",
+        "C": "4",
+        "D": "5"
+      },
+      "correct_answer": "C",
+      "explanation": "2x = 11 − 3 = 8, sehingga x = 4.",
+      "difficulty": "MUDAH"
+    },
+    {
+      "id": "DEMO-002",
+      "validation_status": "VERIFIED",
+      "subject": "Matematika",
+      "level": "SMP",
+      "grade": 8,
+      "chapter": "Aljabar",
+      "question": "Jika 3y − 5 = 16, nilai y adalah …",
+      "options": {
+        "A": "5",
+        "B": "6",
+        "C": "7",
+        "D": "8"
+      },
+      "correct_answer": "C",
+      "explanation": "3y = 16 + 5 = 21, sehingga y = 7.",
+      "difficulty": "MUDAH"
+    },
+    {
+      "id": "DEMO-003",
+      "validation_status": "VERIFIED",
+      "subject": "Matematika",
+      "level": "SMP",
+      "grade": 8,
+      "chapter": "Bilangan",
+      "question": "Berapakah hasil dari 25% × 80?",
+      "options": {
+        "A": "10",
+        "B": "15",
+        "C": "20",
+        "D": "25"
+      },
+      "correct_answer": "C",
+      "explanation": "25% = 1/4, sehingga 80 ÷ 4 = 20.",
+      "difficulty": "MUDAH"
+    },
+    {
+      "id": "DEMO-004",
+      "validation_status": "VERIFIED",
+      "subject": "Matematika",
+      "level": "SMP",
+      "grade": 8,
+      "chapter": "Geometri",
+      "question": "Sebuah persegi panjang memiliki panjang 12 cm dan lebar 5 cm. Berapa luasnya?",
+      "options": {
+        "A": "34 cm²",
+        "B": "60 cm²",
+        "C": "70 cm²",
+        "D": "120 cm²"
+      },
+      "correct_answer": "B",
+      "explanation": "Luas = panjang × lebar = 12 × 5 = 60 cm².",
+      "difficulty": "MUDAH"
+    },
+    {
+      "id": "DEMO-005",
+      "validation_status": "VERIFIED",
+      "subject": "Matematika",
+      "level": "SMP",
+      "grade": 8,
+      "chapter": "Statistika",
+      "question": "Berapa rata-rata dari 6, 8, dan 10?",
+      "options": {
+        "A": "6",
+        "B": "7",
+        "C": "8",
+        "D": "9"
+      },
+      "correct_answer": "C",
+      "explanation": "Jumlah data adalah 24. Rata-rata = 24 ÷ 3 = 8.",
+      "difficulty": "MUDAH"
+    },
+    {
+      "id": "DEMO-006",
+      "validation_status": "VERIFIED",
+      "subject": "Matematika",
+      "level": "SD",
+      "grade": 4,
+      "chapter": "Bilangan",
+      "question": "Berapakah 7 × 6?",
+      "options": {
+        "A": "36",
+        "B": "42",
+        "C": "49"
+      },
+      "correct_answer": "B",
+      "explanation": "7 × 6 = 42.",
+      "difficulty": "MUDAH"
+    },
+    {
+      "id": "DEMO-007",
+      "validation_status": "VERIFIED",
+      "subject": "Matematika",
+      "level": "SD",
+      "grade": 4,
+      "chapter": "Bilangan",
+      "question": "Berapakah 36 ÷ 4?",
+      "options": {
+        "A": "8",
+        "B": "9",
+        "C": "10"
+      },
+      "correct_answer": "B",
+      "explanation": "36 ÷ 4 = 9.",
+      "difficulty": "MUDAH"
+    },
+    {
+      "id": "DEMO-008",
+      "validation_status": "VERIFIED",
+      "subject": "Matematika",
+      "level": "SMA",
+      "grade": 10,
+      "chapter": "Aljabar",
+      "question": "Jika f(x) = 2x² + 1, berapakah f(3)?",
+      "options": {
+        "A": "7",
+        "B": "13",
+        "C": "18",
+        "D": "19"
+      },
+      "correct_answer": "D",
+      "explanation": "f(3) = 2 × 9 + 1 = 19.",
+      "difficulty": "MUDAH"
+    },
+    {
+      "id": "DEMO-009",
+      "validation_status": "VERIFIED",
+      "subject": "Matematika",
+      "level": "SMA",
+      "grade": 10,
+      "chapter": "Aljabar",
+      "question": "Akar-akar persamaan x² − 5x + 6 = 0 adalah …",
+      "options": {
+        "A": "1 dan 6",
+        "B": "2 dan 3",
+        "C": "−2 dan −3",
+        "D": "−1 dan −6"
+      },
+      "correct_answer": "B",
+      "explanation": "x² − 5x + 6 = (x − 2)(x − 3), sehingga x = 2 atau 3.",
+      "difficulty": "MUDAH"
+    }
+  ]
+}
