@@ -72,7 +72,14 @@ class PrivateExamService {
     PrivateExamService(JdbcTemplate jdbc,ObjectMapper json,Clock clock,AgentDraftService agentDrafts){this.jdbc=jdbc;this.json=json;this.clock=clock;this.agentDrafts=agentDrafts;}
     @Transactional(timeout=10)
     public Exam create(long guru,Create c){
-        List<Question> resolvedQuestions=resolveExamQuestions(guru,c);
+        if(c.mulaiAt()==null||c.tutupAt()==null)throw invalid("Jadwal ujian wajib diisi.");
+        // Recover an acknowledged-or-lost response without requiring the original
+        // approval to still be current. This does not schedule a new exam.
+        var replay=existingRequest(guru,c);
+        if(replay.isPresent())return replay.get();
+        var resolved=resolveExamQuestions(guru,c);
+        List<Question> resolvedQuestions=resolved.questions();
+        var provenance=resolved.provenance();
         validateQuestions(c.tingkat(),c.topik(),resolvedQuestions);
         if(c.mulaiAt()==null||c.tutupAt()==null||!c.tutupAt().isAfter(c.mulaiAt())||!c.tutupAt().isAfter(clock.instant())||java.time.Duration.between(c.mulaiAt(),c.tutupAt()).toMinutes()<c.durasiMenit())throw invalid("Jadwal harus menyediakan waktu yang cukup untuk ujian.");
         String targetClass=c.targetKelas()==null?null:c.targetKelas().strip();
@@ -86,18 +93,41 @@ class PrivateExamService {
                 throw invalid("Peserta harus terhubung melalui tiket yang sesuai.");
         }
         String questions=encode(resolvedQuestions);
-        jdbc.update("""
-            INSERT INTO ujian_privat(id,guru_id,tingkat,mapel,topik,judul,daftar_soal,mulai_at,tutup_at,durasi_menit,target_kelas,target_siswa,jenis)
-            VALUES (?,?,?,?,?,?,CAST(? AS jsonb),?,?,?,?,CAST(? AS jsonb),?) ON CONFLICT(id) DO NOTHING
-            """,c.id(),guru,c.tingkat().name(),c.mapel().strip(),c.topik().strip(),c.judul().strip(),questions,Timestamp.from(c.mulaiAt()),Timestamp.from(c.tutupAt()),c.durasiMenit(),targetClass,targets==null?null:encode(targets),c.jenis()==null?"UJIAN":c.jenis());
+        int inserted=jdbc.update("""
+            INSERT INTO ujian_privat(id,guru_id,tingkat,mapel,topik,judul,daftar_soal,mulai_at,tutup_at,durasi_menit,target_kelas,target_siswa,jenis,agent_draft_id,agent_draft_version,agent_draft_hash)
+            VALUES (?,?,?,?,?,?,CAST(? AS jsonb),?,?,?,?,CAST(? AS jsonb),?,?,?,?) ON CONFLICT(id) DO NOTHING
+            """,c.id(),guru,c.tingkat().name(),c.mapel().strip(),c.topik().strip(),c.judul().strip(),questions,Timestamp.from(c.mulaiAt()),Timestamp.from(c.tutupAt()),c.durasiMenit(),targetClass,targets==null?null:encode(targets),c.jenis()==null?"UJIAN":c.jenis(),
+            provenance==null?null:provenance.draftId(),provenance==null?null:provenance.version(),provenance==null?null:provenance.contentHash());
+        if(inserted==0)return existingRequest(guru,c).orElseThrow(PrivateExamService::missing);
         var result=owned(guru,c.id());
         org.slf4j.LoggerFactory.getLogger(getClass()).atInfo().addKeyValue("event","exam.created").addKeyValue("exam_id",c.id()).addKeyValue("teacher_id",guru).log("Private exam created");
         return result;
     }
-    private List<Question> resolveExamQuestions(long guru,Create c){
+    private java.util.Optional<Exam> existingRequest(long guru,Create c){
+        var matched=jdbc.query("""
+            SELECT tingkat=? AND mapel=? AND topik=? AND judul=?
+                AND mulai_at=? AND tutup_at=? AND durasi_menit=? AND jenis=?
+                AND target_kelas IS NOT DISTINCT FROM CAST(? AS varchar)
+                AND target_siswa IS NOT DISTINCT FROM CAST(? AS jsonb)
+                AND agent_draft_id IS NOT DISTINCT FROM CAST(? AS uuid)
+                AND agent_draft_version IS NOT DISTINCT FROM CAST(? AS integer)
+                AND ((agent_draft_id IS NOT NULL AND ?) OR (agent_draft_id IS NULL AND daftar_soal=CAST(? AS jsonb))) AS matches
+            FROM ujian_privat WHERE id=? AND guru_id=?
+            """,(r,n)->r.getBoolean("matches"),c.tingkat().name(),c.mapel().strip(),c.topik().strip(),c.judul().strip(),
+                Timestamp.from(c.mulaiAt()),Timestamp.from(c.tutupAt()),c.durasiMenit(),c.jenis()==null?"UJIAN":c.jenis(),
+                c.targetKelas()==null?null:c.targetKelas().strip(),c.targetSiswa()==null?null:encode(c.targetSiswa()),
+                c.agentDraftId(),c.agentDraftVersion(),c.soal()==null||c.soal().isEmpty(),
+                c.soal()==null?null:encode(c.soal()),c.id(),guru);
+        if(matched.isEmpty())return java.util.Optional.empty();
+        if(!matched.getFirst())throw new TimedCbtService.Failure(HttpStatus.CONFLICT,"EXAM_REQUEST_CONFLICT",
+                "ID ujian sudah digunakan dengan data berbeda. Muat ulang daftar sebelum membuat ujian baru.");
+        return java.util.Optional.of(owned(guru,c.id()));
+    }
+    private record ResolvedQuestions(List<Question> questions,AgentDraftService.ApprovedDraftSnapshot provenance) {}
+    private ResolvedQuestions resolveExamQuestions(long guru,Create c){
         if(c.agentDraftId()==null&&c.agentDraftVersion()==null){
             if(c.soal()==null||c.soal().isEmpty())throw invalid("Pilih jenjang dan 1–50 soal.");
-            return c.soal();
+            return new ResolvedQuestions(c.soal(),null);
         }
         if(c.agentDraftId()==null||c.agentDraftVersion()==null)throw invalid("Jalur agen memerlukan agentDraftId dan agentDraftVersion.");
         if(c.soal()!=null&&!c.soal().isEmpty())throw invalid("Jalur agen mengambil soal langsung dari draf yang disetujui.");
@@ -105,7 +135,9 @@ class PrivateExamService {
         final AgentDraftService.ApprovedDraftSnapshot snapshot;
         try{snapshot=agentDrafts.loadApprovedSnapshot(guru,c.agentDraftId(),c.agentDraftVersion());}
         catch(AgentRunException ex){throw new TimedCbtService.Failure(ex.status(),ex.code(),ex.getMessage());}
-        if(!snapshot.level().equals(c.tingkat().name()))throw invalid("Jenjang ujian tidak sesuai dengan draf agen yang disetujui.");
+        if(!snapshot.level().equals(c.tingkat().name()) || !snapshot.subject().strip().equalsIgnoreCase(c.mapel().strip())
+                || !snapshot.topic().strip().equalsIgnoreCase(c.topik().strip()))
+            throw invalid("Jenjang, mata pelajaran, dan topik ujian harus sesuai dengan draf agen yang disetujui.");
         var out=new java.util.ArrayList<Question>(snapshot.questions().size());
         for(int i=0;i<snapshot.questions().size();i++){
             var q=snapshot.questions().get(i);
@@ -113,7 +145,7 @@ class PrivateExamService {
             for(int j=0;j<q.options().size();j++)opts.add(new Option(String.valueOf((char)('A'+j)),q.options().get(j)));
             out.add(new Question(i+1L,c.tingkat(),1L,c.topik().strip(),q.text(),opts,q.answerIndex(),q.explanation(),"SEDANG",null,null,null,false));
         }
-        return out;
+        return new ResolvedQuestions(List.copyOf(out),snapshot);
     }
     private String encode(Object value){
         try{return json.writeValueAsString(value);}catch(com.fasterxml.jackson.core.JsonProcessingException e){throw new IllegalArgumentException("Invalid private exam data",e);}

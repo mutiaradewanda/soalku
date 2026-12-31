@@ -52,6 +52,7 @@ class AgentRunService {
         if(req!=null&&req.questions()!=null&&req.questions().size()>10)throw AgentRunException.bad("INVALID_REVIEW","Maksimal 10 soal per draf.");
         return repository.review(owner,run,req);
     }
+    AgentDraftService.ApprovedDraftSummary approvedDraft(long owner,UUID id,int version){return drafts.getApproved(owner,id,version);}
     List<AgentDraftService.ApprovedDraftSummary> approvedDrafts(long owner,int page){
         return drafts.listApproved(owner,page);
     }

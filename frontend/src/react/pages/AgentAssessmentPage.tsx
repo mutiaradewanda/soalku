@@ -24,6 +24,9 @@ import {
   canReviewAgentDraft,
   isAgentRunActive,
   loadActiveRunId,
+  pollAgentRun,
+  pendingAgentStart,
+  clearPendingAgentStart,
   saveActiveRunId,
 } from "../services/agentAssessmentApi";
 import type {
@@ -81,56 +84,77 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
 
-  const pollTimer = useRef<number | null>(null);
+  const pollGeneration = useRef(0);
+  const listEpoch=useRef(0);
+  const sourceRevision=useRef(0);
+  const runRevision=useRef(0);
+  const [pollStatus, setPollStatus] = useState("");
+  const startingRef = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      if (pollTimer.current) window.clearTimeout(pollTimer.current);
+      ++pollGeneration.current;
+      ++listEpoch.current;
     };
   }, []);
 
   const refreshLists = useCallback(async () => {
+    const epoch=++listEpoch.current;
+    const srcRev=sourceRevision.current, runRev=runRevision.current;
     const [srcList, runList] = await Promise.all([
       agentAssessmentApi.listSources(),
       agentAssessmentApi.listRuns(0),
     ]);
-    if (!mounted.current) return;
-    setSources(srcList);
-    setRuns(runList);
-    if (!selectedSourceId && srcList.length > 0) {
-      const ready = srcList.find((s) => s.status === "READY");
-      if (ready) setSelectedSourceId(ready.id);
+    if (!mounted.current || getSessionIdentity() !== identity || listEpoch.current!==epoch) return;
+    if(srcRev===sourceRevision.current){
+      setSources(srcList);
+      setSelectedSourceId(prev => srcList.some(s => s.id === prev && s.status === "READY")
+        ? prev : srcList.find(s => s.status === "READY")?.id ?? "");
     }
-  }, [selectedSourceId]);
+    setRuns(prev=>{
+      if(runRev===runRevision.current)return runList;
+      const merged=new Map(runList.map(r=>[r.id,r]));
+      for(const run of prev){
+        const listed=merged.get(run.id);
+        if(!listed||Date.parse(run.updatedAt)>=Date.parse(listed.updatedAt))merged.set(run.id,run);
+      }
+      return [...merged.values()].sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt)).slice(0,50);
+    });
+  }, [identity]);
 
-  const fetchAndSchedulePoll = useCallback(
-    async (runId: string) => {
-      if (pollTimer.current) {
-        window.clearTimeout(pollTimer.current);
-        pollTimer.current = null;
-      }
-      try {
-        const view = await agentAssessmentApi.getRun(runId);
-        if (!mounted.current) return;
-        setActiveView(view);
-        saveActiveRunId(identity, runId);
-        setSearchParams({ runId }, { replace: true });
-        if (isAgentRunActive(view.run.state)) {
-          pollTimer.current = window.setTimeout(() => {
-            void fetchAndSchedulePoll(runId);
-          }, 2000);
-        } else {
-          void refreshLists();
-        }
-      } catch (e) {
-        if (!mounted.current) return;
-        setError(e instanceof Error ? e.message : "Gagal memuat status pekerjaan agen.");
-      }
-    },
-    [identity, refreshLists, setSearchParams],
-  );
+  const fetchAndSchedulePoll = useCallback(async (runId: string) => {
+    const generation = ++pollGeneration.current;
+    const current = () => mounted.current && pollGeneration.current === generation &&
+      getSessionIdentity() === identity;
+    if (!current()) return;
+    setActiveView(prev => prev?.run.id === runId ? prev : null);
+    setEditingQuestions(null);
+    setReviewNote("");
+    setPollStatus("Memuat status agen…");
+    saveActiveRunId(identity, runId);
+    setSearchParams({ runId }, { replace: true });
+    try {
+      await pollAgentRun(agentAssessmentApi.getRun, runId, {
+        isCancelled: () => !current(),
+        onUpdate: view => {
+          setActiveView(view);
+          ++runRevision.current;
+          setRuns(prev => prev.some(r => r.id === view.run.id)
+            ? prev.map(r => r.id === view.run.id ? view.run : r) : [view.run, ...prev].slice(0, 50));
+          setPollStatus("");
+        },
+        onRetry: (_, delay) => {
+          setPollStatus("Koneksi terputus. Mencoba lagi dalam " + Math.ceil(delay / 1000) + " detik.");
+        },
+      });
+      if (current()) await refreshLists();
+    } catch (e) {
+      if (!current()) return;
+      setPollStatus(e instanceof Error ? e.message : "Gagal memuat status pekerjaan agen.");
+    }
+  }, [identity, refreshLists, setSearchParams]);
 
   useEffect(() => {
     void refreshLists().catch((e) => {
@@ -153,6 +177,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
     try {
       const created = await agentAssessmentApi.uploadSource(picked);
       if (!mounted.current) return;
+      ++sourceRevision.current;
       setSources((prev) => [created, ...prev.filter((x) => x.id !== created.id)]);
       setSelectedSourceId(created.id);
       setInfo(`Materi "${created.filename}" siap diproses agen.`);
@@ -167,6 +192,8 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
     setError("");
     try {
       await agentAssessmentApi.deleteSource(sourceId);
+      if(!mounted.current||getSessionIdentity()!==identity)return;
+      ++sourceRevision.current;
       setSources((prev) => prev.filter((s) => s.id !== sourceId));
       if (selectedSourceId === sourceId) setSelectedSourceId("");
     } catch (err) {
@@ -178,30 +205,30 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
     e.preventDefault();
     setError("");
     setInfo("");
-    if (!selectedSourceId || !subject.trim() || !topic.trim() || !consent) {
+    if (!sources.some(s => s.id === selectedSourceId && s.status === "READY") || !subject.trim() || !topic.trim() || !consent) {
       setError("Pilih materi, isi mata pelajaran & topik, dan setujui pemrosesan AI.");
       return;
     }
+    if (startingRef.current) return;
+    startingRef.current = true;
     setBusy(true);
     try {
-      const run = await agentAssessmentApi.startRun(
-        {
-          sourceId: selectedSourceId,
-          jenjang: level,
-          mapel: subject.trim(),
-          topik: topic.trim(),
-          jumlahSoal: count,
-          consent,
-        },
-        newRequestId(),
-      );
+      const payload = {
+        sourceId: selectedSourceId, jenjang: level, mapel: subject.trim(),
+        topik: topic.trim(), jumlahSoal: count, consent,
+      };
+      const pending = await pendingAgentStart(identity, payload, newRequestId);
+      if (!mounted.current || getSessionIdentity() !== identity) return;
+      const run = await agentAssessmentApi.startRun(payload, pending.key);
+      clearPendingAgentStart(pending);
       if (!mounted.current) return;
-      setEditingQuestions(null);
-      setReviewNote("");
-      await fetchAndSchedulePoll(run.id);
+      ++runRevision.current;
+      setRuns(prev => [run, ...prev.filter(r => r.id !== run.id)].slice(0, 50));
+      void fetchAndSchedulePoll(run.id);
     } catch (err) {
       if (mounted.current) setError(err instanceof Error ? err.message : "Gagal memulai agen.");
     } finally {
+      startingRef.current = false;
       if (mounted.current) setBusy(false);
     }
   };
@@ -212,7 +239,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
     setError("");
     try {
       await agentAssessmentApi.cancelRun(activeView.run.id);
-      await fetchAndSchedulePoll(activeView.run.id);
+      if (mounted.current) void fetchAndSchedulePoll(activeView.run.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal membatalkan pekerjaan.");
     } finally {
@@ -233,12 +260,14 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
         note: reviewNote.trim() || undefined,
       });
       if (!mounted.current) return;
+      ++runRevision.current;
       setActiveView(updated);
+      setRuns(prev=>prev.map(r=>r.id===updated.run.id?updated.run:r));
       setEditingQuestions(null);
       if (decision === "APPROVE") setInfo("Paket soal disetujui dan siap dijadwalkan di Ujian Privat.");
       if (decision === "REJECT") setInfo("Draf ditolak dan tidak dapat dijadwalkan ke siswa.");
       if (decision === "EDIT") setInfo("Perubahan disimpan sebagai versi baru dan divalidasi ulang.");
-      void refreshLists();
+      await refreshLists().catch(e => { if (mounted.current) setPollStatus(e instanceof Error ? e.message : "Riwayat gagal dimuat."); });
     } catch (err) {
       if (mounted.current) setError(err instanceof Error ? err.message : "Gagal menyimpan tinjauan draf.");
     } finally {
@@ -294,6 +323,14 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
               {error}
             </p>
           )}
+          {pollStatus && (
+            <p role="status" className="rounded-2xl border border-[#B8CFB3] bg-white px-4 py-3 text-xs text-slate-700">
+              {pollStatus} {loadActiveRunId(identity) && <button type="button" className="font-bold underline" disabled={busy} onClick={() => {
+                const id = loadActiveRunId(identity);
+                if (id) void fetchAndSchedulePoll(id);
+              }}>Cek ulang</button>}
+            </p>
+          )}
           {info && (
             <p role="status" className="rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3] px-4 py-3 text-xs sm:text-sm font-semibold text-[#4e634d]">
               {info}
@@ -308,7 +345,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
 
             <div className="rounded-2xl border border-dashed border-[#B8CFB3] bg-[#FEFAF3] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="text-xs text-slate-600">
-                <p className="font-bold text-slate-800">Unggah Materi Privat (PDF / DOCX / TXT, maks 10 MB)</p>
+                <p className="font-bold text-slate-800">Unggah Materi Privat — PDF/DOCX maks. 10 MB; TXT maks. 400 KB / 100.000 karakter</p>
                 <p>Materi hanya dapat diakses oleh akun guru Anda dan tidak masuk dataset publik.</p>
               </div>
               <label className={`${btnPrimary} cursor-pointer shrink-0`}>
@@ -428,7 +465,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
                   </span>
                 </label>
 
-                <button type="submit" disabled={busy || !selectedSourceId} className={btnPrimary}>
+                <button type="submit" disabled={busy || !selectedSourceId || runs.some(r => isAgentRunActive(r.state)) || !!(activeView && isAgentRunActive(activeView.run.state))} className={btnPrimary}>
                   <Play className="w-4 h-4" />
                   <span>{busy ? "Memulai Agen..." : "Mulai Susun Draf"}</span>
                 </button>
@@ -721,6 +758,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
                   <button
                     key={r.id}
                     type="button"
+                    disabled={busy}
                     onClick={() => void fetchAndSchedulePoll(r.id)}
                     className="w-full flex items-center justify-between py-2.5 text-left text-xs hover:bg-[#FEFAF3] px-2 rounded-lg"
                   >

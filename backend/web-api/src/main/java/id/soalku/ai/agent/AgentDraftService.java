@@ -20,7 +20,7 @@ public class AgentDraftService {
     public record ApprovedDraftSummary(UUID draftId, int version, UUID runId, String level, String subject,
                                        String topic, int questionCount, Instant reviewedAt) {}
     public record ApprovedDraftSnapshot(UUID draftId, int version, UUID runId, String level, String subject,
-                                        String topic, List<Question> questions) {}
+                                        String topic, String contentHash, List<Question> questions) {}
 
     private static final TypeReference<List<Question>> QUESTIONS = new TypeReference<>() {};
     private final JdbcTemplate jdbc;
@@ -31,40 +31,48 @@ public class AgentDraftService {
         this.json = json;
     }
 
-    public List<ApprovedDraftSummary> listApproved(long guruId, int page) {
-        if (page < 0 || page > 1000) {
-            throw AgentRunException.bad("INVALID_PAGE", "Halaman tidak valid.");
-        }
-        return jdbc.query("""
-            SELECT d.id, d.version, d.run_id, r.target_json::text AS target_json,
-                   jsonb_array_length(d.content) AS question_count, d.reviewed_at
-            FROM agent_draft d
-            JOIN agent_run r ON r.id = d.run_id AND r.guru_id = d.guru_id
-            WHERE d.guru_id = ?
-              AND d.status = 'APPROVED'
-              AND r.state = 'APPROVED'
-              AND r.current_version = d.version
-            ORDER BY d.reviewed_at DESC, d.id
-            LIMIT 50 OFFSET ?
-            """, (rs, rowNum) -> {
-            Target target = decode(rs.getString("target_json"), new TypeReference<Target>() {});
-            OffsetDateTime reviewed = rs.getObject("reviewed_at", OffsetDateTime.class);
-            return new ApprovedDraftSummary(
-                rs.getObject("id", UUID.class),
-                rs.getInt("version"),
-                rs.getObject("run_id", UUID.class),
-                target.level(),
-                target.subject(),
-                target.topic(),
-                rs.getInt("question_count"),
-                reviewed == null ? null : reviewed.toInstant()
-            );
-        }, guruId, page * 50L);
+    private static final String APPROVED_ROWS = """
+        SELECT d.id, d.version, d.run_id, r.target_json::text AS target_json,
+               jsonb_array_length(d.content) AS question_count, d.reviewed_at
+        FROM agent_draft d
+        JOIN agent_run r ON r.id = d.run_id AND r.guru_id = d.guru_id
+        WHERE d.guru_id = ? AND d.status = 'APPROVED'
+          AND r.state = 'APPROVED' AND r.current_version = d.version
+        """;
+
+    private ApprovedDraftSummary summary(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
+        Target target = decode(rs.getString("target_json"), new TypeReference<Target>() {});
+        OffsetDateTime reviewed = rs.getObject("reviewed_at", OffsetDateTime.class);
+        return new ApprovedDraftSummary(rs.getObject("id", UUID.class), rs.getInt("version"),
+            rs.getObject("run_id", UUID.class), target.level(), target.subject(), target.topic(),
+            rs.getInt("question_count"), reviewed == null ? null : reviewed.toInstant());
     }
 
+    public List<ApprovedDraftSummary> listApproved(long guruId, int page) {
+        if (page < 0 || page > 1000) throw AgentRunException.bad("INVALID_PAGE", "Halaman tidak valid.");
+        return jdbc.query(APPROVED_ROWS + " ORDER BY d.reviewed_at DESC, d.id LIMIT 50 OFFSET ?", this::summary, guruId, page * 50L);
+    }
+
+    public ApprovedDraftSummary getApproved(long guruId, UUID draftId, int version) {
+        if (version < 1 || version > 100) throw AgentRunException.bad("INVALID_DRAFT", "Versi draf tidak valid.");
+        return jdbc.query(APPROVED_ROWS + " AND d.id = ? AND d.version = ?", this::summary,
+            guruId, draftId, version).stream().findFirst().orElseThrow(AgentRunException::missing);
+    }
+
+    @org.springframework.transaction.annotation.Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public ApprovedDraftSnapshot loadApprovedSnapshot(long guruId, UUID draftId, int version) {
         if (draftId == null || version < 1) {
             throw AgentRunException.bad("INVALID_DRAFT", "ID draf dan versi agen wajib diisi.");
+        }
+        // Schedule and review serialize on the same run row. Take the lock before
+        // reading the current draft (a new statement sees any committed review).
+        if (jdbc.query("""
+            SELECT r.id FROM agent_run r
+            JOIN agent_draft d ON d.run_id = r.id AND d.guru_id = r.guru_id
+            WHERE d.id = ? AND d.version = ? AND d.guru_id = ?
+            FOR UPDATE OF r
+            """, (rs, n) -> rs.getObject(1, UUID.class), draftId, version, guruId).isEmpty()) {
+            throw AgentRunException.missing();
         }
         record Row(UUID runId, String runState, Integer currentVersion, String draftStatus,
                    String contentHash, String targetJson, String contentJson) {}
@@ -94,7 +102,7 @@ public class AgentDraftService {
             throw AgentRunException.conflict("DRAFT_INVALID", "Integritas hash draf agen tidak valid.");
         }
         Target target = decode(row.targetJson(), new TypeReference<Target>() {});
-        return new ApprovedDraftSnapshot(draftId, version, row.runId(), target.level(), target.subject(), target.topic(), questions);
+        return new ApprovedDraftSnapshot(draftId, version, row.runId(), target.level(), target.subject(), target.topic(), computedHash, questions);
     }
 
     private String encode(Object value) {

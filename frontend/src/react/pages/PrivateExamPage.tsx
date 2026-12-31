@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronDown } from "lucide-react";
-import { apiFetch, getSessionIdentity } from "../services/apiClient";
+import { ApiError, apiFetch, getSessionIdentity } from "../services/apiClient";
 import { agentAssessmentApi } from "../services/agentAssessmentApi";
 import type { ApprovedAgentDraftSummary } from "../types/agentAssessment";
 import { useAuth } from "../context/AuthContext";
@@ -99,6 +99,45 @@ function PrivateExamSession({identity}: {identity: string}) {
   const [questionSourceMode,setQuestionSourceMode]=useState<"MANUAL"|"AGENT">(initialAgentId&&initialAgentVer?"AGENT":"MANUAL");
   const [approvedAgentDrafts,setApprovedAgentDrafts]=useState<ApprovedAgentDraftSummary[]>([]);
   const [selectedAgentDraftKey,setSelectedAgentDraftKey]=useState(initialAgentId&&initialAgentVer?`${initialAgentId}:${initialAgentVer}`:"");
+  const [chosenAgentDraft,setChosenAgentDraft]=useState<ApprovedAgentDraftSummary|null>(null);
+  const [agentPage,setAgentPage]=useState(0);
+  const [agentListError,setAgentListError]=useState("");
+  const [agentLoading,setAgentLoading]=useState(false);
+  const selectionEpoch=useRef(0);
+  const chosenRef=useRef<ApprovedAgentDraftSummary|null>(null);
+  const agentListEpoch=useRef(0);
+  const applyAgentDraft=(chosen:ApprovedAgentDraftSummary|null)=>{
+    ++selectionEpoch.current;
+    chosenRef.current=chosen;
+    setChosenAgentDraft(chosen);
+    setSelectedAgentDraftKey(chosen?`${chosen.draftId}:${chosen.version}`:"");
+    if(chosen){setLevel(chosen.level);setSubject(chosen.subject);setTopic(chosen.topic);}
+  };
+  const loadApproved=async(p:number)=>{
+    if(!current())return;
+    const epoch=++agentListEpoch.current;
+    const valid=()=>current()&&agentListEpoch.current===epoch;
+    const selected=chosenRef.current;
+    const selection=selectionEpoch.current;
+    setAgentLoading(true);setAgentListError("");
+    try{
+      const items=await agentAssessmentApi.listApprovedDrafts(p);
+      if(!valid())return;
+      setApprovedAgentDrafts(items);setAgentPage(p);
+      if(selected&&selectionEpoch.current===selection){
+        try {
+          await agentAssessmentApi.getApprovedDraft(selected.draftId,selected.version);
+        } catch(e) {
+          if(!valid()||selectionEpoch.current!==selection)return;
+          if(e instanceof ApiError&&e.status===404){
+            applyAgentDraft(null);
+            setAgentListError("Paket pilihan sudah tidak disetujui. Pilih versi yang masih berlaku.");
+          }else throw e;
+        }
+      }
+    }catch(e){if(valid())setAgentListError(e instanceof Error?e.message:"Paket agen gagal dimuat.");}
+    finally{if(valid())setAgentLoading(false);}
+  };
   const bankEndpoint="/api/mentor/ujian-privat/bank";
 
   const questionPayload=()=>questions.map((q,i)=>({
@@ -116,14 +155,15 @@ function PrivateExamSession({identity}: {identity: string}) {
     setBanks([]);setBankQuestions([]);setSelectedBank(null);setScoreExam(null);setScores([]);setQuestions([newQuestion()]);setParticipants([]);setTargetStudents([]);setTargetClass("");setFile(null);
     if(teacher){
       void readBanks(0);
-      void agentAssessmentApi.listApprovedDrafts(0).then(items=>{
-        if(!current())return;
-        setApprovedAgentDrafts(items);
-        if(selectedAgentDraftKey){
-          const matched=items.find(d=>`${d.draftId}:${d.version}`===selectedAgentDraftKey);
-          if(matched){setLevel(matched.level);setSubject(matched.subject);setTopic(matched.topic);}
-        }
-      }).catch(()=>{ /* agent feature optional when disabled */ });
+      void loadApproved(0);
+      if(initialAgentId&&initialAgentVer){
+        const selection=++selectionEpoch.current;
+        void agentAssessmentApi.getApprovedDraft(initialAgentId,Number(initialAgentVer)).then(chosen=>{
+          if(current()&&selectionEpoch.current===selection)applyAgentDraft(chosen);
+        }).catch(e=>{
+          if(current()&&selectionEpoch.current===selection){applyAgentDraft(null);setAgentListError(e instanceof Error?e.message:"Paket agen tidak lagi disetujui.");}
+        });
+      }
     }
   },[teacher,user?.id]);
   useEffect(()=>{setParticipants([]);setTargetClass("");setTargetStudents([]);},[level,subject,topic,target]);
@@ -263,8 +303,9 @@ function PrivateExamSession({identity}: {identity: string}) {
     let agentDraftId:string|undefined;
     let agentDraftVersion:number|undefined;
     if(questionSourceMode==="AGENT"){
-      const chosen=approvedAgentDrafts.find(d=>`${d.draftId}:${d.version}`===selectedAgentDraftKey);
+      const chosen=chosenAgentDraft;
       if(!chosen){setMessage("Pilih paket Agentic AI berstatus APPROVED terlebih dahulu.");return;}
+      if(level!==chosen.level||subject!==chosen.subject||topic!==chosen.topic){setMessage("Pilih ulang paket agar target ujian sesuai.");return;}
       agentDraftId=chosen.draftId;
       agentDraftVersion=chosen.version;
     }
@@ -295,6 +336,7 @@ function PrivateExamSession({identity}: {identity: string}) {
       if(current())await read(0);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : "Gagal membuat ujian.");
+      if(questionSourceMode==="AGENT"&&e instanceof ApiError&&(e.status===404||e.code==="DRAFT_NOT_APPROVED"))void loadApproved(agentPage);
     } finally {
       setBusy(false);
     }
@@ -356,10 +398,10 @@ function PrivateExamSession({identity}: {identity: string}) {
             >
               <h2 className="font-bold text-xl text-slate-900">Buat Ujian / Tugas</h2>
               <div className="flex flex-wrap gap-2">
-                <button type="button" onClick={()=>setQuestionSourceMode("MANUAL")} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${questionSourceMode==="MANUAL"?"bg-[#60795e] text-white border-[#60795e]":"bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"}`}>
+                <button type="button" disabled={busy} onClick={()=>{++selectionEpoch.current;setQuestionSourceMode("MANUAL");}} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${questionSourceMode==="MANUAL"?"bg-[#60795e] text-white border-[#60795e]":"bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"}`}>
                   Soal Manual / Bank Privat
                 </button>
-                <button type="button" onClick={()=>setQuestionSourceMode("AGENT")} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${questionSourceMode==="AGENT"?"bg-[#60795e] text-white border-[#60795e]":"bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"}`}>
+                <button type="button" disabled={busy||!!editingBank} onClick={()=>{setQuestionSourceMode("AGENT");applyAgentDraft(chosenAgentDraft);}} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${questionSourceMode==="AGENT"?"bg-[#60795e] text-white border-[#60795e]":"bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"}`}>
                   Paket Agentic AI (APPROVED)
                 </button>
               </div>
@@ -370,14 +412,17 @@ function PrivateExamSession({identity}: {identity: string}) {
                     <select
                       className={selectClass + " mt-1"}
                       value={selectedAgentDraftKey}
+                      disabled={busy||agentLoading}
                       onChange={e=>{
                         const val=e.target.value;
-                        setSelectedAgentDraftKey(val);
-                        const chosen=approvedAgentDrafts.find(d=>`${d.draftId}:${d.version}`===val);
-                        if(chosen){setLevel(chosen.level);setSubject(chosen.subject);setTopic(chosen.topic);}
+                        const chosen=approvedAgentDrafts.find(d=>`${d.draftId}:${d.version}`===val) ??
+                          (chosenAgentDraft && `${chosenAgentDraft.draftId}:${chosenAgentDraft.version}`===val ? chosenAgentDraft : null);
+                        applyAgentDraft(chosen);
                       }}
                     >
                       <option value="">-- Pilih paket APPROVED --</option>
+                      {chosenAgentDraft && !approvedAgentDrafts.some(d=>d.draftId===chosenAgentDraft.draftId&&d.version===chosenAgentDraft.version) &&
+                        <option value={selectedAgentDraftKey}>{chosenAgentDraft.level} • {chosenAgentDraft.subject} — {chosenAgentDraft.topic} (v{chosenAgentDraft.version})</option>}
                       {approvedAgentDrafts.map(d=>(
                         <option key={`${d.draftId}:${d.version}`} value={`${d.draftId}:${d.version}`}>
                           {d.level} • {d.subject} — {d.topic} (v{d.version}, {d.questionCount} soal)
@@ -385,6 +430,14 @@ function PrivateExamSession({identity}: {identity: string}) {
                       ))}
                     </select>
                   </label>
+                  <div className="flex items-center gap-2 text-xs">
+                    <button type="button" className={btn} disabled={!agentPage||agentLoading||busy} onClick={()=>void loadApproved(agentPage-1)}>Sebelumnya</button>
+                    <span>Hal. {agentPage+1}</span>
+                    <button type="button" className={btn} disabled={approvedAgentDrafts.length<50||agentLoading||busy} onClick={()=>void loadApproved(agentPage+1)}>Berikutnya</button>
+                    <button type="button" className="underline" disabled={agentLoading||busy} onClick={()=>void loadApproved(agentPage)}>Muat ulang</button>
+                  </div>
+                  {agentListError && <p role="alert" className="text-xs text-rose-700">{agentListError}</p>}
+                  {!agentLoading&&!agentListError&&!approvedAgentDrafts.length&&!chosenAgentDraft&&<p className="text-xs text-slate-600">Belum ada paket yang disetujui pada halaman ini.</p>}
                   <p className="text-xs text-slate-600">
                     Hanya paket berstatus APPROVED yang tampil. Soal diambil langsung dari snapshot server terverifikasi. <Link to="/mentor/agent" className="font-bold text-[#60795e] underline">Kelola draf di Asisten Agen AI</Link>.
                   </p>
@@ -406,7 +459,7 @@ function PrivateExamSession({identity}: {identity: string}) {
                 <label className="block text-xs sm:text-sm font-semibold text-slate-700">
                   Jenjang
                   <div className="relative mt-1">
-                    <select className={selectClass} value={level} onChange={(e) => setLevel(e.target.value)}>
+                    <select className={selectClass} value={level} disabled={questionSourceMode==="AGENT"} onChange={(e) => setLevel(e.target.value)}>
                       {["SD", "SMP", "SMA"].map((l) => (
                         <option key={l}>{l}</option>
                       ))}
@@ -416,11 +469,11 @@ function PrivateExamSession({identity}: {identity: string}) {
                 </label>
                 <label className="block text-xs sm:text-sm font-semibold text-slate-700">
                   Mata pelajaran
-                  <input className={inputClass} required maxLength={150} value={subject} onChange={(e) => setSubject(e.target.value)} />
+                  <input className={inputClass} required maxLength={150} readOnly={questionSourceMode==="AGENT"} value={subject} onChange={(e) => setSubject(e.target.value)} />
                 </label>
                 <label className="block text-xs sm:text-sm font-semibold text-slate-700">
                   Bab / topik
-                  <input className={inputClass} required maxLength={255} value={topic} onChange={(e) => setTopic(e.target.value)} />
+                  <input className={inputClass} required maxLength={255} readOnly={questionSourceMode==="AGENT"} value={topic} onChange={(e) => setTopic(e.target.value)} />
                 </label>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -447,6 +500,7 @@ function PrivateExamSession({identity}: {identity: string}) {
                   {target==="class"?<select className={selectClass} required value={targetClass} onChange={e=>setTargetClass(e.target.value)}><option value="">Pilih kelas</option>{[...new Set(participants.map(p=>p.kelas))].map(c=><option key={c}>{c}</option>)}</select>:
                   <div className="max-h-52 overflow-auto">{participants.filter((p,i,a)=>a.findIndex(v=>v.id===p.id)===i).map(p=><label key={p.id} className="block text-sm"><input type="checkbox" checked={targetStudents.includes(p.id)} disabled={!targetStudents.includes(p.id)&&targetStudents.length>=200} onChange={e=>setTargetStudents(old=>e.target.checked?[...old,p.id]:old.filter(id=>id!==p.id))}/> {p.nama} · {p.kelas}</label>)}</div>}</>}
               </section>
+              {questionSourceMode==="MANUAL" && <>
               <section className="rounded-xl border border-[#B8CFB3] p-3 space-y-2">
                 <h3 className="font-bold">Bank soal privat</h3>
                 <p className="text-xs">Simpan draf sebagai bank tanpa jadwal, atau pilih soal dari bank milik Anda. Jangan gunakan ulang kunci yang telah dirilis kepada peserta.</p>
@@ -464,6 +518,7 @@ function PrivateExamSession({identity}: {identity: string}) {
                 <label className="block text-sm">Jumlah soal <input type="number" min={1} max={20} value={count} onChange={e=>setCount(Number(e.target.value))}/></label>
                 <button type="button" className={btn} disabled={busy||!file||count<1||count>20} onClick={()=>void generateFromFile()}>Buat soal dengan AI</button>
               </section>
+              </>}
               {questionSourceMode==="MANUAL" && questions.map((q, i) => (
                 <fieldset key={i} className="border border-[#B8CFB3] rounded-2xl p-4 space-y-3 bg-[#FEFAF3]/60">
                   <legend className="font-bold text-sm text-[#60795e] px-2">Soal {i + 1}</legend>
@@ -526,7 +581,7 @@ function PrivateExamSession({identity}: {identity: string}) {
                     <button type="button" className={btn} disabled={busy||!title.trim()||!subject.trim()||!topic.trim()||questions.some(q=>!q.prompt.trim()||q.options.some(o=>!o.trim()))} onClick={()=>void saveBank()}>{editingBank?"Simpan perubahan bank":"Simpan ke bank privat"}</button>
                   </>
                 )}
-                <button className={btn} disabled={busy||!!editingBank}>
+                <button className={btn} disabled={busy||!!editingBank||(questionSourceMode==="AGENT"&&!chosenAgentDraft)}>
                   Simpan ujian
                 </button>
               </div>

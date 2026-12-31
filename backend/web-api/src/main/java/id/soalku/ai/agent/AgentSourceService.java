@@ -53,7 +53,7 @@ class AgentSourceService implements AgentDocumentTools.SourceStore {
     }
     /** Direct browser upload to the same private Supabase bucket avoids proxy payload/time limits. */
     SourceReservation reserveCloud(long owner,SourceUploadRequest request){
-        if(!storage.provider().equals("SUPABASE"))throw AgentRunException.unavailable();
+        if(!storage.provider().equals("SUPABASE"))throw AgentRunException.conflict("DIRECT_UPLOAD_UNSUPPORTED","Penyimpanan lokal mendukung unggahan kecil melalui API.");
         if(request==null||request.filename()==null||request.filename().isBlank()||request.filename().length()>255
                 ||!request.filename().matches("[^/\\\\\\p{Cntrl}]+")||request.sizeBytes()==null||request.sizeBytes()<1
                 ||request.sizeBytes()>DocumentExtractor.MAX_BYTES||request.sha256()==null||!request.sha256().matches("[a-f0-9]{64}"))

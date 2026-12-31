@@ -29,6 +29,7 @@ export async function uploadSourceFile(file:File,reserve:(meta:{name:string;size
   checkSession();
   return {id:reservation.id,name:file.name,size:file.size};
 }
+export function validateUploadUrl(url:string):URL {return privateUrl(url,"upload");}
 export function validateDownloadUrl(url:string):string {return privateUrl(url,"download").toString();}
 
 export async function readStoredDocument(source:SourceFile,link:()=>Promise<{url:string}>,checkSession:()=>void,send:typeof fetch=fetch):Promise<File> {

@@ -31,9 +31,15 @@ class AgentRunRepositoryIT {
         var ds=new DriverManagerDataSource(url+(url.contains("?")?"&":"?")+"currentSchema="+schema,user,password);
         jdbc=new JdbcTemplate(ds);repo=new AgentRunRepository(jdbc,new DataSourceTransactionManager(ds),new ObjectMapper());
         jdbc.update("INSERT INTO pengguna(id,nama,email,password_hash,role) VALUES(91,'A','a-agent@example.test','fixture','MENTOR'),(92,'B','b-agent@example.test','fixture','MENTOR')");
-        var migrate=Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration")
-                .configuration(Map.of("flyway.postgresql.transactional.lock","false")).load();
-        assertEquals(1,migrate.migrate().migrationsExecuted);assertEquals(0,migrate.migrate().migrationsExecuted);
+        // Exercise both upgrade boundaries explicitly; V18 adds exam provenance to V17.
+        var v17=Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration")
+                .configuration(Map.of("flyway.postgresql.transactional.lock","false")).target("17").load();
+        assertEquals(1,v17.migrate().migrationsExecuted);
+        var v18=Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration")
+                .configuration(Map.of("flyway.postgresql.transactional.lock","false")).target("18").load();
+        assertEquals(1,v18.migrate().migrationsExecuted);
+        assertEquals("18",v18.info().current().getVersion().getVersion());
+        assertEquals(0,v18.migrate().migrationsExecuted);
         assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM pengguna WHERE id IN (91,92)",Integer.class));
         var bytes="Klorofil menyerap cahaya.".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         source=repo.reserveSource(91,"notes.txt","TEXT",bytes.length,AgentRunRepository.hash(bytes),0,"DB",bytes).info().id();
