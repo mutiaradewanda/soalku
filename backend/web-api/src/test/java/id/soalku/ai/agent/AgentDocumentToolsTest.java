@@ -62,6 +62,26 @@ class AgentDocumentToolsTest {
         assertEquals("Apa fungsi klorofil?",questions.getFirst().text());
         assertTrue(AgentToolRegistry.validate(ctx.target(),sections,questions).isEmpty());
     }
+    @Test void realLargeTextPdfUsesLocalEvenForFirstOcrRequest() throws Exception {
+        byte[] file;
+        try(var doc=org.apache.pdfbox.Loader.loadPDF(pdf(1,true)); var output=new ByteArrayOutputStream()) {
+            // Embed an inert, uncompressed stream to exceed the OCR byte cap without removing the text.
+            var padding=new org.apache.pdfbox.pdmodel.common.PDStream(doc);
+            try(var stream=padding.createOutputStream()) { stream.write(new byte[4*1024*1024]); }
+            doc.getDocumentCatalog().getCOSObject().setItem(org.apache.pdfbox.cos.COSName.getPDFName("QAStream"),padding);
+            doc.save(output);file=output.toByteArray();
+        }
+        assertTrue(file.length>3*1024*1024 && file.length<10*1024*1024);
+        var source=new Source("source-1",7,"large-text.pdf",file.length,1,sha256(file));
+        var tools=new AgentDocumentTools(new DocumentExtractor(),store(source,file),
+                client((u,k,b,t)->{throw new AssertionError("Readable PDF must not be sent to Gemini OCR");}),(c,d,s,r)->{});
+        var session=new AgentToolRegistry(tools).open(AgentOrchestratorTest.context(),2);
+        session.execute(AgentOrchestratorTest.call("read_source",Map.of("sourceId","source-1")),TIME);
+        var result=session.execute(AgentOrchestratorTest.call("extract_text",Map.of("sourceId","source-1","mode","OCR")),TIME);
+        assertEquals("LOCAL",result.path("mode").asText());
+        assertEquals("TEXT_AVAILABLE",result.path("quality").asText());
+    }
+
     @Test void ocrCannotSendPdfOverPageLimitEvenIfMetadataIsFalse() throws Exception {
         byte[] file=pdf(31,false); Source source=new Source("source-1",7,"material.pdf",file.length,1,sha256(file));
         AtomicInteger calls=new AtomicInteger();

@@ -346,6 +346,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
             <div className="rounded-2xl border border-dashed border-[#B8CFB3] bg-[#FEFAF3] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="text-xs text-slate-600">
                 <p className="font-bold text-slate-800">Unggah Materi Privat — PDF/DOCX maks. 10 MB; TXT maks. 400 KB / 100.000 karakter</p>
+                <p>PDF scan tanpa teks: OCR maksimal 3 MB dan 30 halaman.</p>
                 <p>Materi hanya dapat diakses oleh akun guru Anda dan tidak masuk dataset publik.</p>
               </div>
               <label className={`${btnPrimary} cursor-pointer shrink-0`}>
@@ -515,7 +516,9 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
 
               {activeView.run.errorCode && (
                 <p className="text-xs font-semibold text-rose-700">
-                  Kode kendala: {activeView.run.errorCode}
+                  {activeView.run.errorCode === "OCR_LIMIT"
+                    ? "PDF scan melewati batas OCR atau format tidak mendukung OCR. Gunakan PDF berbasis teks, perkecil/pisahkan PDF scan (maks. 3 MB dan 30 halaman), atau unggah TXT/DOCX. (OCR_LIMIT)"
+                    : `Kode kendala: ${activeView.run.errorCode}`}
                 </p>
               )}
 

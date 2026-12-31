@@ -29,7 +29,7 @@ public final class AgentToolRegistry {
     public List<JsonNode> declarations() {
         return List.of(
                 declare("read_source","Read metadata of the run's teacher-owned source.", Map.of("sourceId", field("STRING"))),
-                declare("extract_text","Extract local text; if empty, use bounded OCR for PDF.",Map.of("sourceId",field("STRING"),"mode",Map.of("type","STRING","enum",List.of("LOCAL","OCR")))),
+                declare("extract_text","Request LOCAL first. OCR is permitted only when local extraction is empty and the PDF is eligible. The result reports the actual mode.",Map.of("sourceId",field("STRING"),"mode",Map.of("type","STRING","enum",List.of("LOCAL","OCR")))),
                 declare("generate_draft","Generate questions from the current extraction with exactly the run target count.",Map.of("extractionId",field("STRING"),"target",field("INTEGER"))),
                 declare("validate_draft","Check structure and exact source quotes; not an academic guarantee.",Map.of("draftId",field("STRING"))),
                 declare("revise_draft","Revise the current draft using validation issue IDs.",Map.of("draftId",field("STRING"),"issueIds",Map.of("type","ARRAY","items",field("STRING")))),
@@ -49,6 +49,7 @@ public final class AgentToolRegistry {
         private String extractionMode;
         private final List<ValidatedVersion> versions=new ArrayList<>();
         private List<Section> sections = List.of();
+        private List<Section> localSections;
         private Draft draft;
         private List<Issue> issues;
         private Draft saved;
@@ -92,18 +93,26 @@ public final class AgentToolRegistry {
                     if(!filename.endsWith(".pdf")&&!filename.endsWith(".docx")&&!filename.endsWith(".txt")) throw fail("SOURCE_FORMAT");
                     if(source!=null && !source.equals(found)) throw fail("SOURCE_CHANGED");
                     source=found;
-                    yield value(Map.of("sourceId",source.id(),"format",filename.endsWith(".pdf")?"PDF":filename.endsWith(".docx")?"DOCX":"TEXT","bytes",source.bytes(),"pages",source.pages()));
+                    yield value(Map.of("sourceId",source.id(),"format",filename.endsWith(".pdf")?"PDF":filename.endsWith(".docx")?"DOCX":"TEXT","bytes",source.bytes(),"pages",source.pages(),"ocrEligible",ocrEligible(source)));
                 }
                 case "extract_text" -> {
                     if(source==null || draft!=null) throw fail("INVALID_STATE");
-                    boolean ocr=string(a,"mode").equals("OCR");
-                    if(ocr && (!source.filename().toLowerCase(Locale.ROOT).endsWith(".pdf") || source.bytes()>3L*1024*1024 || source.pages()<1 || source.pages()>30))
-                        throw fail("OCR_LIMIT");
-                    var extracted=ocr?ports.extractOcr(context,source,remaining):ports.extractLocal(context,source,remaining);
-                    sections=checkedSections(extracted);
+                    // Model tool selection must never bypass the local-first privacy and OCR policy.
+                    long started=System.nanoTime();
+                    if(localSections==null) localSections=checkedSections(ports.extractLocal(context,source,remaining));
+                    boolean ocr=string(a,"mode").equals("OCR") && localSections.isEmpty();
+                    if(ocr) {
+                        if(!ocrEligible(source)) throw fail("OCR_LIMIT");
+                        Duration budget=remaining.minusNanos(System.nanoTime()-started);
+                        if(budget.isZero() || budget.isNegative()) throw fail("DEADLINE");
+                        sections=checkedSections(ports.extractOcr(context,source,budget));
+                    } else {
+                        sections=localSections;
+                    }
                     extractionId=UUID.randomUUID();
                     extractionMode=ocr?"OCR":"LOCAL";
-                    yield value(Map.of("extractionId",extractionId.toString(),"sections",sections.size(),"quality",sections.isEmpty()?"EMPTY_TEXT":"TEXT_AVAILABLE"));
+                    yield value(Map.of("extractionId",extractionId.toString(),"sections",sections.size(),"mode",extractionMode,
+                            "quality",sections.isEmpty()?"EMPTY_TEXT":"TEXT_AVAILABLE","ocrEligible",ocrEligible(source)));
                 }
                 case "generate_draft" -> {
                     if(extractionId==null || !extractionId.equals(uuid(a,"extractionId")) || sections.isEmpty() || draft!=null) throw fail("INVALID_STATE");
@@ -145,6 +154,10 @@ public final class AgentToolRegistry {
         private void current(JsonNode a) {
             if(draft==null || !draft.id().equals(uuid(a,"draftId"))) throw fail("INVALID_STATE");
         }
+    }
+    private static boolean ocrEligible(Source source) {
+        return source.filename().toLowerCase(Locale.ROOT).endsWith(".pdf") && source.bytes()<=3L*1024*1024
+                && source.pages()>=1 && source.pages()<=30;
     }
     private static List<Section> checkedSections(List<Section> sections) {
         if(sections==null || sections.size()>MAX_SECTIONS) throw fail("EXTRACTION_LIMIT");

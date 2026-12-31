@@ -26,12 +26,15 @@ class AgentOrchestratorTest {
     static final class Fixture implements AgentToolRegistry.Ports {
         boolean scanned, revisionStaysInvalid;
         String checksum="a".repeat(64);
-        int saved, ocr, generated, revised;
+        int saved, local, ocr, generated, revised;
+        long bytes = 100;
+        String savedMode;
         long owner = 7;
         List<Question> questions = List.of(new Question("Apa fungsi klorofil?", List.of("Menyerap cahaya","Menghasilkan suara","Menyerap garam","Menghasilkan batu","Menghasilkan pasir"), 0,
                 "Klorofil menyerap cahaya.", "section-1", "Klorofil menyerap cahaya", TARGET.level(), TARGET.subject(), TARGET.topic()));
-        @Override public Source readSource(RunContext c, Duration remaining) { return new Source(SOURCE, owner, "materi.pdf", 100, 1, checksum); }
+        @Override public Source readSource(RunContext c, Duration remaining) { return new Source(SOURCE, owner, "materi.pdf", bytes, 1, checksum); }
         @Override public List<Section> extractLocal(RunContext c, Source s, Duration remaining) {
+            local++;
             return scanned ? List.of() : List.of(new Section("section-1","Halaman 1","Klorofil menyerap cahaya."));
         }
         @Override public List<Section> extractOcr(RunContext c, Source s, Duration remaining) {
@@ -46,6 +49,7 @@ class AgentOrchestratorTest {
                     "Klorofil menyerap cahaya.", "section-1", "Klorofil menyerap cahaya", TARGET.level(), TARGET.subject(), TARGET.topic()));
         }
         @Override public void savePending(RunContext c, Draft draft, Evidence evidence, Duration remaining) {
+            savedMode=evidence.mode();
             assertEquals(7, c.ownerId()); assertTrue(evidence.versions().getLast().issues().isEmpty());
             assertEquals(draft.version(),evidence.versions().size());assertEquals("section-1",evidence.sections().getFirst().id()); saved++;
         }
@@ -78,7 +82,41 @@ class AgentOrchestratorTest {
             assertEquals(State.WAITING_REVIEW,result.state());
             assertEquals(scanned?6:5,result.steps().size());
             assertEquals(scanned?1:0,f.ocr);
+            assertEquals(1,f.local);
+            assertEquals(scanned?"OCR":"LOCAL",f.savedMode);
             assertEquals(1,f.generated); assertEquals(1,f.saved);
+        }
+    }
+    @Test void firstOcrRequestUsesLocalTextEvenForLargePdfAndPersistsActualMode() {
+        var f=new Fixture(); f.bytes=4_700_631;
+        var session=new AgentToolRegistry(f).open(context(),2);
+        var time=Duration.ofSeconds(2);
+        var meta=session.execute(call("read_source",Map.of("sourceId",SOURCE)),time);
+        assertFalse(meta.path("ocrEligible").asBoolean());
+        var extracted=session.execute(call("extract_text",Map.of("sourceId",SOURCE,"mode","OCR")),time);
+        assertEquals("TEXT_AVAILABLE",extracted.path("quality").asText());
+        assertEquals("LOCAL",extracted.path("mode").asText());
+        var draft=session.execute(call("generate_draft",Map.of("extractionId",extracted.path("extractionId").asText(),"target",1)),time);
+        var id=draft.path("draftId").asText();
+        assertTrue(session.execute(call("validate_draft",Map.of("draftId",id)),time).path("valid").asBoolean());
+        session.execute(call("save_pending",Map.of("draftId",id,"version",1)),time);
+        assertEquals(1,f.local);assertEquals(0,f.ocr);assertEquals("LOCAL",f.savedMode);
+    }
+    @Test void firstOcrRequestForScanStillHonorsLimitsAndChecksLocalOnce() {
+        for(boolean large:List.of(false,true)) {
+            var f=new Fixture(); f.scanned=true;f.bytes=large?4_700_631:100;
+            var session=new AgentToolRegistry(f).open(context(),2);
+            var time=Duration.ofSeconds(2);
+            session.execute(call("read_source",Map.of("sourceId",SOURCE)),time);
+            var ocr=call("extract_text",Map.of("sourceId",SOURCE,"mode","OCR"));
+            if(large) {
+                assertEquals("OCR_LIMIT",assertThrows(AgentFailure.class,()->session.execute(ocr,time)).code());
+            } else {
+                var extracted=session.execute(ocr,time);
+                assertEquals("OCR",extracted.path("mode").asText());
+                assertEquals("TEXT_AVAILABLE",extracted.path("quality").asText());
+            }
+            assertEquals(1,f.local);assertEquals(large?0:1,f.ocr);
         }
     }
     @Test void unauthorizedSourceCannotBeExtracted() {
