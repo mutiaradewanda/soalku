@@ -10,7 +10,7 @@ import id.soalku.core.QuestionGenerationException;
 import static id.soalku.core.QuestionGenerationException.Reason.*;
 
 /** Bound memory while receiving the body, rather than checking after allocation. */
-final class BoundedResponseBody implements HttpResponse.BodySubscriber<byte[]> {
+public final class BoundedResponseBody implements HttpResponse.BodySubscriber<byte[]> {
     private final CompletableFuture<byte[]> result=new CompletableFuture<>();
     private final ByteArrayOutputStream buffer=new ByteArrayOutputStream();
     private Flow.Subscription subscription;

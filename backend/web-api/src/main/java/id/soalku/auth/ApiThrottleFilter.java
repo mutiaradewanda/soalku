@@ -35,6 +35,9 @@ final class ApiThrottleFilter extends OncePerRequestFilter {
         else if(path.matches("/api/siswa/modul/[^/]+/source/upload-url")) {
             if(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken auth){key="source-upload:"+auth.getName();max=10;}
         }
+        else if(path.startsWith("/api/mentor/agent/")) {
+            if(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken auth){key="agent:"+auth.getName();max=12;}
+        }
         else if(path.equals("/api/ai/extract-materi")||path.equals("/api/mentor/soal/generate")||path.equals("/api/mentor/soal/ocr")||path.equals("/api/mentor/soal/revise")||path.matches("/api/materi/[^/]+/generate")) {
             if(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken auth){key="ai:"+auth.getName();max=config.getAiPerAccountMinute();}
         }

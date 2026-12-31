@@ -48,6 +48,33 @@ public class MaterialStorage implements HealthIndicator {
         }
     }
 
+    public String signedAgentUpload(String path) throws IOException {
+        if(remote==null)throw new IOException("Supabase Storage not configured");
+        return remote.signAgentUpload(path);
+    }
+    /** Delete only the exact owner-reserved agent object, after DB fencing and signed URL expiry. */
+    public void deleteAgentSource(long owner,UUID source,String kind,String provider) throws IOException {
+        if(owner<=0||source==null||!Set.of("PDF","DOCX").contains(kind))throw new IOException("Invalid agent source");
+        String key="agent/"+owner+"/"+source+"/original."+kind.toLowerCase(Locale.ROOT);
+        if(provider.equals("SUPABASE")){if(remote==null)throw new IOException("Supabase Storage not configured");remote.delete(key);return;}
+        if(!provider.equals("LOCAL"))throw new IOException("Unknown provider");
+        Path path=root.resolve(key).normalize(), current=root;
+        for(var segment:root.relativize(path)){current=current.resolve(segment);if(Files.isSymbolicLink(current))throw new IOException("Symlink rejected");}
+        Files.deleteIfExists(path);
+        // Remove only the known, now-empty directory, never recursively.
+        if(Files.isDirectory(path.getParent()))Files.deleteIfExists(path.getParent());
+    }
+
+    /** Only server-reserved teacher source IDs; no browser-supplied path or upsert. */
+    public void publishAgentSource(long owner,UUID source,String kind,byte[] bytes) {
+        if(owner<=0 || source==null || !Set.of("PDF","DOCX").contains(kind) || bytes==null || bytes.length<1 || bytes.length>10*1024*1024)
+            throw new IllegalArgumentException("Invalid agent source");
+        String directory="agent/"+owner+"/"+source;
+        var staged=stage(Map.of("original."+kind.toLowerCase(Locale.ROOT),bytes));
+        try { publish(staged,directory); }
+        finally { discard(staged); }
+    }
+
     record Staged(Path directory, Map<String,byte[]> files) { }
     record Published(Path directory, Set<String> files, boolean created) { }
 

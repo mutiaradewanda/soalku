@@ -68,6 +68,18 @@ final class SupabaseObjectStorage {
             return json.path("id").asText().equals(config.bucket()) && json.path("public").isBoolean() && !json.path("public").asBoolean();
         } catch(IOException|RuntimeException failure) { return false; }
     }
+    String signAgentUpload(String path) throws IOException {
+        validate(path);
+        if(!path.startsWith("agent/"))throw new IOException("Not an agent source");
+        var reply=request("GET","bucket/"+config.bucket(),null,null,MAX_RESPONSE,System.nanoTime()+REQUEST_NANOS);
+        if(reply.status()!=200)throw new IOException("Private bucket unavailable");
+        var bucket=new ObjectMapper().readTree(reply.body());
+        var limit=bucket.path("file_size_limit");
+        if(!config.bucket().equals(bucket.path("id").asText())||!bucket.path("public").isBoolean()||bucket.path("public").asBoolean()
+                ||!limit.isIntegralNumber()||!limit.canConvertToLong()||limit.asLong()<1||limit.asLong()>MAX_ASSET)
+            throw new IOException("Agent signed upload requires a private bucket with at most 25 MB file limit");
+        return sign(path,true);
+    }
     String sign(String path,boolean upload) throws IOException {
         validate(path);
         if(!healthy()) throw new IOException("Private bucket unavailable");
@@ -104,7 +116,7 @@ final class SupabaseObjectStorage {
         return exchange.request(method,URI.create(config.supabaseUrl()+"/storage/v1/"+endpoint),Map.copyOf(headers),body,cap,deadline);
     }
     static void validate(String path) throws IOException {
-        if(path==null||!path.matches("(materi/[1-9][0-9]*/[a-f0-9]{64}/(original\\.(pdf|docx)|images/section-[1-9][0-9]*-image-[1-9][0-9]*\\.png)|workspace/[1-9][0-9]*/[1-9][0-9]*/[a-f0-9-]{36}/original\\.(pdf|docx))"))
+        if(path==null||!path.matches("(materi/[1-9][0-9]*/[a-f0-9]{64}/(original\\.(pdf|docx)|images/section-[1-9][0-9]*-image-[1-9][0-9]*\\.png)|workspace/[1-9][0-9]*/[1-9][0-9]*/[a-f0-9-]{36}/original\\.(pdf|docx)|agent/[1-9][0-9]*/[a-f0-9-]{36}/original\\.(pdf|docx))"))
             throw new IOException("Invalid private material object path");
     }
     static String mime(String path) {

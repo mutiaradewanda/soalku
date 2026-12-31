@@ -18,13 +18,14 @@ class SupabaseObjectStorageTest {
         final List<String> requests=new ArrayList<>();
         boolean fail;
         boolean publicBucket;
+        int bucketLimit=26214400;
         @Override public SupabaseObjectStorage.Reply request(String method,URI uri,Map<String,String> headers,byte[] body,int cap,long deadline) throws IOException {
             assertEquals("sb_secret_fixture",headers.get("apikey"));
             assertFalse(headers.containsKey("Authorization"));
             String url=uri.toString();requests.add(method+" "+url);
             if(fail) throw new IOException("fixture offline");
             if(url.endsWith("/storage/v1/bucket/materi-private"))
-                return new SupabaseObjectStorage.Reply(200,("{\"id\":\"materi-private\",\"public\":"+publicBucket+"}").getBytes());
+                return new SupabaseObjectStorage.Reply(200,("{\"id\":\"materi-private\",\"public\":"+publicBucket+",\"file_size_limit\":"+bucketLimit+"}").getBytes());
             if(url.contains("/object/upload/sign/")||url.contains("/object/sign/")) {
                 boolean upload=url.contains("/upload/sign/");
                 String relative=uri.getPath().substring("/storage/v1".length())+"?token=fixture";
@@ -98,5 +99,28 @@ class SupabaseObjectStorageTest {
         assertThrows(IllegalArgumentException.class,()->new StorageProperties(root,"SUPABASE","https://exampleproject.supabase.co","materi-private",""));
         assertThrows(IllegalArgumentException.class,()->new StorageProperties(root,"SUPABASE","https://evil.example","materi-private","sb_secret_fixture"));
         assertThrows(IllegalArgumentException.class,()->new StorageProperties(root,"SUPABASE","https://exampleproject.supabase.co","materi-private","sb_publishable_fixture"));
+    }
+
+    @Test void agentSignedUploadRequiresPrivateBoundedBucket() throws Exception {
+        var fixture=new StorageFixture();var remote=remote(fixture);
+        String path="agent/7/"+UUID.randomUUID()+"/original.pdf";
+        assertEquals(BASE+"upload/sign/materi-private/"+path+"?token=fixture",remote.signAgentUpload(path));
+        fixture.bucketLimit=26214401;
+        assertThrows(IOException.class,()->remote.signAgentUpload(path));
+        fixture.bucketLimit=26214400;fixture.publicBucket=true;
+        assertThrows(IOException.class,()->remote.signAgentUpload(path));
+        assertThrows(IOException.class,()->remote.signAgentUpload(DIR+"/original.pdf"));
+    }
+    @Test void agentSourceUsesPrivateImmutableTeacherPath() throws Exception {
+        var fixture=new StorageFixture();
+        var storage=new MaterialStorage(new StorageProperties(root,"SUPABASE","https://exampleproject.supabase.co","materi-private","sb_secret_fixture"),remote(fixture));
+        var id=UUID.randomUUID();String path="agent/7/"+id+"/original.pdf";
+        storage.publishAgentSource(7,id,"PDF",new byte[]{10,20});
+        storage.publishAgentSource(7,id,"PDF",new byte[]{10,20});
+        assertArrayEquals(new byte[]{10,20},storage.read("SUPABASE",path,2));
+        assertThrows(MaterialFailure.class,()->storage.publishAgentSource(7,id,"PDF",new byte[]{99,20}));
+        assertThrows(IllegalArgumentException.class,()->storage.publishAgentSource(7,id,"../PDF",new byte[]{1}));
+        assertThrows(IOException.class,()->storage.read("SUPABASE","agent/7/../original.pdf",2));
+        assertArrayEquals(new byte[]{10,20},fixture.objects.get(path));
     }
 }
