@@ -87,3 +87,44 @@
     transform: none !important;
   }
 }
+
+.private-exam-print-report {
+  display: none;
+}
+
+@media print {
+  body:has(> .private-exam-print-report) > :not(.private-exam-print-report) {
+    display: none !important;
+  }
+  body:has(> .private-exam-print-report) {
+    background: white !important;
+    color: black !important;
+  }
+  .private-exam-print-report {
+    display: block !important;
+    font: 11pt sans-serif;
+    padding: 8mm;
+    overflow-wrap: anywhere;
+  }
+  .private-exam-print-report h1 {
+    font-size: 16pt;
+    font-weight: bold;
+    margin-bottom: 12pt;
+  }
+  .private-exam-print-report table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .private-exam-print-report th,
+  .private-exam-print-report td {
+    border: 1px solid #888;
+    padding: 6pt;
+    text-align: left;
+  }
+  .private-exam-print-report thead {
+    display: table-header-group;
+  }
+  .private-exam-print-report tr {
+    break-inside: avoid;
+  }
+}

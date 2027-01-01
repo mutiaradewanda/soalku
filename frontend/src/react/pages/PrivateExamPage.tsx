@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronDown } from "lucide-react";
 import { ApiError, apiFetch, getSessionIdentity } from "../services/apiClient";
@@ -285,18 +286,10 @@ function PrivateExamSession({identity}: {identity: string}) {
   };
   const printScores=()=>{
     if(!current()||!scoreExam)return;
-    const report=window.open("","_blank");
-    if(!report){setMessage("Izinkan pop-up untuk mencetak laporan.");return;}
-    const doc=report.document;
-    doc.title="Nilai "+scoreExam.judul;
-    const style=doc.createElement("style");style.textContent="body{font:14px sans-serif;padding:24px} table{border-collapse:collapse;width:100%} th,td{padding:8px;border:1px solid #aaa;text-align:left} thead{display:table-header-group}";doc.head.append(style);
-    const heading=doc.createElement("h1");heading.textContent=doc.title;doc.body.append(heading);
-    const table=doc.createElement("table"),head=table.createTHead().insertRow();
-    for(const text of ["Nama","Benar / total","Nilai","Status"]){const cell=doc.createElement("th");cell.textContent=text;head.append(cell);}
-    const body=table.createTBody();
-    for(const s of scores){const row=body.insertRow();for(const value of [s.nama,s.totalSoal!==null?s.totalBenar+" / "+s.totalSoal:"—",s.totalSoal&&s.totalBenar!==null?String(Math.round(s.totalBenar/s.totalSoal*100)):"—",scoreStatus(s)])row.insertCell().textContent=value;}
-    doc.body.append(table);report.focus();report.print();
+    window.print();
   };
+
+  const scoreTable=()=> <table className="w-full text-sm"><thead><tr><th>Nama</th><th>Benar / total</th><th>Nilai</th><th>Status</th></tr></thead><tbody>{scores.map(s=><tr key={s.id}><td>{s.nama}</td><td>{s.totalSoal!==null?s.totalBenar+" / "+s.totalSoal:"—"}</td><td>{s.totalSoal&&s.totalBenar!==null?Math.round(s.totalBenar/s.totalSoal*100):"—"}</td><td>{scoreStatus(s)}</td></tr>)}</tbody></table>;
 
   const read = async (p: number) => {
     if(!current())return;
@@ -624,10 +617,16 @@ function PrivateExamSession({identity}: {identity: string}) {
           {teacher&&scoreExam&&<section className="rounded-2xl bg-white border border-[#B8CFB3] p-4 space-y-3">
             <h2 className="font-bold">Nilai: {scoreExam.judul}</h2>
             <p className="text-xs text-slate-600">Peserta berdasarkan tiket aktif yang sesuai sebelum penutupan dan seluruh siswa yang pernah memulai ujian.</p>
-            <div className="overflow-auto"><table className="w-full text-sm"><thead><tr><th>Nama</th><th>Benar / total</th><th>Nilai</th><th>Status</th></tr></thead><tbody>{scores.map(s=><tr key={s.id}><td>{s.nama}</td><td>{s.totalSoal!==null?s.totalBenar+" / "+s.totalSoal:"—"}</td><td>{s.totalSoal&&s.totalBenar!==null?Math.round(s.totalBenar/s.totalSoal*100):"—"}</td><td>{scoreStatus(s)}</td></tr>)}</tbody></table></div>
+            <div className="overflow-auto">{scoreTable()}</div>
             {!scores.length&&<p className="text-sm">Belum ada peserta yang memenuhi target.</p>}
             <div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy} onClick={()=>void exportExcel(scoreExam)}>Unduh Excel (.xlsx)</button><button type="button" className={btn} onClick={printScores}>Cetak / Simpan PDF</button><button type="button" className={btn} onClick={()=>setScoreExam(null)}>Tutup</button></div>
           </section>}
+          {teacher&&scoreExam&&current()&&createPortal(
+            <section className="private-exam-print-report">
+              <h1>Nilai: {scoreExam.judul}</h1>
+              {scoreTable()}
+              {!scores.length&&<p>Belum ada peserta yang memenuhi target.</p>}
+            </section>, document.body)}
           <section className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="font-bold text-xl text-slate-900">Daftar Ujian</h2>
