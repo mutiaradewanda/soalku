@@ -9,6 +9,7 @@ import { workspaceApi } from "../services/workspaceApi";
 import { workspaceErrorMessage } from "../services/workspaceIntegrity";
 import { getSessionIdentity, apiFetch } from "../services/apiClient";
 import { newRequestId } from "../services/sessionId";
+import { clearQuizPosition, quizPositionKey } from "../services/quizPosition";
 import { answersFromServer, clearDrafts, flushDrafts, pendingAnswers, queueDraft, timedCbtApi, type TimedCbt } from "../services/timedCbtApi";
 
 interface QuizContextType {
@@ -53,7 +54,10 @@ function secondsLeft(session: SesiLatihan) {
 function fromTimedServer(data: TimedCbt, ownerId: string): SesiLatihan {
   const { id, tingkat, mapel, subjek, daftarSoal } = data;
   const owner = { ownerId, syncId: id };
-  if (data.selesaiAt) clearDrafts(owner);
+  if (data.selesaiAt) {
+    clearDrafts(owner);
+    clearQuizPosition(quizPositionKey(owner));
+  }
   const jawabanMap = answersFromServer(daftarSoal, data.jawaban, data.selesaiAt ? {} : pendingAnswers(owner));
   const started = Date.parse(data.mulaiAt);
   const deadline = data.berakhirAt ? Date.parse(data.berakhirAt) : undefined;

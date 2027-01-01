@@ -21,6 +21,7 @@ import {
   AlertOctagon,
 } from "lucide-react";
 import { useQuiz } from "../context/QuizContext";
+import { useQuizPosition } from "../context/useQuizPosition";
 import { useAuth } from "../context/AuthContext";
 import { DigestiveDiagram } from "../components/DigestiveDiagram";
 import { getToken } from "../services/apiClient";
@@ -33,7 +34,7 @@ export const QuizPage: React.FC = () => {
   const { currentSession, answerQuestion, toggleRaguRagu, decrementTimer, finishSession,
     isRestoringSession, draftError, syncDraft } = useQuiz();
 
-  const [currentIndex, setCurrentIndex] = useState<number>(0);
+  const { currentIndex, goToQuestion } = useQuizPosition(currentSession);
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
@@ -290,7 +291,7 @@ export const QuizPage: React.FC = () => {
         answerQuestion(currentSoal.id, opsiIndex);
       } else if (key === "ENTER") {
         if (currentIndex < currentSession.daftarSoal.length - 1) {
-          setCurrentIndex((prev) => prev + 1);
+          goToQuestion(currentIndex + 1);
         } else {
           setShowConfirmModal(true);
         }
@@ -299,7 +300,7 @@ export const QuizPage: React.FC = () => {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentIndex, currentSession, answerQuestion, showFullscreenWarning, showViolationModal]);
+  }, [currentIndex, currentSession, answerQuestion, showFullscreenWarning, showViolationModal, goToQuestion]);
 
   if (!currentSession) return isRestoringSession ? <p role="status">Memuat sesi CBT…</p> : null;
 
@@ -486,7 +487,7 @@ export const QuizPage: React.FC = () => {
             {/* Navigasi Soal Bawah */}
             <div className="flex items-center justify-between gap-2.5 pt-4 border-t border-[#B8CFB3]/60">
               <button
-                onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
+                onClick={() => goToQuestion(currentIndex - 1)}
                 disabled={currentIndex === 0}
                 className="min-h-11 px-3.5 sm:px-4 py-2.5 rounded-xl bg-white border border-[#B8CFB3] hover:bg-[#FEFAF3] disabled:opacity-40 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm whitespace-nowrap"
               >
@@ -497,7 +498,7 @@ export const QuizPage: React.FC = () => {
 
               {currentIndex < totalSoal - 1 ? (
                 <button
-                  onClick={() => setCurrentIndex((prev) => prev + 1)}
+                  onClick={() => goToQuestion(currentIndex + 1)}
                   className="min-h-11 flex-1 sm:flex-none px-4 sm:px-5 py-2.5 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-[#84A282]/20 transition whitespace-nowrap"
                 >
                   <span>Simpan &amp; Lanjut</span>
@@ -560,7 +561,7 @@ export const QuizPage: React.FC = () => {
                 return (
                   <button
                     key={soal.id}
-                    onClick={() => setCurrentIndex(idx)}
+                    onClick={() => goToQuestion(idx)}
                     className={`h-11 rounded-xl border text-xs font-bold transition-all relative flex items-center justify-center ${btnStyle} ${
                       isCurrent ? "ring-2 ring-[#84A282] ring-offset-2 ring-offset-white scale-105" : ""
                     }`}
