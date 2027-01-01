@@ -8,6 +8,7 @@ import { useAuth } from "../context/AuthContext";
 import { useQuiz } from "../context/QuizContext";
 import { extractDocumentText, generateExamQuestionsFromNotes, ocrPrivatePdf } from "../services/aiExtractionService";
 import { newRequestId } from "../services/sessionId";
+import { newManualQuestion, resizeManualQuestions, type ManualQuestion as Draft } from "../services/privateExamDraft";
 
 type Exam = {
   id: string;
@@ -32,8 +33,6 @@ type BankQuestion = {pertanyaan:string; opsi:{label:string;teks:string}[];kunciJ
 type Participant = {id:string;nama:string;kelas:string};
 type Score = {id:string;nama:string;totalSoal:number|null;totalBenar:number|null;selesaiAt:string|null;status?:"SELESAI"|"BELUM_MULAI"|"MENGERJAKAN"|"TIDAK_HADIR"|"MENUNGGU_PENILAIAN"};
 const scoreStatus=(s:Score)=>({SELESAI:"Selesai",BELUM_MULAI:"Belum mulai",MENGERJAKAN:"Mengerjakan",TIDAK_HADIR:"Tidak hadir",MENUNGGU_PENILAIAN:"Menunggu penilaian"}[s.status??(s.selesaiAt?"SELESAI":"MENGERJAKAN")]);
-type Draft = { prompt: string; options: string[]; correct: number; explanation: string };
-const newQuestion = (): Draft => ({ prompt: "", options: ["", "", "", ""], correct: 0, explanation: "" });
 
 const doodleStyle: React.CSSProperties = {
   backgroundColor: "#FDFBF7",
@@ -70,13 +69,15 @@ function PrivateExamSession({identity}: {identity: string}) {
   const [message, setMessage] = useState("");
   const [draftId, setDraftId] = useState(newRequestId);
   const [title, setTitle] = useState("");
-  const [level, setLevel] = useState("SMA");
+  const initialLevel = user?.role === "guru" && user.jenjang !== "SEMUA" ? user.jenjang : "SMA";
+  const [level, setLevel] = useState<string>(initialLevel);
   const [subject, setSubject] = useState("");
   const [topic, setTopic] = useState("");
   const [opens, setOpens] = useState("");
   const [closes, setCloses] = useState("");
   const [minutes, setMinutes] = useState(15);
-  const [questions, setQuestions] = useState<Draft[]>([newQuestion()]);
+  const [questions, setQuestions] = useState<Draft[]>(() => [newManualQuestion(initialLevel)]);
+  const manualContext = useRef({level: String(initialLevel), subject: "", topic: ""});
   const [banks,setBanks]=useState<BankSummary[]>([]);
   const [bankPage,setBankPage]=useState(0);
   const [bankQuestions,setBankQuestions]=useState<BankQuestion[]>([]);
@@ -106,6 +107,32 @@ function PrivateExamSession({identity}: {identity: string}) {
   const selectionEpoch=useRef(0);
   const chosenRef=useRef<ApprovedAgentDraftSummary|null>(null);
   const agentListEpoch=useRef(0);
+  const changeManualLevel = (next: string): boolean => {
+    if (next === level) return true;
+    const adjusted = resizeManualQuestions(questions, next);
+    if (!adjusted) {
+      setMessage("Jenjang tidak diubah. Kosongkan opsi tambahan dan pilih kunci yang sesuai sebelum mengurangi jumlah opsi.");
+      return false;
+    }
+    setQuestions(adjusted);
+    setLevel(next);
+    setMessage("");
+    return true;
+  };
+  const switchToManual = () => {
+    ++selectionEpoch.current;
+    if (questionSourceMode === "AGENT") {
+      setLevel(manualContext.current.level);
+      setSubject(manualContext.current.subject);
+      setTopic(manualContext.current.topic);
+    }
+    setQuestionSourceMode("MANUAL");
+  };
+  const switchToAgent = () => {
+    if (questionSourceMode === "MANUAL") manualContext.current = {level,subject,topic};
+    setQuestionSourceMode("AGENT");
+    applyAgentDraft(chosenAgentDraft);
+  };
   const applyAgentDraft=(chosen:ApprovedAgentDraftSummary|null)=>{
     ++selectionEpoch.current;
     chosenRef.current=chosen;
@@ -152,7 +179,7 @@ function PrivateExamSession({identity}: {identity: string}) {
     catch(e){setMessage(e instanceof Error?e.message:"Bank soal tidak dapat dimuat.");}
   };
   useEffect(()=>{
-    setBanks([]);setBankQuestions([]);setSelectedBank(null);setScoreExam(null);setScores([]);setQuestions([newQuestion()]);setParticipants([]);setTargetStudents([]);setTargetClass("");setFile(null);
+    setBanks([]);setBankQuestions([]);setSelectedBank(null);setScoreExam(null);setScores([]);setQuestions([newManualQuestion(initialLevel)]);setParticipants([]);setTargetStudents([]);setTargetClass("");setFile(null);
     if(teacher){
       void readBanks(0);
       void loadApproved(0);
@@ -331,7 +358,7 @@ function PrivateExamSession({identity}: {identity: string}) {
       });
       setDraftId(newRequestId());
       setTitle("");
-      setQuestions([newQuestion()]);
+      setQuestions([newManualQuestion(questionSourceMode === "AGENT" ? manualContext.current.level : level)]);
       setMessage("Ujian tersimpan. Hanya siswa yang memenuhi aturan tiket dan target peserta yang dapat melihat jadwalnya.");
       if(current())await read(0);
     } catch (e) {
@@ -398,10 +425,10 @@ function PrivateExamSession({identity}: {identity: string}) {
             >
               <h2 className="font-bold text-xl text-slate-900">Buat Ujian / Tugas</h2>
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={busy} onClick={()=>{++selectionEpoch.current;setQuestionSourceMode("MANUAL");}} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${questionSourceMode==="MANUAL"?"bg-[#60795e] text-white border-[#60795e]":"bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"}`}>
+                <button type="button" disabled={busy} onClick={switchToManual} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${questionSourceMode==="MANUAL"?"bg-[#60795e] text-white border-[#60795e]":"bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"}`}>
                   Soal Manual / Bank Privat
                 </button>
-                <button type="button" disabled={busy||!!editingBank} onClick={()=>{setQuestionSourceMode("AGENT");applyAgentDraft(chosenAgentDraft);}} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${questionSourceMode==="AGENT"?"bg-[#60795e] text-white border-[#60795e]":"bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"}`}>
+                <button type="button" disabled={busy||!!editingBank} onClick={switchToAgent} className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${questionSourceMode==="AGENT"?"bg-[#60795e] text-white border-[#60795e]":"bg-[#FEFAF3] text-slate-700 border-[#B8CFB3]"}`}>
                   Paket Agentic AI (APPROVED)
                 </button>
               </div>
@@ -459,7 +486,7 @@ function PrivateExamSession({identity}: {identity: string}) {
                 <label className="block text-xs sm:text-sm font-semibold text-slate-700">
                   Jenjang
                   <div className="relative mt-1">
-                    <select className={selectClass} value={level} disabled={questionSourceMode==="AGENT"} onChange={(e) => setLevel(e.target.value)}>
+                    <select className={selectClass} value={level} disabled={questionSourceMode==="AGENT"} onChange={(e) => changeManualLevel(e.target.value)}>
                       {["SD", "SMP", "SMA"].map((l) => (
                         <option key={l}>{l}</option>
                       ))}
@@ -507,7 +534,7 @@ function PrivateExamSession({identity}: {identity: string}) {
                 {banks.map(b=><button key={b.id} type="button" className="block text-sm text-[#60795e] underline" disabled={busy||!!editingBank} onClick={()=>void openBank(b)}>{b.judul} · {b.tingkat} · {b.mapel} · {b.topik} ({b.jumlahSoal})</button>)}
                 <div className="flex gap-2"><button type="button" className={btn} disabled={!bankPage||busy} onClick={()=>void readBanks(bankPage-1)}>Sebelumnya</button><button type="button" className={btn} disabled={banks.length<50||busy} onClick={()=>void readBanks(bankPage+1)}>Berikutnya</button></div>
                 {editingBank&&<p role="status" className="text-sm font-bold">Mode edit bank. <button type="button" className="underline" disabled={busy} onClick={()=>setEditingBank(null)}>Batalkan mode edit</button></p>}
-                {selectedBank&&<div className="space-y-2"><div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy||!!editingBank} onClick={editBank}>Edit bank</button><button type="button" className="rounded-xl border border-rose-300 px-3 py-2 text-rose-700 text-sm" disabled={busy||!!editingBank} onClick={()=>void deleteBank()}>Hapus bank</button></div><button type="button" className={btn} onClick={()=>{setLevel(selectedBank.tingkat);setSubject(selectedBank.mapel);setTopic(selectedBank.topik);}}>Gunakan topik bank {selectedBank.judul}</button>
+                {selectedBank&&<div className="space-y-2"><div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy||!!editingBank} onClick={editBank}>Edit bank</button><button type="button" className="rounded-xl border border-rose-300 px-3 py-2 text-rose-700 text-sm" disabled={busy||!!editingBank} onClick={()=>void deleteBank()}>Hapus bank</button></div><button type="button" className={btn} onClick={()=>{if(changeManualLevel(selectedBank.tingkat)){setSubject(selectedBank.mapel);setTopic(selectedBank.topik);}}}>Gunakan topik bank {selectedBank.judul}</button>
                   {bankQuestions.map((q,i)=><div className="flex items-start justify-between gap-2 text-sm" key={i}><span>{q.pertanyaan}</span><button type="button" className={btn} disabled={questions.some(v=>v.prompt.trim().toLowerCase()===q.pertanyaan.trim().toLowerCase())} onClick={()=>addBankQuestion(q)}>Pilih</button></div>)}</div>}
               </section>
               <section className="rounded-xl border border-[#B8CFB3] p-3 space-y-2">
@@ -574,7 +601,7 @@ function PrivateExamSession({identity}: {identity: string}) {
                       type="button"
                       className="border border-[#B8CFB3] bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 rounded-xl px-4 py-2 text-xs sm:text-sm font-bold text-[#60795e] transition"
                       disabled={questions.length >= 50}
-                      onClick={() => setQuestions((p) => [...p, newQuestion()])}
+                      onClick={() => setQuestions((p) => [...p, newManualQuestion(level)])}
                     >
                       Tambah soal
                     </button>

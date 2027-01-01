@@ -4,6 +4,7 @@ import { ArrowLeft, Camera, ChevronDown, Trash2, User } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { authApi, type BackendProfile } from "../services/authApi";
 import { workspaceErrorMessage } from "../services/workspaceIntegrity";
+import { emailVerificationStatusText } from "../services/emailVerificationStatus";
 import {
   getLegacyProfileAvatar,
   removeLegacyProfileAvatar,
@@ -53,12 +54,13 @@ export function ProfilePage() {
   const [changing, setChanging] = useState(false);
 
   const [emailStatus,setEmailStatus] = useState<{enabled:boolean;verified:boolean}|null>(null);
+  const [emailStatusFailed,setEmailStatusFailed] = useState(false);
   const [verificationCode,setVerificationCode] = useState("");
   const [verificationMessage,setVerificationMessage] = useState("");
   const [verifying,setVerifying] = useState(false);
   useEffect(() => {
-    let active=true;setEmailStatus(null);setVerificationCode("");setVerificationMessage("");
-    if(user) void authApi.emailVerificationStatus().then(value=>{if(active)setEmailStatus(value);}).catch(()=>{});
+    let active=true;setEmailStatus(null);setEmailStatusFailed(false);setVerificationCode("");setVerificationMessage("");
+    if(user) void authApi.emailVerificationStatus().then(value=>{if(active)setEmailStatus(value);}).catch(()=>{if(active)setEmailStatusFailed(true);});
     return ()=>{active=false;};
   },[user?.id]);
   if (!user) return null;
@@ -285,7 +287,7 @@ export function ProfilePage() {
 
           <section className="rounded-3xl bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] p-6 space-y-4 shadow-md">
             <h2 className="text-xl font-bold text-slate-900">Email pemulihan</h2>
-            <p className="text-sm text-slate-600">{emailStatus?.verified?"Email telah diverifikasi.":emailStatus?.enabled?"Verifikasi email untuk mengaktifkan pemulihan password.":"Verifikasi email belum tersedia."}</p>
+            <p role="status" className="text-sm text-slate-600">{emailVerificationStatusText(emailStatus,emailStatusFailed)}</p>
             {emailStatus?.enabled&&!emailStatus.verified&&<>
               <button type="button" disabled={verifying} className="rounded-xl border border-[#B8CFB3] px-4 py-2 text-sm font-bold" onClick={async()=>{
                 setVerifying(true);setVerificationMessage("");
