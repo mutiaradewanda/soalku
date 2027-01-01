@@ -90,7 +90,19 @@ class AgentDocumentToolsTest {
         assertEquals("OCR_LIMIT",error.code()); assertEquals(0,calls.get());
     }
     @Test void localEmptyPdfThenOcrReturnsVerifiedPageReferences() throws Exception {
-        byte[] file=pdf(1,false); Source source=new Source("source-1",7,"material.pdf",file.length,1,sha256(file));
+        byte[] file;
+        try(var doc=new PDDocument();var output=new ByteArrayOutputStream()) {
+            var page=new PDPage();doc.addPage(page);
+            var image=new java.awt.image.BufferedImage(3300,3500,java.awt.image.BufferedImage.TYPE_BYTE_GRAY);
+            var g=image.createGraphics();
+            try {g.setColor(java.awt.Color.WHITE);g.fillRect(0,0,3300,3500);g.setColor(java.awt.Color.BLACK);g.drawString("Klorofil menyerap cahaya.",100,100);}
+            finally {g.dispose();}
+            var jpeg=org.apache.pdfbox.pdmodel.graphics.image.JPEGFactory.createFromImage(doc,image);
+            try(var stream=new PDPageContentStream(doc,page)){stream.drawImage(jpeg,0,0,600,790);}
+            doc.save(output);file=output.toByteArray();
+        }
+        assertTrue(file.length<3*1024*1024);
+        Source source=new Source("source-1",7,"material.pdf",file.length,1,sha256(file));
         var tools=new AgentDocumentTools(new DocumentExtractor(),store(source,file),client((u,k,b,t)->{
             try {
                 var request=JSON.readTree(b);
@@ -101,6 +113,8 @@ class AgentDocumentToolsTest {
         }),(c,d,s,r)->{});
         var ctx=AgentOrchestratorTest.context();
         assertTrue(tools.extractLocal(ctx,source,TIME).isEmpty());
+        var noConsent=new RunContext(ctx.runId(),ctx.ownerId(),ctx.sourceId(),ctx.target(),false);
+        assertEquals("OCR_CONSENT_REQUIRED",assertThrows(AgentFailure.class,()->tools.extractOcr(noConsent,source,TIME)).code());
         var extracted=tools.extractOcr(ctx,source,TIME);
         assertEquals("page-1",extracted.getFirst().id()); assertEquals("Klorofil menyerap cahaya.",extracted.getFirst().text());
     }

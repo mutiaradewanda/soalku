@@ -125,7 +125,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
               <p className="mt-6 text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed">
                 SoalKu secara otomatis mendeteksi topik kelemahan belajar siswa SD, SMP,
                 dan SMA, menyajikan soal berjenjang presisi, serta membantu guru
-                membuat bank soal instan melalui kecerdasan buatan.
+                menyusun draf penilaian melalui agen AI yang menjalankan alat dan menunggu validasi guru.
               </p>
 
               <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-4">
@@ -276,13 +276,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
                   Portal Guru
                 </h3>
                 <p className="text-sm text-slate-600 leading-relaxed mb-6">
-                  Kelola bank soal secara efisien, review soal yang di-generate
-                  AI otomatis, dan pantau perkembangan siswa.
+                  Agen penilaian memilih alat ekstraksi, penyusunan, validasi dan revisi. Guru meninjau draf sebelum soal dipakai dalam ujian privat.
                 </p>
                 <ul className="space-y-2.5 text-sm text-slate-600 mb-8 font-medium">
                   <li className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#84A282]"></span>
-                    Review Antrean Bank Soal
+                    Trace alat & tinjauan draf agen
                   </li>
                   <li className="flex items-center gap-2">
                     <span className="w-1.5 h-1.5 rounded-full bg-[#84A282]"></span>
@@ -342,11 +341,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
 
             <div className="p-6 rounded-3xl bg-white border border-[#B8CFB3] hover:border-[#84A282] transition-colors shadow-sm">
               <h4 className="font-bold text-slate-900 text-base mb-3">
-                Ringkas Dokumen
+                Agen Penilaian Berbantuan AI
               </h4>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Upload bahan ajar PDF atau DOCX, lalu AI mengekstraksi inti
-                materi dan menghasilkan butir soal otomatis.
+                Guru mengunggah materi privat, agen menjalankan alat berdasarkan kebutuhan, lalu guru menyetujui atau merevisi draf sebelum publikasi.
               </p>
             </div>
 

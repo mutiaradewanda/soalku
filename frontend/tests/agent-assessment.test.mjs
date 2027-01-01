@@ -235,6 +235,8 @@ test("start retry reuses one key for same intent across reload until accepted",a
     assert.equal(a.key,b.key);
     assert.notEqual((await pendingAgentStart("teacher-b",input,generate)).key,a.key);
     assert.notEqual((await pendingAgentStart("teacher-a",{...input,jumlahSoal:6},generate)).key,a.key);
+    assert.notEqual((await pendingAgentStart("teacher-a",{...input,ocrConsent:true},generate)).key,a.key);
+    assert.equal((await pendingAgentStart("teacher-a",{...input,ocrConsent:false},generate)).key,a.key);
     clearPendingAgentStart(a);
     assert.notEqual((await pendingAgentStart("teacher-a",input,generate)).key,a.key);
   } finally { delete globalThis.sessionStorage; }

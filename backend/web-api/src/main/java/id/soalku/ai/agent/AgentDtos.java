@@ -15,7 +15,8 @@ public final class AgentDtos {
         }
         @Override public String toString() { return "Target[redacted]"; }
     }
-    public record RunContext(UUID runId, long ownerId, String sourceId, Target target) {
+    public record RunContext(UUID runId, long ownerId, String sourceId, Target target, boolean ocrConsent) {
+        public RunContext(UUID runId,long ownerId,String sourceId,Target target) {this(runId,ownerId,sourceId,target,false);}
         public RunContext {
             Objects.requireNonNull(runId); Objects.requireNonNull(target);
             if (ownerId <= 0 || sourceId == null || !sourceId.matches("[A-Za-z0-9_-]{1,80}"))
@@ -75,7 +76,9 @@ public final class AgentDtos {
     public interface AgentModel {
         Turn next(List<JsonNode> conversation, List<JsonNode> declarations, Duration remaining);
     }
-    public record Step(int ordinal, String tool, String outcome, long durationMillis) {}
+    public record Step(int ordinal, String tool, String outcome, long durationMillis,String detail) {
+        public Step(int ordinal,String tool,String outcome,long durationMillis){this(ordinal,tool,outcome,durationMillis,null);}
+    }
     public record Result(State state, String code, List<Step> steps, Draft draft) {
         public Result { steps = List.copyOf(steps); }
     }

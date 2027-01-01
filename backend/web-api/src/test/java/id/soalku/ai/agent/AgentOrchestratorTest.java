@@ -13,7 +13,7 @@ class AgentOrchestratorTest {
     static final ObjectMapper JSON = new ObjectMapper();
     static final String SOURCE = "source-1";
     static final Target TARGET = new Target("SMA", "Biologi", "Fotosintesis", 1);
-    static RunContext context() { return new RunContext(UUID.randomUUID(), 7L, SOURCE, TARGET); }
+    static RunContext context() { return new RunContext(UUID.randomUUID(), 7L, SOURCE, TARGET,true); }
 
     static JsonNode obj(Object value) { return JSON.valueToTree(value); }
     static ToolCall call(String name, Map<String,Object> args) { return new ToolCall(null, name, obj(args)); }
@@ -26,7 +26,7 @@ class AgentOrchestratorTest {
     static final class Fixture implements AgentToolRegistry.Ports {
         boolean scanned, revisionStaysInvalid;
         String checksum="a".repeat(64);
-        int saved, local, ocr, generated, revised;
+        int saved, local, ocr, generated, revised, generationFailures;
         long bytes = 100;
         String savedMode;
         long owner = 7;
@@ -41,7 +41,7 @@ class AgentOrchestratorTest {
             ocr++;
             return List.of(new Section("section-1","Halaman 1","Klorofil menyerap cahaya."));
         }
-        @Override public List<Question> generate(RunContext c, List<Section> sections, Duration remaining) { generated++; return questions; }
+        @Override public List<Question> generate(RunContext c, List<Section> sections, Duration remaining) { generated++; if(generationFailures-->0)throw new AgentFailure("MODEL_UNAVAILABLE",true); return questions; }
         @Override public List<Question> revise(RunContext c, List<Section> sections, Draft d, List<Issue> issues, Duration remaining) {
             revised++;
             if(revisionStaysInvalid) return questions;
@@ -157,6 +157,27 @@ class AgentOrchestratorTest {
         assertEquals("MODEL_INVALID",a.run(context(),()->false).code()); assertEquals(1,calls.get());
     }
 
+    @Test void transientToolFailureCanReplanWithinSharedBudget() {
+        Fixture f=new Fixture();f.generationFailures=1;
+        AtomicInteger n=new AtomicInteger();
+        var extraction=new java.util.concurrent.atomic.AtomicReference<String>();
+        var a=new AgentOrchestrator((c,t,r)->{
+            var prior=c.getLast().at("/parts/0/functionResponse/response");
+            return switch(n.getAndIncrement()){
+                case 0 -> turn(call("read_source",Map.of("sourceId",SOURCE)));
+                case 1 -> turn(call("extract_text",Map.of("sourceId",SOURCE,"mode","LOCAL")));
+                case 2 -> {extraction.set(prior.path("extractionId").asText());yield turn(call("generate_draft",Map.of("extractionId",extraction.get(),"target",1)));}
+                case 3 -> {assertEquals("MODEL_UNAVAILABLE",prior.path("error").asText());assertTrue(prior.path("recoverable").asBoolean());yield turn(call("generate_draft",Map.of("extractionId",extraction.get(),"target",1)));}
+                case 4 -> turn(call("validate_draft",Map.of("draftId",prior.path("draftId").asText())));
+                default -> turn(call("save_pending",Map.of("draftId",prior.path("draftId").asText(),"version",1)));
+            };
+        },new AgentToolRegistry(f),AgentLimits.defaults());
+        var result=a.run(context(),()->false);
+        assertEquals(State.WAITING_REVIEW,result.state());
+        assertEquals(2,f.generated);assertEquals(1,f.saved);
+        assertEquals("MODEL_UNAVAILABLE",result.steps().get(2).outcome());
+        assertEquals("Versi 1; soal: 1",result.steps().get(3).detail());
+    }
     @Test void invalidSourceQuoteRequiresRevisionAndRevalidation() {
         Fixture f=new Fixture();
         var q=f.questions.getFirst();

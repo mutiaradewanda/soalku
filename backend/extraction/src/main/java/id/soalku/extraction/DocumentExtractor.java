@@ -3,13 +3,20 @@ package id.soalku.extraction;
 public final class DocumentExtractor {
     public static final int MAX_BYTES = 10 * 1024 * 1024;
     public ExtractedDocument extract(String filename, byte[] bytes) {
+        return extract(filename,bytes,true);
+    }
+    /** Agent consumes text only; never decompress raster images merely to decide OCR eligibility. */
+    public ExtractedDocument extractText(String filename,byte[] bytes) {
+        return extract(filename,bytes,false);
+    }
+    private ExtractedDocument extract(String filename,byte[] bytes,boolean images) {
         if (bytes.length > MAX_BYTES) throw new ExtractionFailure("FILE_TOO_LARGE", "Ukuran file maksimal 10 MB.");
         if (bytes.length == 0) throw new ExtractionFailure("EMPTY_FILE", "File tidak boleh kosong.");
         String name = filename == null ? "" : filename.toLowerCase(java.util.Locale.ROOT);
         if (!name.endsWith(".pdf") && !name.endsWith(".docx"))
             throw new ExtractionFailure("UNSUPPORTED_FORMAT", "Format tidak didukung. Gunakan .pdf atau .docx.");
         try {
-            var result = name.endsWith(".pdf") ? PdfExtraction.read(bytes) : DocxExtraction.read(bytes);
+            var result = name.endsWith(".pdf") ? PdfExtraction.read(bytes,images) : DocxExtraction.read(bytes);
             if (result.sections().isEmpty()) throw new ExtractionFailure("EMPTY_DOCUMENT", "Dokumen tidak memiliki teks atau gambar yang dapat diekstrak.");
             return result;
         } catch (ExtractionFailure failure) { throw failure; }

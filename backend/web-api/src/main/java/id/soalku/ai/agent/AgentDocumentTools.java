@@ -52,7 +52,7 @@ public final class AgentDocumentTools implements AgentToolRegistry.Ports {
             } catch(java.nio.charset.CharacterCodingException failure) { throw fail("EXTRACTION_FAILED"); }
         }
         try {
-            var document=extractor.extract(source.filename(),bytes);
+            var document=extractor.extractText(source.filename(),bytes);
             var sections=new ArrayList<Section>();
             int ordinal=0;
             for(var section:document.sections()) {
@@ -72,6 +72,7 @@ public final class AgentDocumentTools implements AgentToolRegistry.Ports {
     @Override public List<Section> extractOcr(RunContext context,Source source,Duration remaining) {
         if(!source.filename().toLowerCase(Locale.ROOT).endsWith(".pdf") || source.bytes()>OCR_BYTES || source.pages()<1 || source.pages()>OCR_PAGES)
             throw fail("OCR_LIMIT");
+        if(!context.ocrConsent()) throw fail("OCR_CONSENT_REQUIRED");
         long deadline=deadline(remaining);
         byte[] bytes=read(context,source,OCR_BYTES,deadline);
         int pages;

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Camera, ChevronDown, Trash2, User } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
@@ -52,6 +52,15 @@ export function ProfilePage() {
   const [passwordMessage, setPasswordMessage] = useState("");
   const [changing, setChanging] = useState(false);
 
+  const [emailStatus,setEmailStatus] = useState<{enabled:boolean;verified:boolean}|null>(null);
+  const [verificationCode,setVerificationCode] = useState("");
+  const [verificationMessage,setVerificationMessage] = useState("");
+  const [verifying,setVerifying] = useState(false);
+  useEffect(() => {
+    let active=true;setEmailStatus(null);setVerificationCode("");setVerificationMessage("");
+    if(user) void authApi.emailVerificationStatus().then(value=>{if(active)setEmailStatus(value);}).catch(()=>{});
+    return ()=>{active=false;};
+  },[user?.id]);
   if (!user) return null;
   const avatarUrl = user.avatarDataUrl ?? null;
   const legacyAvatar = avatarUrl ? null : getLegacyProfileAvatar(user.id);
@@ -274,6 +283,28 @@ export function ProfilePage() {
             </button>
           </form>
 
+          <section className="rounded-3xl bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] p-6 space-y-4 shadow-md">
+            <h2 className="text-xl font-bold text-slate-900">Email pemulihan</h2>
+            <p className="text-sm text-slate-600">{emailStatus?.verified?"Email telah diverifikasi.":emailStatus?.enabled?"Verifikasi email untuk mengaktifkan pemulihan password.":"Verifikasi email belum tersedia."}</p>
+            {emailStatus?.enabled&&!emailStatus.verified&&<>
+              <button type="button" disabled={verifying} className="rounded-xl border border-[#B8CFB3] px-4 py-2 text-sm font-bold" onClick={async()=>{
+                setVerifying(true);setVerificationMessage("");
+                try{await authApi.requestEmailVerification();setVerificationMessage("Jika alamat email dapat menerima pesan, kode dikirim dan berlaku 15 menit.");}
+                catch(e){setVerificationMessage(workspaceErrorMessage(e,"Verifikasi email"));}
+                finally{setVerifying(false);}
+              }}>Kirim kode</button>
+              <form className="space-y-2" onSubmit={async e=>{
+                e.preventDefault();setVerifying(true);setVerificationMessage("");
+                try{await authApi.confirmEmailVerification(verificationCode.trim());setVerificationCode("");setEmailStatus({enabled:true,verified:true});setVerificationMessage("Email berhasil diverifikasi.");}
+                catch(e){setVerificationMessage(workspaceErrorMessage(e,"Verifikasi email"));}
+                finally{setVerifying(false);}
+              }}>
+                <label className="text-sm font-semibold">Kode verifikasi<input className={inputCls} value={verificationCode} onChange={e=>setVerificationCode(e.target.value)} autoComplete="one-time-code" maxLength={128} required/></label>
+                <button disabled={verifying||!verificationCode.trim()} className="rounded-xl bg-[#60795e] text-white px-4 py-2 text-sm font-bold">Verifikasi</button>
+              </form>
+            </>}
+            {verificationMessage&&<p role="status" className="text-sm">{verificationMessage}</p>}
+          </section>
           <form
             className="rounded-3xl bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] p-6 space-y-4 shadow-md"
             onSubmit={async (e) => {

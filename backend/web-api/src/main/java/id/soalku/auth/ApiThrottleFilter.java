@@ -30,7 +30,7 @@ final class ApiThrottleFilter extends OncePerRequestFilter {
         }
         else if("/api/auth/login".equals(path)){key="login-address:"+req.getRemoteAddr();max=config.getLoginPerAddressMinute();}
         else if("/api/auth/refresh".equals(path)){key="refresh-address:"+req.getRemoteAddr();max=600;}
-        else if(path.startsWith("/api/auth/password-reset/")){key="reset-address:"+req.getRemoteAddr();max=20;}
+        else if((path.startsWith("/api/auth/password-reset/")||path.startsWith("/api/auth/email-verification"))){key="reset-address:"+req.getRemoteAddr();max=20;}
         else if("/api/auth/register".equals(path)){key="register-address:"+req.getRemoteAddr();max=config.getRegisterPerAddressMinute();}
         else if(path.matches("/api/siswa/modul/[^/]+/source/upload-url")) {
             if(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken auth){key="source-upload:"+auth.getName();max=10;}

@@ -408,10 +408,11 @@ export const SessionResultPage: React.FC = () => {
             <span>Kembali ke Dasbor Siswa</span>
           </button>
 
-          {currentSession.ujianPrivatId?<Link to="/ujian-privat" className="font-semibold text-[#60795e]">Kembali ke daftar ujian</Link>:!isLulus ? (
+          {currentSession.ujianPrivatId && <Link to="/ujian-privat" className="font-semibold text-[#60795e]">Kembali ke daftar ujian</Link>}
+          {!isLulus ? (
             <button
               onClick={async () => {
-                try { await startRemedialSession(currentSession.tingkat, currentSession.daftarSoal[0]?.topik || currentSession.mapel); navigate("/latihan/quiz"); }
+                try { await startRemedialSession(currentSession.tingkat, currentSession.ujianPrivatId ? currentSession.mapel : (currentSession.daftarSoal[0]?.topik || currentSession.mapel)); navigate("/latihan/quiz"); }
                 catch (error) { setRestartError(error instanceof Error ? error.message : "Remedial belum tersedia."); }
               }}
               className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-[#84A282]/20 transition"
@@ -419,7 +420,7 @@ export const SessionResultPage: React.FC = () => {
               <span>Mulai Latihan Remedial Adaptif</span>
               <ArrowRight className="w-4 h-4" />
             </button>
-          ) : (
+          ) : !currentSession.ujianPrivatId ? (
             <button
               onClick={handleRestart}
               disabled={restarting}
@@ -427,7 +428,7 @@ export const SessionResultPage: React.FC = () => {
             >
               <span>Ulangi Latihan</span>
             </button>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

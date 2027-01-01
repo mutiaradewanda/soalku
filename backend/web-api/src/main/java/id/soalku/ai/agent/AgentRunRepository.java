@@ -11,8 +11,25 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import static id.soalku.ai.agent.AgentDtos.*;
-import static id.soalku.ai.agent.AgentRunDtos.*;
+import id.soalku.ai.agent.AgentDtos.Source;
+import id.soalku.ai.agent.AgentDtos.Target;
+import id.soalku.ai.agent.AgentDtos.RunContext;
+import id.soalku.ai.agent.AgentDtos.Question;
+import id.soalku.ai.agent.AgentDtos.Issue;
+import id.soalku.ai.agent.AgentDtos.Section;
+import id.soalku.ai.agent.AgentDtos.Step;
+import id.soalku.ai.agent.AgentDtos.Draft;
+import id.soalku.ai.agent.AgentDtos.Evidence;
+import id.soalku.ai.agent.AgentDtos.State;
+import id.soalku.ai.agent.AgentDtos.ValidatedVersion;
+import id.soalku.ai.agent.AgentRunDtos.SourceInfo;
+import id.soalku.ai.agent.AgentRunDtos.RunSummary;
+import id.soalku.ai.agent.AgentRunDtos.StepView;
+import id.soalku.ai.agent.AgentRunDtos.DraftView;
+import id.soalku.ai.agent.AgentRunDtos.RunView;
+import id.soalku.ai.agent.AgentRunDtos.VersionSummary;
+import id.soalku.ai.agent.AgentRunDtos.ExtractionView;
+import id.soalku.ai.agent.AgentRunDtos.ReviewRequest;
 
 /** PostgreSQL owns the queue, attempt lease, idempotency and current draft pointer. */
 @Repository
@@ -30,11 +47,11 @@ class AgentRunRepository {
         Source source(){return new Source(info.id().toString(),owner,info.filename(),info.sizeBytes(),info.pages(),info.sha256());}
         @Override public String toString(){return "SourceRow[redacted]";}
     }
-    record Claim(RunSummary run,long owner,UUID lease,Instant leaseUntil) {
+    record Claim(RunSummary run,long owner,UUID lease,Instant leaseUntil,boolean ocrConsent) {
         int attempt(){return run.attempt();}
-        RunContext context(){return new RunContext(run.id(),owner,run.sourceId().toString(),run.target());}
+        RunContext context(){return new RunContext(run.id(),owner,run.sourceId().toString(),run.target(),ocrConsent);}
     }
-    private record RunRow(RunSummary summary,long owner,UUID lease,Instant leaseUntil) {}
+    private record RunRow(RunSummary summary,long owner,UUID lease,Instant leaseUntil,boolean ocrConsent) {}
     private record StoredDraft(DraftView view,UUID extractionId) {}
     AgentRunRepository(JdbcTemplate jdbc,PlatformTransactionManager manager,ObjectMapper json){
         this.jdbc=jdbc;this.tx=new TransactionTemplate(manager);this.tx.setTimeout(8);this.json=json;
@@ -47,7 +64,7 @@ class AgentRunRepository {
     SourceRow reserveSource(long owner,String filename,String kind,int size,String sha,int pages,String provider,byte[] text){
         return tx.execute(status->{
             globalLock(SOURCE_LOCK);lockTeacher(owner);
-            var existing=jdbc.query("SELECT * FROM agent_source WHERE guru_id=? AND sha256=? AND kind=?",this::sourceRow,owner,sha,kind);
+            var existing=jdbc.query("SELECT * FROM agent_source WHERE guru_id=? AND sha256=? AND kind=? AND archived_at IS NULL",this::sourceRow,owner,sha,kind);
             if(!existing.isEmpty()){
                 var old=existing.getFirst();
                 if(old.info().status().equals("DELETE_PENDING"))throw AgentRunException.conflict("SOURCE_CLEANUP","Sumber sedang dibersihkan. Coba kembali nanti.");
@@ -55,9 +72,9 @@ class AgentRunRepository {
                     throw AgentRunException.conflict("SOURCE_CONFLICT","Sumber telah terdaftar dengan konfigurasi berbeda.");
                 return old;
             }
-            long ownerBytes=jdbc.queryForObject("SELECT coalesce(sum(CASE WHEN status IN ('UPLOADING','DELETE_PENDING') THEN 26214400 ELSE size_bytes END),0) FROM agent_source WHERE guru_id=?",Long.class,owner);
-            long total=jdbc.queryForObject("SELECT coalesce(sum(CASE WHEN status IN ('UPLOADING','DELETE_PENDING') THEN 26214400 ELSE size_bytes END),0) FROM agent_source",Long.class);
-            long count=jdbc.queryForObject("SELECT count(*) FROM agent_source WHERE guru_id=?",Long.class,owner);
+            long ownerBytes=jdbc.queryForObject("SELECT coalesce(sum(CASE WHEN status IN ('UPLOADING','DELETE_PENDING') THEN 26214400 ELSE size_bytes END),0) FROM agent_source WHERE guru_id=? AND archived_at IS NULL",Long.class,owner);
+            long total=jdbc.queryForObject("SELECT coalesce(sum(CASE WHEN status IN ('UPLOADING','DELETE_PENDING') THEN 26214400 ELSE size_bytes END),0) FROM agent_source WHERE archived_at IS NULL",Long.class);
+            long count=jdbc.queryForObject("SELECT count(*) FROM agent_source WHERE guru_id=? AND archived_at IS NULL",Long.class,owner);
             long reservedBytes=kind.equals("TEXT")?size:26214400;
             if(ownerBytes+reservedBytes>OWNER_BYTES||total+reservedBytes>GLOBAL_BYTES||count>=50) throw AgentRunException.limited();
             UUID id=UUID.randomUUID();boolean inline=kind.equals("TEXT");
@@ -80,31 +97,38 @@ class AgentRunRepository {
             return row;
         });
     }
-    /** Explicit owner request only; any referenced source must remain available for audit. */
+    /** Explicit owner request; preserve historical metadata and extracted evidence. */
     void deleteUnusedSource(long owner,UUID id){
         tx.executeWithoutResult(s->{
             lockTeacher(owner);
             var row=reservedSource(owner,id);
-            if(jdbc.queryForObject("SELECT count(*) FROM agent_run WHERE source_id=? AND guru_id=?",Long.class,id,owner)>0)
-                throw AgentRunException.conflict("SOURCE_IN_USE","Materi telah dipakai oleh proses agen dan harus dipertahankan untuk audit.");
-            if(row.provider().equals("DB"))jdbc.update("DELETE FROM agent_source WHERE id=? AND guru_id=?",id,owner);
+            if(jdbc.queryForObject("SELECT count(*) FROM agent_run WHERE source_id=? AND guru_id=? AND state IN ('QUEUED','RUNNING')",Long.class,id,owner)>0)
+                throw AgentRunException.conflict("SOURCE_IN_USE","Materi masih dipakai agen aktif.");
+            if(row.provider().equals("DB")){
+                if(jdbc.queryForObject("SELECT count(*) FROM agent_run WHERE source_id=?",Long.class,id)>0)
+                    jdbc.update("UPDATE agent_source SET text_payload=NULL,archived_at=clock_timestamp() WHERE id=? AND guru_id=?",id,owner);
+                else jdbc.update("DELETE FROM agent_source WHERE id=? AND guru_id=?",id,owner);
+            }
             else jdbc.update("UPDATE agent_source SET status='DELETE_PENDING',cleanup_after=clock_timestamp() WHERE id=? AND guru_id=?",id,owner);
         });
     }
     Optional<SourceRow> claimSourceCleanup(){
         return tx.execute(s->jdbc.query("""
             WITH next AS (
-              SELECT id FROM agent_source s WHERE status IN ('UPLOADING','DELETE_PENDING')
+              SELECT id FROM agent_source s WHERE status IN ('UPLOADING','DELETE_PENDING') AND archived_at IS NULL
                 AND upload_expires_at<=clock_timestamp() AND cleanup_after<=clock_timestamp()
-                AND NOT EXISTS(SELECT 1 FROM agent_run r WHERE r.source_id=s.id)
+                AND NOT EXISTS(SELECT 1 FROM agent_run r WHERE r.source_id=s.id AND r.state IN ('QUEUED','RUNNING'))
               ORDER BY cleanup_after,created_at LIMIT 1 FOR UPDATE SKIP LOCKED
             ) UPDATE agent_source s SET status='DELETE_PENDING',cleanup_after=clock_timestamp()+interval '15 minutes'
               FROM next WHERE s.id=next.id RETURNING s.*
             """,this::sourceRow).stream().findFirst());
     }
     void cleanedSource(SourceRow row){
-        jdbc.update("DELETE FROM agent_source WHERE id=? AND guru_id=? AND status='DELETE_PENDING' AND NOT EXISTS(SELECT 1 FROM agent_run WHERE source_id=?)",
-                row.info().id(),row.owner(),row.info().id());
+        tx.executeWithoutResult(s->{
+            if(jdbc.update("DELETE FROM agent_source WHERE id=? AND guru_id=? AND status='DELETE_PENDING' AND NOT EXISTS(SELECT 1 FROM agent_run WHERE source_id=?)",
+                    row.info().id(),row.owner(),row.info().id())==0)
+                jdbc.update("UPDATE agent_source SET archived_at=clock_timestamp() WHERE id=? AND guru_id=? AND status='DELETE_PENDING' AND archived_at IS NULL",row.info().id(),row.owner());
+        });
     }
     SourceRow readySource(long owner,UUID id,int pages){
         return tx.execute(s->{
@@ -116,32 +140,33 @@ class AgentRunRepository {
     SourceRow reservedSource(long owner,UUID id){
         return jdbc.query("""
             SELECT s.* FROM agent_source s JOIN pengguna p ON p.id=s.guru_id AND p.role='MENTOR'
-            WHERE s.guru_id=? AND s.id=?
+            WHERE s.guru_id=? AND s.id=? AND s.archived_at IS NULL
             """,this::sourceRow,owner,id).stream().findFirst().orElseThrow(AgentRunException::missing);
     }
     SourceRow source(long owner,UUID id){
         return jdbc.query("""
             SELECT s.* FROM agent_source s JOIN pengguna p ON p.id=s.guru_id AND p.role='MENTOR'
-            WHERE s.guru_id=? AND s.id=? AND s.status='READY'
+            WHERE s.guru_id=? AND s.id=? AND s.status='READY' AND s.archived_at IS NULL
             """,this::sourceRow,owner,id).stream().findFirst().orElseThrow(AgentRunException::missing);
     }
     List<SourceInfo> sources(long owner){
-        return jdbc.query("SELECT * FROM agent_source WHERE guru_id=? ORDER BY created_at DESC,id LIMIT 50",this::sourceRow,owner)
+        return jdbc.query("SELECT * FROM agent_source WHERE guru_id=? AND archived_at IS NULL ORDER BY created_at DESC,id LIMIT 50",this::sourceRow,owner)
             .stream().map(SourceRow::info).toList();
     }
     byte[] text(long owner,UUID id,int maximum){
         return jdbc.query("""
             SELECT s.text_payload FROM agent_source s JOIN pengguna p ON p.id=s.guru_id AND p.role='MENTOR'
-            WHERE s.guru_id=? AND s.id=? AND s.status='READY' AND s.provider='DB' AND s.size_bytes<=?
+            WHERE s.guru_id=? AND s.id=? AND s.status='READY' AND s.archived_at IS NULL AND s.provider='DB' AND s.size_bytes<=?
             """,(r,n)->r.getBytes(1),owner,id,maximum).stream().findFirst().orElseThrow(AgentRunException::missing);
     }
-    RunSummary start(long owner,UUID source,Target target,String model,String key){
+    RunSummary start(long owner,UUID source,Target target,String model,String key){return start(owner,source,target,model,key,false);}
+    RunSummary start(long owner,UUID source,Target target,String model,String key,boolean ocrConsent){
         return tx.execute(s->{
             globalLock(RUN_LOCK);lockTeacher(owner);
             var existing=jdbc.query("SELECT * FROM agent_run WHERE guru_id=? AND idempotency_key=?",this::runRow,owner,key);
             if(!existing.isEmpty()){
                 var old=existing.getFirst().summary();
-                if(!old.sourceId().equals(source)||!old.target().equals(target))
+                if(!old.sourceId().equals(source)||!old.target().equals(target)||existing.getFirst().ocrConsent()!=ocrConsent)
                     throw AgentRunException.conflict("IDEMPOTENCY_CONFLICT","Kunci yang sama sudah digunakan dengan tujuan berbeda.");
                 return old;
             }
@@ -153,9 +178,9 @@ class AgentRunRepository {
                     ||jdbc.queryForObject("SELECT count(*) FROM agent_run WHERE created_at>clock_timestamp()-interval '24 hours'",Long.class)>=50)
                 throw AgentRunException.limited();
             return Objects.requireNonNull(jdbc.queryForObject("""
-                INSERT INTO agent_run(id,guru_id,source_id,target_json,model,state,deadline,idempotency_key)
-                VALUES (?,?,?,?::jsonb,?,'QUEUED',clock_timestamp()+interval '5 minutes',?) RETURNING *
-                """,this::runRow,UUID.randomUUID(),owner,source,encode(target),model,key)).summary();
+                INSERT INTO agent_run(id,guru_id,source_id,target_json,model,state,deadline,idempotency_key,consent_scope,consented_at)
+                VALUES (?,?,?,?::jsonb,?,'QUEUED',clock_timestamp()+interval '15 minutes',?,?,clock_timestamp()) RETURNING *
+                """,this::runRow,UUID.randomUUID(),owner,source,encode(target),model,key,ocrConsent?"TEXT_AND_PDF":"TEXT")).summary();
         });
     }
     List<RunSummary> runs(long owner,int page){
@@ -167,10 +192,16 @@ class AgentRunRepository {
         var steps=jdbc.query("""
             SELECT s.* FROM agent_step s JOIN agent_run r ON r.id=s.run_id WHERE r.id=? AND r.guru_id=?
             ORDER BY s.attempt,s.ordinal
-            """,(r,n)->new StepView(r.getInt("attempt"),r.getInt("ordinal"),r.getString("tool_name"),r.getString("outcome"),r.getLong("duration_ms"),instant(r,"created_at")),id,owner);
+            """,(r,n)->new StepView(r.getInt("attempt"),r.getInt("ordinal"),r.getString("tool_name"),r.getString("outcome"),r.getLong("duration_ms"),instant(r,"created_at"),r.getString("detail")),id,owner);
         var current=row.summary().currentVersion();
         DraftView draft=current==null?null:storedDraft(owner,id,current).view();
-        return new RunView(row.summary(),steps,draft);
+        var versions=jdbc.query("""
+            SELECT version,status,content_hash,jsonb_array_length(content) AS questions,jsonb_array_length(validation) AS issues,review_decision
+            FROM agent_draft WHERE run_id=? AND guru_id=? ORDER BY version
+            """,(r,n)->new VersionSummary(r.getInt("version"),r.getString("status"),r.getString("content_hash"),r.getInt("questions"),r.getInt("issues"),r.getString("review_decision")),id,owner);
+        var extraction=jdbc.query("SELECT mode,source_sha256,sections FROM agent_extraction WHERE run_id=? AND guru_id=?",
+                (r,n)->new ExtractionView(r.getString("mode"),r.getString("source_sha256"),decode(r.getString("sections"),SECTIONS)),id,owner).stream().findFirst().orElse(null);
+        return new RunView(row.summary(),steps,draft,versions,extraction);
     }
     RunSummary cancel(long owner,UUID id){
         return tx.execute(s->{
@@ -194,6 +225,7 @@ class AgentRunRepository {
             """+filter;
         if(owner==null)jdbc.update(sql);else jdbc.update(sql,owner);
     }
+    void reapExpired(){tx.executeWithoutResult(s->reap(null));}
     Optional<Claim> claim(String model){
         return tx.execute(s->{
             reap(null);
@@ -205,10 +237,11 @@ class AgentRunRepository {
                   ORDER BY r.created_at,r.id LIMIT 1 FOR UPDATE OF r SKIP LOCKED
                 )
                 UPDATE agent_run r SET state='RUNNING',attempt=r.attempt+1,lease_token=?,
-                  lease_until=least(r.deadline,clock_timestamp()+interval '75 seconds'),updated_at=clock_timestamp()
+                  deadline=CASE WHEN r.attempt=0 THEN clock_timestamp()+interval '5 minutes' ELSE r.deadline END,
+                  lease_until=least(CASE WHEN r.attempt=0 THEN clock_timestamp()+interval '5 minutes' ELSE r.deadline END,clock_timestamp()+interval '75 seconds'),updated_at=clock_timestamp()
                 FROM next WHERE r.id=next.id RETURNING r.*
                 """,this::runRow,model,UUID.randomUUID());
-            return rows.stream().findFirst().map(r->new Claim(r.summary(),r.owner(),r.lease(),r.leaseUntil()));
+            return rows.stream().findFirst().map(r->new Claim(r.summary(),r.owner(),r.lease(),r.leaseUntil(),r.ocrConsent()));
         });
     }
     boolean heartbeat(Claim claim){
@@ -227,6 +260,20 @@ class AgentRunRepository {
             """,this::runRow,claim.run().id(),claim.owner(),claim.lease(),claim.attempt())
             .stream().findFirst().orElseThrow(()->new AgentFailure("LEASE_LOST",false));
     }
+    void consume(Claim claim,String kind){
+        String column,code;int max;
+        switch(kind){
+            case "TOOL" -> {column="tool_calls_used";code="TOOL_LIMIT";max=12;}
+            case "REVISION" -> {column="revisions_used";code="REVISION_LIMIT";max=2;}
+            case "RETRY" -> {column="retries_used";code="RETRY_LIMIT";max=2;}
+            default -> throw new IllegalArgumentException("Unknown budget");
+        }
+        tx.executeWithoutResult(s->{
+            fenced(claim);
+            if(jdbc.update("UPDATE agent_run SET "+column+"="+column+"+1 WHERE id=? AND "+column+"<?",claim.run().id(),max)!=1)
+                throw new AgentFailure(code,false);
+        });
+    }
     void recordStep(Claim claim,Step step){
         // save_pending is written atomically by savePending; a failed save is logged only while fenced.
         if(step.tool().equals("save_pending")&&step.outcome().equals("OK"))return;
@@ -234,13 +281,13 @@ class AgentRunRepository {
     }
     private void insertStep(Claim claim,Step step){
         int inserted=jdbc.update("""
-            INSERT INTO agent_step(run_id,attempt,ordinal,call_id,tool_name,outcome,duration_ms)
-            VALUES (?,?,?,?,?,?,?) ON CONFLICT(run_id,attempt,ordinal) DO NOTHING
-            """,claim.run().id(),claim.attempt(),step.ordinal(),claim.attempt()+":"+step.ordinal(),step.tool(),step.outcome(),step.durationMillis());
+            INSERT INTO agent_step(run_id,attempt,ordinal,call_id,tool_name,outcome,duration_ms,detail)
+            VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(run_id,attempt,ordinal) DO NOTHING
+            """,claim.run().id(),claim.attempt(),step.ordinal(),claim.attempt()+":"+step.ordinal(),step.tool(),step.outcome(),step.durationMillis(),step.detail());
         if(inserted==0){
             var same=jdbc.queryForObject("""
-                SELECT count(*) FROM agent_step WHERE run_id=? AND attempt=? AND ordinal=? AND tool_name=? AND outcome=? AND duration_ms=?
-                """,Integer.class,claim.run().id(),claim.attempt(),step.ordinal(),step.tool(),step.outcome(),step.durationMillis());
+                SELECT count(*) FROM agent_step WHERE run_id=? AND attempt=? AND ordinal=? AND tool_name=? AND outcome=? AND duration_ms=? AND detail IS NOT DISTINCT FROM ?
+                """,Integer.class,claim.run().id(),claim.attempt(),step.ordinal(),step.tool(),step.outcome(),step.durationMillis(),step.detail());
             if(same==null||same!=1) throw new AgentFailure("STEP_CONFLICT",false);
         }
     }
@@ -272,7 +319,7 @@ class AgentRunRepository {
                 insertDraft(claim.run().id(),claim.owner(),evidence.extractionId(),d,item.issues(),state,null);
             }
             int ordinal=jdbc.queryForObject("SELECT coalesce(max(ordinal),0)+1 FROM agent_step WHERE run_id=? AND attempt=?",Integer.class,claim.run().id(),claim.attempt());
-            insertStep(claim,new Step(ordinal,"save_pending","OK",Duration.ofNanos(System.nanoTime()-start).toMillis()));
+            insertStep(claim,new Step(ordinal,"save_pending","OK",Duration.ofNanos(System.nanoTime()-start).toMillis(),"Menunggu tinjauan; versi "+draft.version()));
             int updated=jdbc.update("""
                 UPDATE agent_run SET state='WAITING_REVIEW',current_version=?,lease_token=NULL,lease_until=NULL,error_code=NULL,updated_at=clock_timestamp()
                 WHERE id=? AND guru_id=? AND lease_token=? AND state='RUNNING' AND lease_until>clock_timestamp() AND deadline>clock_timestamp()
@@ -351,7 +398,7 @@ class AgentRunRepository {
         return new RunRow(new RunSummary(r.getObject("id",UUID.class),r.getObject("source_id",UUID.class),target,r.getString("state"),
                 r.getString("model"),r.getInt("attempt"),r.getObject("current_version",Integer.class),r.getString("error_code"),
                 instant(r,"deadline"),instant(r,"created_at"),instant(r,"updated_at")),
-                r.getLong("guru_id"),r.getObject("lease_token",UUID.class),instant(r,"lease_until"));
+                r.getLong("guru_id"),r.getObject("lease_token",UUID.class),instant(r,"lease_until"),"TEXT_AND_PDF".equals(r.getString("consent_scope")));
     }
     private static Instant instant(ResultSet r,String name)throws SQLException{
         var value=r.getObject(name,OffsetDateTime.class);return value==null?null:value.toInstant();

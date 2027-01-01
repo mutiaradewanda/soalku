@@ -309,7 +309,9 @@ class TimedCbtIT {
         var payload=json.createObjectNode().put("id",exam.toString()).put("tingkat","SMA").put("mapel","Matematika")
                 .put("topik","Penjumlahan").put("judul","Ujian privat fixture")
                 .put("mulaiAt",start.toString()).put("tutupAt",start.plusSeconds(600).toString()).put("durasiMenit",5);
-        payload.set("soal",json.readTree(QUESTIONS).get("daftarSoal"));
+        var privateQuestions=json.readTree(QUESTIONS).get("daftarSoal").deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) privateQuestions.get(0)).put("pertanyaan","Soal khusus privat: 1 ditambah 1?");
+        payload.set("soal",privateQuestions);
         http.perform(post(teacherPath).header("Authorization","Bearer "+student).contentType(MediaType.APPLICATION_JSON).content(payload.toString())).andExpect(status().isForbidden());
         http.perform(post(teacherPath).header("Authorization","Bearer "+teacher).contentType(MediaType.APPLICATION_JSON).content(payload.toString())).andExpect(status().isCreated());
         assertEquals(1,body(http.perform(get(studentPath).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
@@ -346,6 +348,18 @@ class TimedCbtIT {
         assertEquals(true,released.path("kunciDirilis").asBoolean());
         assertEquals(0,released.at("/daftarSoal/0/kunciJawabanIndex").asInt());
         assertEquals(1,body(http.perform(get("/api/siswa/bimbingan/hasil").header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).size());
+        var weaknesses=body(read("/kelemahan",student,200));
+        assertTrue(weaknesses.size()>0);
+        assertEquals(0,body(read("/kelemahan",otherStudent,200)).size());
+        var remedial=json.createObjectNode().put("tingkat","SMA").put("mapel","Matematika").put("subjek","Remedial").put("mode","FOKUS_KELEMAHAN");
+        remedial.putArray("daftarSoal").add(weaknesses.get(0).get("soal"));
+        // The owner can start remediation from the released snapshot, not a different student.
+        UUID remediation=UUID.randomUUID();
+        write("/"+remediation,otherStudent,remedial.toString(),400);
+        var practice=body(write("/"+remediation,student,remedial.toString(),200));
+        long qid=practice.at("/daftarSoal/0/id").asLong();
+        write("/"+remediation+"/jawaban/"+qid,student,"{\"selectedOpsiIndex\":0}",204);
+        write("/"+remediation+"/selesai",student,"{}",200);
         assertEquals(id,body(http.perform(put(startPath).header("Authorization","Bearer "+student)).andExpect(status().isOk()).andReturn()).path("id").asText());
         assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM sesi_cbt_berwaktu WHERE siswa_id=? AND ujian_privat_id=?",Integer.class,studentId,exam));
     }

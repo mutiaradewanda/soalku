@@ -42,13 +42,13 @@ class AgentRunServiceTest {
         var service=new AgentRunService(repository,sources,drafts,config("fixture"),true);
         var controller=new AgentRunController(service);
         var run=new RunSummary(UUID.randomUUID(),source,target,"QUEUED","gemini-3.1-flash-lite",0,null,null,Instant.now().plusSeconds(300),Instant.now(),Instant.now());
-        when(repository.start(91,source,target,"gemini-3.1-flash-lite","key")).thenReturn(run);
+        when(repository.start(91,source,target,"gemini-3.1-flash-lite","key",false)).thenReturn(run);
         var jwt=Jwt.withTokenValue("fixture").header("alg","none").subject("91").build();
         var response=controller.start(jwt,"key",request(true));
         assertEquals(202,response.getStatusCode().value());
         assertEquals("no-store",response.getHeaders().getCacheControl());
         assertEquals(run,response.getBody());
-        verify(repository).start(91,source,target,"gemini-3.1-flash-lite","key");
+        verify(repository).start(91,source,target,"gemini-3.1-flash-lite","key",false);
     }
     @Test void cloudFinalizeRejectsMismatchedContentAndNeverMarksReady() throws Exception {
         var storage=mock(MaterialStorage.class);

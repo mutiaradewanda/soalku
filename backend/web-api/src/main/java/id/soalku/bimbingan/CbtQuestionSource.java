@@ -58,6 +58,23 @@ final class CbtQuestionSource {
             Candidate candidate=workspace(item,request.tingkat(),item.path("topik").asText(),1,true);
             if(candidate!=null)candidates.add(candidate);
         }
+        // Released private exam snapshots are not in the public bank. Only this student's
+        // own completed, released attempts can supply remedial questions.
+        if(request.mode()==BimbinganDtos.Mode.FOKUS_KELEMAHAN){
+            for(String row:jdbc.query("""
+                SELECT DISTINCT q.value::text FROM sesi_cbt_berwaktu s
+                JOIN ujian_privat e ON e.id=s.ujian_privat_id
+                CROSS JOIN LATERAL jsonb_array_elements(s.daftar_soal) q
+                WHERE s.siswa_id=? AND s.selesai_at IS NOT NULL AND s.tingkat=?
+                  AND lower(btrim(s.mapel))=lower(?) AND e.dirilis_at IS NOT NULL AND e.dirilis_at>=e.tutup_at
+                  AND NOT coalesce((s.jawaban -> (q.value->>'id') ->> 'selectedOpsiIndex')::integer=(q.value->>'kunciJawabanIndex')::integer,false)
+                """,(r,n)->r.getString(1),student,level,subject)){
+                try {
+                    Question q=json.readValue(row,Question.class);
+                    if(q.tingkat()==request.tingkat()) candidates.add(new Candidate(q,true));
+                } catch(com.fasterxml.jackson.core.JsonProcessingException ex){throw invalid("Sumber soal remedial tidak valid.");}
+            }
+        }
         // Personal modules are student-authored data. Grade the saved version, but never call
         // these sessions trusted results (the student can edit their own study material).
         for(String row:jdbc.query("""

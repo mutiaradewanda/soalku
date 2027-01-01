@@ -466,6 +466,16 @@ class AuthIT {
         var cookie=refreshCookie(login);
         resetProperties.setApiKey("fixture-not-real");resetProperties.setFrom("reset@example.test");resetProperties.setEnabled(true);
         try{
+            assertTrue(jdbc.queryForObject("SELECT relrowsecurity FROM pg_class WHERE oid='email_verification'::regclass",Boolean.class));
+            assertFalse(json.readTree(http.perform(get("/api/auth/email-verification").header("Authorization","Bearer "+old)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).path("verified").asBoolean());
+            org.mockito.Mockito.when(resetMailer.sendVerification(org.mockito.ArgumentMatchers.eq(email),org.mockito.ArgumentMatchers.anyString())).thenReturn(200);
+            http.perform(post("/api/auth/email-verification/request").header("Authorization","Bearer "+old)).andExpect(status().isAccepted());
+            var code=org.mockito.ArgumentCaptor.forClass(String.class);
+            org.mockito.Mockito.verify(resetMailer,org.mockito.Mockito.timeout(5000)).sendVerification(org.mockito.ArgumentMatchers.eq(email),code.capture());
+            byte[] verification=json.writeValueAsBytes(Map.of("token",code.getValue()));
+            http.perform(post("/api/auth/email-verification/confirm").contentType("application/json").content(verification)).andExpect(status().isUnauthorized());
+            http.perform(post("/api/auth/email-verification/confirm").header("Authorization","Bearer "+old).contentType("application/json").content(verification)).andExpect(status().isNoContent());
+            http.perform(post("/api/auth/email-verification/confirm").header("Authorization","Bearer "+old).contentType("application/json").content(verification)).andExpect(status().isBadRequest());
             org.mockito.Mockito.when(resetMailer.send(org.mockito.ArgumentMatchers.eq(email),org.mockito.ArgumentMatchers.anyString())).thenReturn(200);
             var generic=http.perform(post("/api/auth/password-reset/request").contentType("application/json").content(json.writeValueAsBytes(Map.of("email",email)))).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
             var unknown=http.perform(post("/api/auth/password-reset/request").contentType("application/json").content(json.writeValueAsBytes(Map.of("email","nonexistent-reset@school.edu")))).andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();

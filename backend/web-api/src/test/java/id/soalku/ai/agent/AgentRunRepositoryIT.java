@@ -40,6 +40,11 @@ class AgentRunRepositoryIT {
         assertEquals(1,v18.migrate().migrationsExecuted);
         assertEquals("18",v18.info().current().getVersion().getVersion());
         assertEquals(0,v18.migrate().migrationsExecuted);
+        var latest=Flyway.configure().dataSource(url,user,password).defaultSchema(schema).locations("classpath:db/migration")
+                .configuration(Map.of("flyway.postgresql.transactional.lock","false")).load();
+        assertEquals(4,latest.migrate().migrationsExecuted);
+        assertEquals("22",latest.info().current().getVersion().getVersion());
+        assertEquals(0,latest.migrate().migrationsExecuted);
         assertEquals(2,jdbc.queryForObject("SELECT count(*) FROM pengguna WHERE id IN (91,92)",Integer.class));
         var bytes="Klorofil menyerap cahaya.".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         source=repo.reserveSource(91,"notes.txt","TEXT",bytes.length,AgentRunRepository.hash(bytes),0,"DB",bytes).info().id();
@@ -54,6 +59,35 @@ class AgentRunRepositoryIT {
         assertThrows(AgentRunException.class,()->repo.start(91,source,TARGET,MODEL,"two"));
         assertThrows(AgentRunException.class,()->repo.start(92,source,TARGET,MODEL,"cross"));
         assertThrows(AgentRunException.class,()->repo.view(92,first.id()));
+    }
+    @Test void archiveSourceKeepsRunIdentityAndPermitsReupload() {
+        var first=repo.start(91,source,TARGET,MODEL,"archive");
+        assertThrows(AgentRunException.class,()->repo.deleteUnusedSource(91,source));
+        assertThrows(AgentRunException.class,()->repo.deleteUnusedSource(92,source));
+        repo.cancel(91,first.id());repo.deleteUnusedSource(91,source);
+        assertEquals(0,repo.sources(91).size());
+        assertEquals(source,repo.view(91,first.id()).run().sourceId());
+        assertTrue(jdbc.queryForObject("SELECT text_payload IS NULL AND archived_at IS NOT NULL FROM agent_source WHERE id=?",Boolean.class,source));
+        var bytes="Klorofil menyerap cahaya.".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var again=repo.reserveSource(91,"notes.txt","TEXT",bytes.length,AgentRunRepository.hash(bytes),0,"DB",bytes);
+        assertNotEquals(source,again.info().id());
+    }
+    @Test void budgetAndConsentSurviveWorkerRecovery() {
+        var first=repo.start(91,source,TARGET,MODEL,"budget",true);
+        assertThrows(AgentRunException.class,()->repo.start(91,source,TARGET,MODEL,"budget",false));
+        var old=repo.claim(MODEL).orElseThrow();
+        assertTrue(old.context().ocrConsent());
+        for(int i=0;i<11;i++) repo.consume(old,"TOOL");
+        repo.consume(old,"REVISION");repo.consume(old,"RETRY");
+        jdbc.update("UPDATE agent_run SET lease_until=clock_timestamp()-interval '1 second' WHERE id=?",first.id());
+        var next=repo.claim(MODEL).orElseThrow();
+        assertEquals(old.run().deadline(),next.run().deadline());
+        assertTrue(next.context().ocrConsent());
+        assertThrows(AgentFailure.class,()->repo.consume(old,"TOOL"));
+        repo.consume(next,"TOOL");repo.consume(next,"REVISION");repo.consume(next,"RETRY");
+        assertEquals("TOOL_LIMIT",assertThrows(AgentFailure.class,()->repo.consume(next,"TOOL")).code());
+        assertEquals("REVISION_LIMIT",assertThrows(AgentFailure.class,()->repo.consume(next,"REVISION")).code());
+        assertEquals("RETRY_LIMIT",assertThrows(AgentFailure.class,()->repo.consume(next,"RETRY")).code());
     }
     @Test void staleLeaseCannotSaveAndCancelFencesCurrentWorker() {
         var first=repo.start(91,source,TARGET,MODEL,"one");
@@ -89,6 +123,8 @@ class AgentRunRepositoryIT {
         repo.savePending(claim,draft,evidence);
         repo.savePending(claim,draft,evidence);
         assertEquals("WAITING_REVIEW",repo.view(91,first.id()).run().state());
+        assertEquals("LOCAL",repo.view(91,first.id()).extraction().mode());
+        assertEquals(1,repo.view(91,first.id()).versions().size());
         assertEquals("APPROVED",repo.review(91,first.id(),new ReviewRequest("APPROVE",1,null,"ok")).run().state());
         assertEquals("WAITING_REVIEW",repo.review(91,first.id(),new ReviewRequest("EDIT",1,List.of(q),"edit")).run().state());
         assertEquals(2,repo.view(91,first.id()).draft().version());

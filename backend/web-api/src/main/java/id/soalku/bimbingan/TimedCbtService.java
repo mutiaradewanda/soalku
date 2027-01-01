@@ -214,7 +214,10 @@ class TimedCbtService {
                        COALESCE((s.jawaban -> (q.value->>'id') ->> 'selectedOpsiIndex')::integer = (q.value->>'kunciJawabanIndex')::integer,FALSE) AS benar,
                        lower(btrim(q.value->>'pertanyaan')) AS prompt
                 FROM sesi_cbt_berwaktu s CROSS JOIN LATERAL jsonb_array_elements(s.daftar_soal) q
-                WHERE s.siswa_id=? AND s.selesai_at IS NOT NULL AND s.ujian_privat_id IS NULL
+                WHERE s.siswa_id=? AND s.selesai_at IS NOT NULL AND (s.ujian_privat_id IS NULL OR EXISTS (
+                    SELECT 1 FROM ujian_privat e WHERE e.id=s.ujian_privat_id
+                    AND e.dirilis_at IS NOT NULL AND e.dirilis_at >= e.tutup_at
+                ))
             ), ranked AS (
                 SELECT *,row_number() OVER(PARTITION BY tingkat,lower(mapel),prompt ORDER BY selesai_at DESC,id DESC) AS rn,
                     count(*) FILTER(WHERE NOT benar) OVER(PARTITION BY tingkat,lower(mapel),prompt) AS salah

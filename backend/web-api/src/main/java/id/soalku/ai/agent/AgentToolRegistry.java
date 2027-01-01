@@ -93,7 +93,7 @@ public final class AgentToolRegistry {
                     if(!filename.endsWith(".pdf")&&!filename.endsWith(".docx")&&!filename.endsWith(".txt")) throw fail("SOURCE_FORMAT");
                     if(source!=null && !source.equals(found)) throw fail("SOURCE_CHANGED");
                     source=found;
-                    yield value(Map.of("sourceId",source.id(),"format",filename.endsWith(".pdf")?"PDF":filename.endsWith(".docx")?"DOCX":"TEXT","bytes",source.bytes(),"pages",source.pages(),"ocrEligible",ocrEligible(source)));
+                    yield value(Map.of("sourceId",source.id(),"format",filename.endsWith(".pdf")?"PDF":filename.endsWith(".docx")?"DOCX":"TEXT","bytes",source.bytes(),"pages",source.pages(),"ocrEligible",ocrEligible(source)&&context.ocrConsent()));
                 }
                 case "extract_text" -> {
                     if(source==null || draft!=null) throw fail("INVALID_STATE");
@@ -103,6 +103,7 @@ public final class AgentToolRegistry {
                     boolean ocr=string(a,"mode").equals("OCR") && localSections.isEmpty();
                     if(ocr) {
                         if(!ocrEligible(source)) throw fail("OCR_LIMIT");
+                        if(!context.ocrConsent()) throw fail("OCR_CONSENT_REQUIRED");
                         Duration budget=remaining.minusNanos(System.nanoTime()-started);
                         if(budget.isZero() || budget.isNegative()) throw fail("DEADLINE");
                         sections=checkedSections(ports.extractOcr(context,source,budget));
@@ -112,7 +113,7 @@ public final class AgentToolRegistry {
                     extractionId=UUID.randomUUID();
                     extractionMode=ocr?"OCR":"LOCAL";
                     yield value(Map.of("extractionId",extractionId.toString(),"sections",sections.size(),"mode",extractionMode,
-                            "quality",sections.isEmpty()?"EMPTY_TEXT":"TEXT_AVAILABLE","ocrEligible",ocrEligible(source)));
+                            "quality",sections.isEmpty()?"EMPTY_TEXT":"TEXT_AVAILABLE","ocrEligible",ocrEligible(source)&&context.ocrConsent()));
                 }
                 case "generate_draft" -> {
                     if(extractionId==null || !extractionId.equals(uuid(a,"extractionId")) || sections.isEmpty() || draft!=null) throw fail("INVALID_STATE");

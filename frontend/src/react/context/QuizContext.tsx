@@ -456,7 +456,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const matches=rows.filter(r=>r.soal.tingkat===tingkat&&(!topic||r.soal.topik.toLowerCase().includes(topic)||topic.includes(r.soal.topik.toLowerCase())||r.mapel.toLowerCase()===topic));
     if(!matches.length)throw new Error("Belum ada soal salah untuk topik ini di server.");
     const mapel=matches[0].mapel;
-    const questions=matches.filter(r=>r.mapel===mapel).map(r=>({...r.soal,mapel,insightKelemahan:"Target remedial: soal yang sebelumnya belum dikuasai."}));
+    const questions=matches.filter(r=>r.mapel===mapel).map((r,i)=>({...r.soal,id:i+1,mapel,insightKelemahan:"Target remedial: soal yang sebelumnya belum dikuasai."}));
     return startSession("FOKUS_KELEMAHAN",questions.length,tingkat,questions,mapel,`Remedial ${customTopik||mapel}`);
   };
 

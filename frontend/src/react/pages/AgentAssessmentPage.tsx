@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -75,6 +75,8 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
   const [topic, setTopic] = useState("");
   const [count, setCount] = useState(5);
   const [consent, setConsent] = useState(false);
+  const [ocrConsent, setOcrConsent] = useState(false);
+  useEffect(() => { setConsent(false); setOcrConsent(false); }, [selectedSourceId]);
 
   const [activeView, setActiveView] = useState<AgentRunView | null>(null);
   const [reviewNote, setReviewNote] = useState("");
@@ -189,6 +191,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
   };
 
   const handleDeleteSource = async (sourceId: string) => {
+    if (!window.confirm("Hapus materi asli? Riwayat run, kutipan dan draf terdahulu tetap tersimpan. Materi yang sedang diproses tidak dapat dihapus.")) return;
     setError("");
     try {
       await agentAssessmentApi.deleteSource(sourceId);
@@ -215,7 +218,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
     try {
       const payload = {
         sourceId: selectedSourceId, jenjang: level, mapel: subject.trim(),
-        topik: topic.trim(), jumlahSoal: count, consent,
+        topik: topic.trim(), jumlahSoal: count, consent, ocrConsent: ocrConsent && sources.some(s => s.id === selectedSourceId && s.kind === "PDF"),
       };
       const pending = await pendingAgentStart(identity, payload, newRequestId);
       if (!mounted.current || getSessionIdentity() !== identity) return;
@@ -274,12 +277,6 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
       if (mounted.current) setBusy(false);
     }
   };
-
-  const progressPct = useMemo(() => {
-    if (!activeView) return 0;
-    if (!isAgentRunActive(activeView.run.state)) return 100;
-    return Math.min(92, Math.max(12, activeView.steps.length * 16));
-  }, [activeView]);
 
   return (
     <main className="min-h-screen relative" style={doodleStyle}>
@@ -462,10 +459,16 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
                     className="mt-0.5 accent-[#60795e] w-4 h-4"
                   />
                   <span>
-                    Saya menyetujui teks materi sumber dikirim ke model Gemini untuk menyusun draf soal. Estimasi kuota: 1 run aktif, maksimal 12 langkah alat, batas waktu 5 menit.
+                    Saya menyetujui teks materi sumber dikirim ke model Gemini untuk menyusun draf soal. Estimasi kuota: 1 run aktif, maksimal 12 langkah alat, batas waktu eksekusi 5 menit (antrean maksimal 15 menit).
                   </span>
                 </label>
 
+                {sources.some(s => s.id === selectedSourceId && s.kind === "PDF") && (
+                  <label className="flex items-start gap-2.5 text-xs text-slate-700 cursor-pointer">
+                    <input type="checkbox" checked={ocrConsent} onChange={e => setOcrConsent(e.target.checked)} className="mt-0.5 accent-[#60795e] w-4 h-4" />
+                    <span>Izinkan Gemini menerima PDF asli secara utuh untuk OCR hanya jika teks lokal tidak tersedia (maks. 3 MB, 30 halaman). Tanpa izin ini, PDF scan tidak dikirim.</span>
+                  </label>
+                )}
                 <button type="submit" disabled={busy || !selectedSourceId || runs.some(r => isAgentRunActive(r.state)) || !!(activeView && isAgentRunActive(activeView.run.state))} className={btnPrimary}>
                   <Play className="w-4 h-4" />
                   <span>{busy ? "Memulai Agen..." : "Mulai Susun Draf"}</span>
@@ -500,25 +503,19 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
                 )}
               </div>
 
-              <div className="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  className="h-full bg-[#60795e] transition-all duration-300"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-
               {isAgentRunActive(activeView.run.state) && (
-                <p className="inline-flex items-center gap-2 text-xs font-semibold text-[#60795e]">
+                <p role="status" className="inline-flex items-center gap-2 text-xs font-semibold text-[#60795e]">
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  Agen sedang menjalankan langkah alat secara berurutan... (aman jika halaman di-refresh)
+                  {activeView.run.state==="QUEUED" ? "Menunggu giliran worker." : "Agen sedang menjalankan alat."} {activeView.steps.length} langkah tercatat.
                 </p>
               )}
+              <p className="text-xs text-slate-500">{activeView.run.state==="QUEUED"?"Batas antrean":"Batas eksekusi"}: {new Date(activeView.run.deadline).toLocaleString("id-ID")}</p>
 
               {activeView.run.errorCode && (
                 <p className="text-xs font-semibold text-rose-700">
                   {activeView.run.errorCode === "OCR_LIMIT"
                     ? "PDF scan melewati batas OCR atau format tidak mendukung OCR. Gunakan PDF berbasis teks, perkecil/pisahkan PDF scan (maks. 3 MB dan 30 halaman), atau unggah TXT/DOCX. (OCR_LIMIT)"
-                    : `Kode kendala: ${activeView.run.errorCode}`}
+                    : activeView.run.errorCode === "OCR_CONSENT_REQUIRED" ? "PDF scan membutuhkan izin OCR. Mulai run baru dengan persetujuan PDF utuh, atau unggah materi berbasis teks." : `Kode kendala: ${activeView.run.errorCode}`}
                 </p>
               )}
 
@@ -527,8 +524,8 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
                   {activeView.steps.map((st) => (
                     <div key={`${st.attempt}-${st.ordinal}`} className="flex items-center justify-between px-3.5 py-2 text-xs">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-slate-500">#{st.ordinal}</span>
-                        <span className="font-bold text-slate-800">{st.tool}</span>
+                        <span className="font-mono text-slate-500">A{st.attempt} · #{st.ordinal}</span>
+                        <span className="font-bold text-slate-800">{st.tool}{st.detail && <span className="block font-normal text-slate-600">{st.detail}</span>}</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="px-2 py-0.5 rounded-full bg-white border border-[#B8CFB3] font-semibold text-[#4e634d]">
@@ -568,6 +565,25 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
                 )}
               </div>
 
+              {activeView.extraction && (
+                <details className="rounded-xl border border-slate-200 px-3 py-2 text-xs">
+                  <summary className="font-semibold cursor-pointer">Bukti ekstraksi {activeView.extraction.mode} · {activeView.extraction.sections.length} bagian</summary>
+                  <p className="break-all text-slate-500 my-2">SHA-256 sumber: {activeView.extraction.sourceHash}</p>
+                  {activeView.extraction.sections.map(section=><details key={section.id} className="border-t py-2">
+                    <summary className="cursor-pointer">{section.id} · {section.label}</summary>
+                    <p className="whitespace-pre-wrap max-h-60 overflow-auto mt-2">{section.text}</p>
+                  </details>)}
+                </details>
+              )}
+              {!!activeView.versions?.length && (
+                <details className="rounded-xl border border-slate-200 px-3 py-2 text-xs">
+                  <summary className="font-semibold cursor-pointer">Riwayat versi ({activeView.versions.length})</summary>
+                  {activeView.versions.map(v=><div key={v.version} className="border-t py-2 space-y-1">
+                    <p>Versi {v.version} · {v.status} · {v.questionCount} soal · {v.issueCount} temuan {v.reviewDecision&&`· ${v.reviewDecision}`}</p>
+                    <p className="break-all text-slate-500">{v.hash}</p>
+                  </div>)}
+                </details>
+              )}
               {activeView.draft.validation.length > 0 && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900 space-y-1">
                   <p className="font-bold inline-flex items-center gap-1.5">

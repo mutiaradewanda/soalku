@@ -67,7 +67,7 @@ const pendingStartMemory = new Map<string, string>();
 export async function pendingAgentStart(identity: string, payload: StartAgentRunInput,
   generate: () => string): Promise<PendingStart> {
   const encoded = new TextEncoder().encode(JSON.stringify([
-    identity, payload.sourceId, payload.jenjang, payload.mapel, payload.topik, payload.jumlahSoal, payload.consent,
+    identity, payload.sourceId, payload.jenjang, payload.mapel, payload.topik, payload.jumlahSoal, payload.consent, payload.ocrConsent === true,
   ]));
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", encoded)),
     b => b.toString(16).padStart(2, "0")).join("");
@@ -101,7 +101,7 @@ export async function pollAgentRun(
   } = {},
 ): Promise<AgentRunView> {
   const intervalMs = options.intervalMs ?? 2000;
-  const maxPolls = options.maxPolls ?? 160;
+  const maxPolls = options.maxPolls ?? 630;
   const sleep = options.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const check = () => {
     if (options.isCancelled?.()) throw new Error("POLL_STOPPED");

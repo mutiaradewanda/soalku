@@ -32,12 +32,13 @@ class AgentWorker implements HealthIndicator {
     }
     @Scheduled(initialDelayString="${soalku.agent.poll-ms:5000}",fixedDelayString="${soalku.agent.poll-ms:5000}")
     public void poll(){
-        if(!enabled||!gemini.configured()||executor.isShutdown()||!busy.compareAndSet(false,true))return;
+        if(executor.isShutdown()||!busy.compareAndSet(false,true))return;
         try{
             executor.execute(()->{
                 try{
+                    repository.reapExpired();
                     sources.cleanOne();
-                    repository.claim(gemini.model()).ifPresent(claim->{
+                    if(enabled&&gemini.configured()) repository.claim(gemini.model()).ifPresent(claim->{
                         if(client==null)client=new AgentGeminiClient(gemini);
                         process(claim,client);
                     });
@@ -53,7 +54,7 @@ class AgentWorker implements HealthIndicator {
         var orchestrator=new AgentOrchestrator(client,new AgentToolRegistry(ports),AgentLimits.defaults());
         // Deadline persisted in DB; local duration is never allowed to extend it.
         var budget=Duration.between(Instant.now(),claim.run().deadline());
-        var result=orchestrator.run(claim.context(),()->!repository.heartbeat(claim),step->repository.recordStep(claim,step),budget);
+        var result=orchestrator.run(claim.context(),()->!repository.heartbeat(claim),step->repository.recordStep(claim,step),budget,kind->repository.consume(claim,kind));
         if(!stopping.get()&&!Thread.currentThread().isInterrupted())repository.finish(claim,result.state(),result.code());
         log.atInfo().addKeyValue("event","agent.run_attempt_finished").addKeyValue("run_id",claim.run().id())
                 .addKeyValue("attempt",claim.attempt()).addKeyValue("outcome",result.state()).addKeyValue("code",result.code())

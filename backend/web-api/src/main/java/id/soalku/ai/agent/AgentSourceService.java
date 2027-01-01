@@ -108,7 +108,7 @@ class AgentSourceService implements AgentDocumentTools.SourceStore {
                 }
             }
             // Real existing bounded extractor verifies format, decompression and content.
-            try { extractor.extract(filename,bytes); }
+            try { extractor.extractText(filename,bytes); }
             catch(ExtractionFailure ex){if(!kind.equals("PDF")||!ex.code().equals("EMPTY_DOCUMENT"))throw ex;}
             return pages;
         }catch(IOException|ExtractionFailure ex){throw AgentRunException.bad("INVALID_SOURCE","Berkas tidak dapat dibaca atau melebihi batas ekstraksi.");}

@@ -40,7 +40,7 @@ class AgentRunService {
         Target target;
         try{target=new Target(req.jenjang(),req.mapel(),req.topik(),req.jumlahSoal());}
         catch(IllegalArgumentException ex){throw AgentRunException.bad("INVALID_TARGET","Jenjang, mapel, topik, atau jumlah soal tidak valid.");}
-        return repository.start(owner,req.sourceId(),target,gemini.model(),key);
+        return repository.start(owner,req.sourceId(),target,gemini.model(),key,Boolean.TRUE.equals(req.ocrConsent()));
     }
     List<RunSummary> runs(long owner,int page){
         if(page<0||page>1000)throw AgentRunException.bad("INVALID_PAGE","Halaman tidak valid.");

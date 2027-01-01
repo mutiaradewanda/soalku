@@ -24,3 +24,9 @@
 
 ## Rollback
 U15 menolak rollback apabila ada catatan sumber cloud atau materi SUPABASE. Jangan menghapus bucket atau ledger untuk memaksa rollback; pertahankan data dan rencanakan pemindahan secara terverifikasi.
+
+## Complete private backup (DB + Storage)
+
+The original `scripts/backup-supabase-private.sh` is DB-only. For a complete backup use `scripts/backup-supabase-complete.sh` with the existing `soalku_backup` PostgreSQL service, private destination and public age recipient; set `SOALKU_BACKUP_STORAGE_URL`, `SOALKU_BACKUP_STORAGE_BUCKET`, and a server-only `SOALKU_BACKUP_STORAGE_KEY` through a secure environment. Use the dedicated private material bucket (not a dataset bucket). Pause all app writers, upload sessions and workers, then explicitly set `SOALKU_BACKUP_WRITERS_PAUSED=yes`. DB and Storage cannot be atomically snapshotted across services. Both archives must succeed before the completed directory is published; there are no plaintext dump/object files.
+
+Verify ciphertext checksums with `shasum -a 256 -c SHA256SUMS` from that directory. Use your locally protected age identity to pipe decrypted Storage into `python3 scripts/storage-backup.py --verify`; this verifies each size/hash against the encrypted manifest without extracting. Validate the DB archive with `age -d -i /path/to/private-identity database.dump.age | pg_restore --list`. Keep backups offline/private and retain according to the owner's policy. Restore drill: restore into a separate test DB/schema and separate private bucket, verify all DB storage references against restored object keys/hash, test read/download and the approval flow, then destroy the test environment according to policy. Do not restore over production or claim production recovery has been tested from checksums alone.

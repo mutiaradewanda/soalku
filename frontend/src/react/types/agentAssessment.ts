@@ -48,6 +48,7 @@ export interface AgentStepView {
   tool: string;
   outcome: string;
   durationMillis: number;
+  detail?: string | null;
   createdAt: string;
 }
 
@@ -86,6 +87,8 @@ export interface AgentRunView {
   run: AgentRunSummary;
   steps: AgentStepView[];
   draft: AgentDraftView | null;
+  versions?: {version:number;status:string;hash:string;questionCount:number;issueCount:number;reviewDecision:string|null}[];
+  extraction?: {mode:"LOCAL"|"OCR";sourceHash:string;sections:{id:string;label:string;text:string}[]} | null;
 }
 
 export interface ApprovedAgentDraftSummary {
@@ -106,6 +109,7 @@ export interface StartAgentRunInput {
   topik: string;
   jumlahSoal: number;
   consent: boolean;
+  ocrConsent?: boolean;
 }
 
 export interface ReviewAgentDraftInput {

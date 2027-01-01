@@ -15,13 +15,13 @@ final class PdfExtraction {
     private record Line(float y, String text, float size) { }
     private record Picture(float y, PDImage image) { }
 
-    static ExtractedDocument read(byte[] bytes) throws IOException {
+    static ExtractedDocument read(byte[] bytes,boolean includeImages) throws IOException {
         if (bytes.length < 5 || !new String(bytes,0,5,java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-"))
             throw new ExtractionFailure("CORRUPT_DOCUMENT", "Isi file bukan dokumen PDF.");
         try (var document = Loader.loadPDF(bytes)) {
             if (document.isEncrypted()) throw new ExtractionFailure("ENCRYPTED_DOCUMENT", "PDF terenkripsi tidak didukung. Unggah PDF tanpa password.");
             if (document.getNumberOfPages() > 200) throw new ExtractionFailure("EXTRACTION_LIMIT", "PDF maksimal 200 halaman.");
-            checkStreams(document);
+            checkStreams(document,includeImages);
             var output = new SectionCollector();
             boolean anyText = false;
             boolean foundHeading = false;
@@ -33,7 +33,7 @@ final class PdfExtraction {
                 boolean pageHeadings = lines.stream().anyMatch(line -> isHeading(line,body));
                 if (!foundHeading && !pageHeadings) output.fallback("Halaman " + (pageIndex+1));
                 var page = document.getPage(pageIndex);
-                var graphics = new Images(page); graphics.processPage(page);
+                var graphics = new Images(page); if(includeImages) graphics.processPage(page);
                 int imageIndex = 0;
                 graphics.pictures.sort(Comparator.comparingDouble(Picture::y));
                 for (var line : lines) {
@@ -45,7 +45,7 @@ final class PdfExtraction {
                 }
                 while (imageIndex < graphics.pictures.size()) addImage(output,graphics.pictures.get(imageIndex++));
             }
-            return output.result(anyText ? List.of() : List.of("PDF tidak memiliki teks. Gambar disimpan; OCR belum tersedia."));
+            return output.result(anyText ? List.of() : List.of(includeImages ? "PDF tidak memiliki teks. Gambar disimpan; OCR belum tersedia." : "PDF tidak memiliki teks lokal."));
         } catch (InvalidPasswordException failure) {
             throw new ExtractionFailure("ENCRYPTED_DOCUMENT", "PDF dilindungi password. Unggah PDF tanpa password.",failure);
         }
@@ -55,14 +55,14 @@ final class PdfExtraction {
                 && (line.size >= body * 1.2f || line.text.matches("(?i)bab\\s+[ivx0-9]+(?:\\s.*)?"));
     }
     /** Decode non-image streams through a bounded sink before PDFBox caches page/form content. */
-    private static void checkStreams(PDDocument document) throws IOException {
+    private static void checkStreams(PDDocument document,boolean includeImages) throws IOException {
         var cos = document.getDocument();
         if (cos.getXrefTable().size()>10000) throw pdfLimit();
         long total=0;
         for (var key : new ArrayList<>(cos.getXrefTable().keySet())) {
             if (!(cos.getObjectFromPool(key).getObject() instanceof org.apache.pdfbox.cos.COSStream stream)) continue;
             if (COSName.IMAGE.equals(stream.getCOSName(COSName.SUBTYPE))) {
-                SectionCollector.checkPixels(stream.getInt(COSName.WIDTH),stream.getInt(COSName.HEIGHT));
+                if(includeImages) SectionCollector.checkPixels(stream.getInt(COSName.WIDTH),stream.getInt(COSName.HEIGHT));
                 continue;
             }
             var filters=new ArrayList<COSName>();

@@ -45,8 +45,10 @@ Raffi Azzaky Ramadhani (Ketua) · Muhammad Rizqi Firdaus · Mutiara Dewanda Pris
 
 ```mermaid
 flowchart LR
-    A["Materi / bank soal"] --> B["Ringkasan dan generasi AI"]
-    B --> C["Kurasi soal"]
+    A["Materi privat guru"] --> B["Agen: read / extract / generate / validate"]
+    B --> R["Revisi jika ada temuan"]
+    R --> B
+    B --> C["Tinjauan guru: setuju / edit / tolak"]
     C --> D["Latihan / CBT"]
     A --> D
     D --> E["Evaluasi hasil"]
@@ -58,7 +60,11 @@ flowchart LR
 - Ujian privat: satu kesempatan per siswa; kunci jawaban dirilis oleh guru.
 - Soal hasil AI harus ditinjau sebelum dipublikasikan.
 
-**Status:** alur inti sudah diimplementasikan. Agentic AI lanjutan, validasi penuh dataset, sinkronisasi Drive terjadwal, serta reset email masih memerlukan pengembangan, konfigurasi, atau verifikasi.
+**Status implementasi lokal:** alur agen penilaian menggunakan native function calling Gemini dan keenam alat server: `read_source`, `extract_text`, `generate_draft`, `validate_draft`, `revise_draft`, `save_pending`. Model memilih langkah; server membatasi tindakan. Alat simpan hanya menghasilkan draf menunggu review, bukan soal yang otomatis terbit. Guru memeriksa sumber, versi dan hash sebelum menyetujui draf untuk ujian privat. Hasil ujian privat masuk remedial setelah guru merilis kunci.
+
+**Batas dan privasi:** 1–10 soal, 1 run aktif per guru, 12 alat/2 revisi/2 retry per run (termasuk recovery worker), 5 menit eksekusi, antrean maksimal 15 menit. PDF diproses lokal terlebih dahulu; OCR PDF asli hanya dengan persetujuan tambahan, ukuran ≤3 MB dan ≤30 halaman. Materi privat dapat dihapus oleh guru setelah run aktif berhenti; bukti ekstraksi dan draf historis dipertahankan. Aktifkan agen hanya dengan konfigurasi `AGENT_ASSESSMENT_ENABLED=true` dan Gemini server key; jangan masukkan key ke frontend.
+
+**Verifikasi rilis:** implementasi dan pengujian lokal tidak sama dengan demo production. Sebelum menyatakan siap lomba, jalankan E2E guru–agen–review–ujian–rilis–remedial memakai akun dummy dan verifikasi migrasi PostgreSQL, pengiriman email terverifikasi, serta backup/restore Storage pada lingkungan terisolasi. Video demo lama belum menjadi bukti alur agen ini.
 
 ## 3. Tech Stack
 

@@ -94,6 +94,15 @@ export const authApi = {
     await apiFetch<void>("/api/auth/me/avatar", {method:"DELETE", headers:{Authorization:`Bearer ${token}`}});
   },
 
+  async emailVerificationStatus(): Promise<{enabled:boolean;verified:boolean}> {
+    return apiFetch("/api/auth/email-verification",{method:"GET"});
+  },
+  async requestEmailVerification(): Promise<void> {
+    return apiFetch("/api/auth/email-verification/request",{method:"POST"});
+  },
+  async confirmEmailVerification(token:string): Promise<void> {
+    return apiFetch("/api/auth/email-verification/confirm",{method:"POST",body:JSON.stringify({token})});
+  },
   async changePassword(currentPassword: string, newPassword: string): Promise<void> {
     return apiFetch<void>("/api/auth/me/password", {method:"PUT", body:JSON.stringify({currentPassword,newPassword})});
   },

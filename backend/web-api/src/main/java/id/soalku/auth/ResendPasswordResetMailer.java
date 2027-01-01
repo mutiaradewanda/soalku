@@ -19,9 +19,16 @@ class ResendPasswordResetMailer {
     private final HttpClient client=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).followRedirects(HttpClient.Redirect.NEVER).build();
     ResendPasswordResetMailer(PasswordResetProperties properties,ObjectMapper json){this.properties=properties;this.json=json;}
     int send(String email,String link) throws IOException,InterruptedException {
+        return sendPayload(payload(properties.getFrom(),email,link));
+    }
+    int sendVerification(String email,String token)throws IOException,InterruptedException{
+        return sendPayload(Map.of("from",properties.getFrom(),"to",List.of(email),"subject","Verifikasi email SoalKu",
+                "text","Salin kode ini ke Profil akun SoalKu dalam 15 menit: "+token+"\nJangan bagikan kode kepada siapa pun. Jika tidak meminta, abaikan email ini."));
+    }
+    private int sendPayload(Map<String,Object> data)throws IOException,InterruptedException{
         var req=HttpRequest.newBuilder(URI.create("https://api.resend.com/emails"))
                 .timeout(Duration.ofSeconds(12)).header("Authorization","Bearer "+properties.getApiKey())
-                .header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload(properties.getFrom(),email,link)))).build();
+                .header("Content-Type","application/json").POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(data))).build();
         return client.send(req,HttpResponse.BodyHandlers.discarding()).statusCode();
     }
     static Map<String,Object> payload(String sender,String email,String link){
