@@ -20,6 +20,13 @@ CORRECTIONS = {
 # Item-level curriculum review, not a blanket topic rename. Preserve source
 # provenance and the verified answer; a changed source must be reviewed again.
 CLASSIFICATION_CORRECTIONS = {
+    ("19ORjKury90FBZ3wfut4r1NWZ1BviT-aI", 7): {
+        "id": "98dfb4b6beeb95dbf16e5d15e1d1eeb4",
+        "hash": "d9ad3dde33808a14e5928898d0016c925b3fbb2de4bd76920cd61b4630fb0b8d",
+        "before": {"subject": "Matematika", "level": "SD", "grade": 4,
+                   "grades": [4], "chapter": "Matematika"},
+        "after": {"chapter": "Pecahan"},
+    },
     ("1tt-9Xuv6FmrX743c49d7ekJW6AKyVIy1", 40): {
         "id": "08f586db72472049ef0f67e9feffc8ac",
         "hash": "9931406dbe275fa80089da0b74d4b30a376bed23a0cdf5608867d0b81d050672",

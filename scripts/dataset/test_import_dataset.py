@@ -49,4 +49,18 @@ class DatasetValidation(unittest.TestCase):
             unrelated=parse_file({**meta,"id":"unrelated"},record)[0][0]
             self.assertEqual(unrelated["status"],"VERIFIED")
             self.assertEqual(unrelated["question"]["level"],"SMP")
+    def test_sd_fraction_classification_preserves_grade_and_verified_answer(self):
+        meta={"id":"19ORjKury90FBZ3wfut4r1NWZ1BviT-aI","title":"Matematika.docx","level":"SD","folder":"Kelas 4","mime":"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+        preamble="\n".join(f"Hasil dari {i} + 1 adalah ...\nA. {i+1}\nB. {i+2}\nC. {i+3}\nD. {i+4}\nKunci: A" for i in range(1,7))
+        record={"text":preamble+"\nHasil dari 1/2 + 1/4 adalah ...\nA. 2/6\nB. 3/4\nC. 2/4\nD. 1/8\nKunci: B"}
+        rows,_=parse_file(meta,record)
+        target=rows[6]["question"]
+        self.assertEqual(target["id"],"98dfb4b6beeb95dbf16e5d15e1d1eeb4")
+        self.assertEqual(rows[6]["status"],"VERIFIED")
+        self.assertEqual((target["level"],target["grade"],target["grades"],target["chapter"],target["correct_answer"]),("SD",4,[4],"Pecahan","B"))
+        self.assertEqual(len(target["options"]),4)
+        self.assertTrue(all(row["question"]["chapter"]=="Matematika" for row in rows[:6]))
+        changed=parse_file(meta,{"text":record["text"].replace("D. 1/8","D. 1/9")})[0][6]
+        self.assertEqual(changed["status"],"QUARANTINE")
+        self.assertIn("classification_review_required",changed["reasons"])
 if __name__=="__main__":unittest.main()
