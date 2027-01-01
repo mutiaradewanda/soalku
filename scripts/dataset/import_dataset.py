@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from fractions import Fraction
 from pathlib import Path
 from academic_review import review as independent_review
-from academic_corrections import content_hash, CORRECTIONS
+from academic_corrections import content_hash, CORRECTIONS, apply_classification_correction
 from legacy_english import extract as extract_legacy_english, digest as english_digest, REVIEWED, HELD
 from manual_review import REVIEWED as MANUAL_REVIEWED, CONTEXT_REVIEWED
 
@@ -340,6 +340,9 @@ def parse_file(meta,record):
             data["source_correct_answer"]=original_key
         if key!=original_key or expl!=original_expl:
             data["source_explanation"]=original_expl
+        if apply_classification_correction(data)=="review_required":
+            status=data["validation_status"]="QUARANTINE"
+            errors.append("classification_review_required")
         out.append({"id":ident,"status":status,"reasons":sorted(set(errors)),"question":data})
     if expected:
         missing=sorted(set(range(1,expected+1))-set(found))

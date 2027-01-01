@@ -40,6 +40,36 @@ class ValidatorTest(unittest.TestCase):
     def test_pilot_excludes_quarantine_and_caps(self):
         self.assertEqual(len(select_pilot([fixture(),fixture('QUARANTINE')],1)),1)
 
+    def test_small_pilot_balances_levels_and_reserves_verified_controls(self):
+        items=[]
+        for level,grade in [('SD',4),('SMP',7),('SMA',10)]:
+            for i in range(12):
+                item=fixture(level=level,grade=grade,subject=f'Subject {i}',question=f'Example question {i}?')
+                item['id']=item['payload']['id']=f'{level}-candidate-{i}'
+                items.append(item)
+            control=fixture('VERIFIED',level=level,grade=grade,subject='Control',question='Reviewed example?')
+            control['id']=control['payload']['id']=f'{level}-control'
+            items.append(control)
+        sample=select_pilot(items,20)
+        self.assertEqual(len(sample),20)
+        self.assertEqual(len({item['id'] for item in sample}),20)
+        counts={level:sum(i['payload']['level']==level for i in sample) for level in ('SD','SMP','SMA')}
+        self.assertLessEqual(max(counts.values())-min(counts.values()),1)
+        self.assertEqual({i['payload']['level'] for i in sample if i['status']=='VERIFIED'},{'SD','SMP','SMA'})
+        self.assertEqual(sum(i['status']=='STRUCTURE_VALID' for i in sample),17)
+        self.assertEqual([i['id'] for i in sample],[i['id'] for i in select_pilot(list(reversed(items)),20)])
+
+    def test_tiny_pilot_prioritizes_candidates_and_redistributes_unused_slots(self):
+        items=[]
+        for level,grade,status in [('SD',4,'STRUCTURE_VALID'),('SMP',7,'STRUCTURE_VALID'),('SMA',10,'STRUCTURE_VALID'),('SMA',10,'VERIFIED')]:
+            item=fixture(status,level=level,grade=grade)
+            item['id']=item['payload']['id']=f'{level}-{status}'
+            items.append(item)
+        selected=select_pilot(items,3)
+        self.assertEqual({i['payload']['level'] for i in selected},{'SD','SMP','SMA'})
+        self.assertTrue(all(i['status']=='STRUCTURE_VALID' for i in selected))
+        self.assertEqual(len(select_pilot(items,10)),4)
+
     def test_mock_pilot_runs_twice_and_never_publishes(self):
         with tempfile.TemporaryDirectory() as directory:
             inp=Path(directory)/'source.csv';out=Path(directory)/'out';item=fixture()

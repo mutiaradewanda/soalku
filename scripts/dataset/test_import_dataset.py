@@ -1,4 +1,6 @@
 import unittest
+from unittest.mock import patch
+from academic_corrections import content_hash
 from import_dataset import math_review, parse_file, deduplicate
 
 class DatasetValidation(unittest.TestCase):
@@ -23,4 +25,28 @@ class DatasetValidation(unittest.TestCase):
         import copy
         b=copy.deepcopy(a);b["id"]="b";b["question"]["id"]="b";b["question"]["correct_answer"]="B"
         deduplicate([a,b]);self.assertEqual([a["status"],b["status"]],["QUARANTINE","QUARANTINE"])
+    def test_reviewed_classification_is_exact_and_preserves_provenance(self):
+        meta={"id":"classification-fixture","title":"Matematika - SMP Kelas 8-9 - Sistem Persamaan Linear Dua Variabel.docx","level":"SMP","folder":"Kelas 8-9","mime":"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+        record={"text":"1. Pada sistem persamaan x + y + z = 12, x + y = 7, dan x - y = 1, nilai z adalah...\nA. 2\nB. 3\nC. 4\nD. 5\nKunci: D"}
+        original=parse_file(meta,record)[0][0]["question"]
+        self.assertEqual(original["validation_status"],"VERIFIED")
+        rule={"id":original["id"],"hash":content_hash(original["question"],original["options"],original["correct_answer"]),
+              "before":{"subject":"Matematika","level":"SMP","grade":8,"grades":[8,9],"chapter":"Sistem Persamaan Linear Dua Variabel"},
+              "after":{"level":"SMA","grade":10,"grades":[10],"chapter":"Sistem Persamaan Linear Tiga Variabel"}}
+        with patch("academic_corrections.CLASSIFICATION_CORRECTIONS",{(meta["id"],1):rule},create=True):
+            corrected=parse_file(meta,record)[0][0]
+            self.assertEqual(corrected["status"],"VERIFIED")
+            for key,value in rule["after"].items(): self.assertEqual(corrected["question"][key],value)
+            for key in ("id","question","options","correct_answer","source_title","source_folder","source_file_id","source_number"):
+                self.assertEqual(corrected["question"][key],original[key])
+            self.assertIn("classification_review:exact_item",corrected["question"]["validation_notes"])
+            changed=parse_file(meta,{"text":record["text"].replace("A. 2","A. 1")})[0][0]
+            self.assertEqual(changed["status"],"QUARANTINE")
+            self.assertIn("classification_review_required",changed["reasons"])
+            mismatched=parse_file({**meta,"title":meta["title"].replace("Dua Variabel","Lainnya")},record)[0][0]
+            self.assertEqual(mismatched["status"],"QUARANTINE")
+            self.assertIn("classification_review_required",mismatched["reasons"])
+            unrelated=parse_file({**meta,"id":"unrelated"},record)[0][0]
+            self.assertEqual(unrelated["status"],"VERIFIED")
+            self.assertEqual(unrelated["question"]["level"],"SMP")
 if __name__=="__main__":unittest.main()

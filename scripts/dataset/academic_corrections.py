@@ -16,3 +16,30 @@ CORRECTIONS = {
 "48f40cf790028a6cd4b23ccd7784ebef1ebbeae790d8e56fc4a7a208c309aace":("D","(5^4 × 5^(-3)) ÷ 5^2 = 5^(4-3-2) = 5^(-1) = 1/5."),
 "6e8c58fd8c1794dd8579114b9be94042d73b9016f7918bdb8d94b524bfbd78b9":("C","Antiturunannya x^3 - 3x^2. Nilai pada 2 = -4 dan pada -1 = -4; selisihnya 0."),
 }
+
+# Item-level curriculum review, not a blanket topic rename. Preserve source
+# provenance and the verified answer; a changed source must be reviewed again.
+CLASSIFICATION_CORRECTIONS = {
+    ("1tt-9Xuv6FmrX743c49d7ekJW6AKyVIy1", 40): {
+        "id": "08f586db72472049ef0f67e9feffc8ac",
+        "hash": "9931406dbe275fa80089da0b74d4b30a376bed23a0cdf5608867d0b81d050672",
+        "before": {"subject": "Matematika", "level": "SMP", "grade": 8,
+                   "grades": [8, 9], "chapter": "Sistem Persamaan Linear Dua Variabel"},
+        "after": {"level": "SMA", "grade": 10, "grades": [10],
+                  "chapter": "Sistem Persamaan Linear Tiga Variabel"},
+    },
+}
+
+
+def apply_classification_correction(question):
+    """Apply only an exact, already verified item; otherwise flag for review."""
+    rule = CLASSIFICATION_CORRECTIONS.get((question.get("source_file_id"), question.get("source_number")))
+    if rule is None:
+        return None
+    if (question.get("id") != rule["id"] or question.get("validation_status") != "VERIFIED"
+            or any(question.get(k) != v for k, v in rule["before"].items())
+            or content_hash(question.get("question"), question.get("options"), question.get("correct_answer")) != rule["hash"]):
+        return "review_required"
+    question.update(rule["after"])
+    question["validation_notes"] = sorted(set(question.get("validation_notes", [])) | {"classification_review:exact_item"})
+    return "corrected"

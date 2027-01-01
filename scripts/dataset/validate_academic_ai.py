@@ -94,18 +94,39 @@ def reconcile(item,a,b):
 
 
 def select_pilot(items,limit):
-    strata=collections.defaultdict(list)
+    # A small pilot must not exhaust alphabetically first strata before reaching SMP.
+    # Balance levels, diversify subjects within each level, and hold out a small
+    # independently reviewed control set without sacrificing most candidate slots.
+    strata=collections.defaultdict(lambda:collections.defaultdict(list))
     for item in items:
         state,_=preflight(item)
         if state in {'AI_REVIEW_REQUIRED','EXACT_MATCH_REVIEW','EXISTING_VERIFIED','MANUAL_MATCH_REVIEW'}:
-            p=item['payload'];strata[(item['status'],p['level'],p['subject'])].append(item)
-    for group in strata.values():group.sort(key=fingerprint)
-    selected=[]
-    while len(selected)<limit and strata:
-        for key in sorted(list(strata)):
-            if len(selected)>=limit:break
-            group=strata[key];selected.append(group.pop());
-            if not group:del strata[key]
+            p=item['payload'];strata[(p['level'],item['status'])][p['subject']].append(item)
+    pools={}
+    for key,subjects in strata.items():
+        groups=collections.deque()
+        for subject in sorted(subjects):
+            groups.append(sorted(subjects[subject],key=lambda i:(fingerprint(i),i['id']),reverse=True))
+        pools[key]=groups
+    levels=[level for level in GRADES if any(key[0]==level for key in pools)]
+    selected=[];counts=collections.Counter()
+
+    def take(level,status):
+        groups=pools[(level,status)];group=groups.popleft()
+        selected.append(group.pop());counts[level]+=1
+        if group:groups.append(group)
+        if not groups:del pools[(level,status)]
+
+    # Reserve at most one existing VERIFIED item per represented level only when
+    # the budget can accommodate both controls and new candidates.
+    if levels and limit>=2*len(levels):
+        for level in levels:
+            if (level,'VERIFIED') in pools:take(level,'VERIFIED')
+    while len(selected)<limit and pools:
+        status='STRUCTURE_VALID' if any(key[1]=='STRUCTURE_VALID' for key in pools) else 'VERIFIED'
+        available=[level for level in levels if (level,status) in pools]
+        if not available:break
+        take(min(available,key=lambda level:counts[level]),status)
     return selected
 
 
