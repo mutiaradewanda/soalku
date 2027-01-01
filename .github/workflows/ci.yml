@@ -51,4 +51,12 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+      - name: Verify V19–V22 against populated legacy schema
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: 5432
+          PGDATABASE: soalku_test
+          PGUSER: soalku_test
+          PGPASSWORD: local_ci_test_only
+        run: bash scripts/test-agent-v19-v22-sql.sh
       - run: mvn -B -Ppostgres-it clean verify
