@@ -1,6 +1,6 @@
 import { ApiError, apiFetch, getSessionIdentity } from "./apiClient";
 import { KodeUndangan, RiwayatPengerjaanSiswa, SiswaBinaan } from "../types/mentor";
-import { summarizeHistory, uniqueResults } from "./learningIntegrity";
+import { summarizeStudentTopics, uniqueResults } from "./learningIntegrity";
 import { SesiLatihan } from "../types/quiz";
 
 export type Hasil = { tingkat: SiswaBinaan["tingkat"] } & Pick<RiwayatPengerjaanSiswa, "idSesi" | "tanggal" | "mapel" | "topik" | "mode" | "totalSoal" | "totalBenar" | "skor" | "rincianTopik" | "terverifikasi">;
@@ -119,15 +119,15 @@ export function keRiwayat(rows:Hasil[]):RiwayatPengerjaanSiswa[] {return uniqueR
 export function keSiswaBinaan(siswa: Siswa): SiswaBinaan {
   const riwayatPengerjaan=keRiwayat(siswa.riwayatPengerjaan);
   const terakhir = riwayatPengerjaan[0];
-  const summary = summarizeHistory(riwayatPengerjaan);
+  const summary = summarizeStudentTopics(riwayatPengerjaan.map(row => ({...row,tingkat:row.tingkat??siswa.tingkat})));
   return {
     ...siswa,
     riwayatPengerjaan,
     avatarColor: siswa.tingkat === "SD" ? "bg-amber-500" : "bg-[#84A282]",
     totalLatihan: summary.totalLatihan,
     akurasiRataRata: summary.akurasiRataRata,
-    topikKelemahan: riwayatPengerjaan.find((hasil) => hasil.skor < 70)?.topik ?? "Belum ada topik remedial",
-    statusRemedial: !terakhir ? "Bimbingan" : terakhir.skor >= 70 ? "Tuntas" : "Perlu Remedial",
+    topikKelemahan: summary.topikKelemahan,
+    statusRemedial: summary.statusRemedial,
     catatanGuru: siswa.catatanGuru ?? "",
     terakhirAktif: terakhir?.tanggal ?? "Terhubung",
   };

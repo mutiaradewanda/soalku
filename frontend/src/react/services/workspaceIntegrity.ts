@@ -9,6 +9,18 @@ export function studentsForLevel<T extends { tingkat: string }>(students: readon
   return students.filter(student => level === 'SEMUA' || student.tingkat === level);
 }
 
+export type WorkspaceSectionStatus = 'loading' | 'ready' | 'error';
+export type TeacherWorkspaceStatus = Record<'students' | 'tickets' | 'bank', WorkspaceSectionStatus>;
+export type TeacherWorkspaceLoad = { owner: string; page: number; status: TeacherWorkspaceStatus };
+
+/** Avoid showing an empty success state before a real response, including after an account/page change. */
+export function teacherWorkspaceStatus(previous: TeacherWorkspaceLoad | null, owner: string | undefined, page: number,
+  result?: { students?: unknown[]; tickets?: unknown[]; bank?: unknown[] }): TeacherWorkspaceStatus {
+  if (result) return { students: result.students !== undefined ? 'ready' : 'error', tickets: result.tickets !== undefined ? 'ready' : 'error', bank: result.bank !== undefined ? 'ready' : 'error' };
+  if (!owner || previous?.owner !== owner) return { students: 'loading', tickets: 'loading', bank: 'loading' };
+  return { ...previous.status, students: previous.page === page ? previous.status.students : 'loading' };
+}
+
 export async function loadTeacherWorkspace<T, S, B>(sources: {
   tickets: () => Promise<T[]>;
   students: () => Promise<S[]>;

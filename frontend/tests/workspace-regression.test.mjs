@@ -74,3 +74,13 @@ test('dataset rejects unknown answers, mismatched levels, and wrong-grade questi
     assert.deepEqual(await getRemoteMathQuestionsAsync('SMA',25,'Kelas 12 SMA'),[]);
   } finally {globalThis.fetch=oldFetch;}
 });
+
+test('workspace distinguishes loading, successful empty and independent failed sections', async () => {
+  const { teacherWorkspaceStatus } = await import('../src/react/services/workspaceIntegrity.ts');
+  assert.deepEqual(teacherWorkspaceStatus(null,'teacher',0),{students:'loading',tickets:'loading',bank:'loading'});
+  const result=await loadTeacherWorkspace({tickets:async()=>[],students:async()=>['student'],bank:async()=>{throw Error('Timeout')}});
+  const resolved={owner:'teacher',page:0,status:teacherWorkspaceStatus(null,'teacher',0,result)};
+  assert.deepEqual(resolved.status,{students:'ready',tickets:'ready',bank:'error'});
+  assert.deepEqual(teacherWorkspaceStatus(resolved,'teacher',1),{students:'loading',tickets:'ready',bank:'error'});
+  assert.deepEqual(teacherWorkspaceStatus(resolved,'different-teacher',0),{students:'loading',tickets:'loading',bank:'loading'});
+});

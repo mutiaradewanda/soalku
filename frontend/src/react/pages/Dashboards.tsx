@@ -5,6 +5,7 @@ import { useMateri } from "../context/MateriContext";
 import { useQuiz } from "../context/QuizContext";
 import { newRequestId } from "../services/sessionId";
 import { studentsForLevel } from "../services/workspaceIntegrity";
+import { summarizeStudentTopics } from "../services/learningIntegrity";
 import { Materi } from "../types/materi";
 import { isPendingDocument } from "../services/materialProcessing";
 import { SoalQuiz } from "../types/quiz";
@@ -1234,7 +1235,7 @@ export const GuruDashboard: React.FC = () => {
   const {
     soalList,
     siswaBinaanServer,
-    studentPage,hasMoreStudents,setStudentPage,
+    studentPage,hasMoreStudents,setStudentPage,teacherStatus,
     bimbinganError,
     kodeUndanganList,
     approveSoal,
@@ -1417,8 +1418,8 @@ export const GuruDashboard: React.FC = () => {
     return activeStudents
       .map((siswa) => {
         const historyForMapel = (siswa.riwayatPengerjaan || []).filter((r) => {
-          const m = (r.mapel || "").toLowerCase();
-          return m === target || m.includes(target) || target.includes(m);
+          const m = (r.mapel || "").toLowerCase().trim();
+          return !!m && (m === target || m.includes(target) || target.includes(m));
         });
 
         if (historyForMapel.length === 0) return {
@@ -1430,24 +1431,14 @@ export const GuruDashboard: React.FC = () => {
           riwayatPengerjaan: [],
         };
 
-        const totalSoal = historyForMapel.reduce((sum, h) => sum + (h.totalSoal || 0), 0);
-        const totalBenar = historyForMapel.reduce((sum, h) => sum + (h.totalBenar || 0), 0);
-        const akurasiMapel = totalSoal > 0 ? Math.round((totalBenar / totalSoal) * 100) : 0;
-
-        const worstSession = [...historyForMapel].sort((a, b) => a.skor - b.skor)[0];
-        const rawTopik = worstSession.topik || worstSession.mapel;
-        const cleanTopik = cleanTopicDisplay(rawTopik);
-        const topikKelemahanMapel =
-          worstSession.skor < 70 ? `${cleanTopik} (${worstSession.skor}%)` : "Tidak ada (Tuntas)";
-        const statusRemedialMapel: "Perlu Remedial" | "Bimbingan" | "Tuntas" =
-          akurasiMapel >= 70 ? "Tuntas" : "Perlu Remedial";
+        const summary = summarizeStudentTopics(historyForMapel.map(row => ({...row, tingkat:row.tingkat??siswa.tingkat})));
 
         return {
           ...siswa,
-          totalLatihan: historyForMapel.length,
-          akurasiRataRata: akurasiMapel,
-          topikKelemahan: topikKelemahanMapel,
-          statusRemedial: statusRemedialMapel,
+          totalLatihan: summary.totalLatihan,
+          akurasiRataRata: summary.akurasiRataRata,
+          topikKelemahan: summary.topikKelemahan,
+          statusRemedial: summary.statusRemedial,
           riwayatPengerjaan: historyForMapel,
         };
       })
@@ -1455,8 +1446,8 @@ export const GuruDashboard: React.FC = () => {
   }, [activeStudents, filterMapelSiswa, roleMode, user]);
 
   const avgAkurasi =
-    activeStudents.length > 0
-      ? (activeStudents.reduce((acc, s) => acc + (s.akurasiRataRata || 0), 0) / activeStudents.length).toFixed(1) + "%"
+    displayStudents.length > 0
+      ? (displayStudents.reduce((acc, s) => acc + (s.akurasiRataRata || 0), 0) / displayStudents.length).toFixed(1) + "%"
       : "0%";
 
   const pendingQuestions = soalList.filter(
@@ -1640,15 +1631,15 @@ export const GuruDashboard: React.FC = () => {
                 </div>
                 <div className="grid grid-cols-3 gap-2 w-full sm:w-auto sm:flex sm:items-center sm:gap-2.5">
                   <div className="p-2.5 sm:p-3 rounded-2xl bg-white/10 sm:bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[100px] sm:backdrop-blur-md drop-shadow-sm">
-                    <span className="text-xl sm:text-2xl font-black text-emerald-300 block">{activeStudents.length}</span>
+                    <span className="text-xl sm:text-2xl font-black text-emerald-300 block">{teacherStatus.students === 'ready' ? activeStudents.length : '—'}</span>
                     <span className="text-[9px] sm:text-[9.5px] font-bold text-emerald-100 uppercase">Siswa di halaman ini</span>
                   </div>
                   <div className="p-2.5 sm:p-3 rounded-2xl bg-white/10 sm:bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[100px] sm:backdrop-blur-md drop-shadow-sm">
-                    <span className="text-xl sm:text-2xl font-black text-emerald-200 block">{avgAkurasi}</span>
+                    <span className="text-xl sm:text-2xl font-black text-emerald-200 block">{teacherStatus.students === 'ready' ? avgAkurasi : '—'}</span>
                     <span className="text-[9px] sm:text-[9.5px] font-bold text-emerald-100 uppercase">Akurasi Kelas</span>
                   </div>
                   <div className="p-2.5 sm:p-3 rounded-2xl bg-white/10 sm:bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[108px] sm:backdrop-blur-md drop-shadow-sm">
-                    <span className="text-xl sm:text-2xl font-black text-amber-300 block">{pendingCount}</span>
+                    <span className="text-xl sm:text-2xl font-black text-amber-300 block">{teacherStatus.bank === 'ready' ? pendingCount : '—'}</span>
                     <span className="text-[9px] sm:text-[9.5px] font-bold text-amber-100 uppercase">Menunggu Review</span>
                   </div>
                 </div>
@@ -1673,7 +1664,7 @@ export const GuruDashboard: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex gap-2 items-center text-xs"><button disabled={studentPage===0} className="border rounded-lg px-2 py-1 disabled:opacity-40" onClick={()=>setStudentPage(studentPage-1)}>Sebelumnya</button><span>Hal. {studentPage+1}</span><button disabled={!hasMoreStudents} className="border rounded-lg px-2 py-1 disabled:opacity-40" onClick={()=>setStudentPage(studentPage+1)}>Berikutnya</button></div>
+                <div className="flex gap-2 items-center text-xs"><button disabled={studentPage===0 || teacherStatus.students==='loading'} className="border rounded-lg px-2 py-1 disabled:opacity-40" onClick={()=>setStudentPage(studentPage-1)}>Sebelumnya</button><span>Hal. {studentPage+1}</span><button disabled={!hasMoreStudents || teacherStatus.students!=='ready'} className="border rounded-lg px-2 py-1 disabled:opacity-40" onClick={()=>setStudentPage(studentPage+1)}>Berikutnya</button></div>
                 {/* Dropdown Kategori Mata Pelajaran Siswa - hanya tampil di Mode Wali Kelas */}
                 {roleMode === "WALI_KELAS" && (
                   <div className="relative w-full sm:w-auto sm:min-w-[210px]">
@@ -1682,7 +1673,7 @@ export const GuruDashboard: React.FC = () => {
                       onChange={(e) => setFilterMapelSiswa(e.target.value)}
                       className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
                     >
-                      <option value="SEMUA">Semua Mata Pelajaran ({activeStudents.length} Siswa)</option>
+                      <option value="SEMUA">Semua Mata Pelajaran ({teacherStatus.students === 'ready' ? `${activeStudents.length} Siswa` : '—'})</option>
                       {availableSiswaMapel.map((mapel) => (
                         <option key={mapel} value={mapel}>
                           {mapel}
@@ -1696,7 +1687,9 @@ export const GuruDashboard: React.FC = () => {
 
               {/* Students List */}
               <div className="space-y-3">
-                {activeStudents.length === 0 ? (
+                {teacherStatus.students !== 'ready' ? (
+                  <p role="status" className="p-5 text-center text-sm text-slate-600">{teacherStatus.students === 'loading' ? 'Memuat siswa binaan…' : 'Data siswa belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.'}</p>
+                ) : activeStudents.length === 0 ? (
                   <div className="p-8 text-center rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-4">
                     <div className="w-14 h-14 rounded-2xl bg-[#B8CFB3]/40 text-[#60795e] flex items-center justify-center mx-auto border border-[#B8CFB3]">
                       <Ticket className="w-7 h-7 text-[#84A282]" />
@@ -1947,7 +1940,9 @@ export const GuruDashboard: React.FC = () => {
               </div>
 
               <div className="space-y-2.5">
-                {myKodeList.length === 0 ? (
+                {teacherStatus.tickets !== 'ready' ? (
+                  <p role="status" className="p-5 text-center text-sm text-slate-600">{teacherStatus.tickets === 'loading' ? 'Memuat kode undangan…' : 'Kode undangan belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.'}</p>
+                ) : myKodeList.length === 0 ? (
                   <div className="p-6 text-center rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] space-y-2">
                     <Ticket className="w-8 h-8 text-[#84A282] mx-auto" />
                     <p className="text-xs text-slate-700 font-semibold">
@@ -2017,7 +2012,7 @@ export const GuruDashboard: React.FC = () => {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#B8CFB3]/60 pb-3.5">
             <div>
               <h3 className="text-base font-bold text-slate-900">
-                Antrean Review Soal AI ({pendingQuestions.length})
+                Antrean Review Soal AI ({teacherStatus.bank === 'ready' ? pendingQuestions.length : '—'})
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
                 Tinjau dan setujui butir soal hasil ekstraksi AI sebelum masuk ke Bank Soal aktif siswa
@@ -2033,14 +2028,14 @@ export const GuruDashboard: React.FC = () => {
                 >
                   {roleMode === "WALI_KELAS" && (
                     <option value="SEMUA">
-                      Semua Mata Pelajaran ({pendingQuestions.length})
+                      Semua Mata Pelajaran ({teacherStatus.bank === 'ready' ? pendingQuestions.length : '—'})
                     </option>
                   )}
                   {availablePendingMapel.map((mapel) => {
                     const count = pendingQuestions.filter((s) => s.mataPelajaran === mapel).length;
                     return (
                       <option key={mapel} value={mapel}>
-                        {mapel} ({count})
+                        {mapel} ({teacherStatus.bank === 'ready' ? count : '—'})
                       </option>
                     );
                   })}
@@ -2058,7 +2053,9 @@ export const GuruDashboard: React.FC = () => {
             </div>
           </div>
 
-          {filteredPendingQuestions.length === 0 ? (
+          {teacherStatus.bank !== 'ready' ? (
+            <p role="status" className="p-5 text-center text-sm text-slate-600">{teacherStatus.bank === 'loading' ? 'Memuat antrean review…' : 'Antrean review belum dapat dimuat. Muat ulang halaman untuk mencoba lagi.'}</p>
+          ) : filteredPendingQuestions.length === 0 ? (
             <div className="p-5 rounded-2xl bg-[#FEFAF3] border border-[#B8CFB3] flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#E8F0E8] text-[#60795e] flex items-center justify-center shrink-0">

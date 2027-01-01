@@ -44,3 +44,17 @@ export function aggregateTopics(rows: (Result & {mapel: string; topik: string; t
     };
   });
 }
+
+/** Same question-weighted topic statistics as the evaluation report. */
+export function summarizeStudentTopics(rows: Parameters<typeof aggregateTopics>[0]) {
+  const summary = summarizeHistory(rows);
+  const topics = aggregateTopics(rows).filter(topic => topic.totalDikerjakan > 0);
+  const weakest = topics.filter(topic => topic.persentaseAkurasi < 70).sort((a, b) =>
+    a.persentaseAkurasi - b.persentaseAkurasi || b.totalDikerjakan - a.totalDikerjakan ||
+    a.namaTopik.localeCompare(b.namaTopik, 'id-ID'))[0];
+  return {
+    ...summary,
+    topikKelemahan: weakest ? `${weakest.namaTopik} (${weakest.persentaseAkurasi}%)` : topics.length ? 'Tidak ada (Tuntas)' : 'Belum ada riwayat',
+    statusRemedial: (weakest ? 'Perlu Remedial' : topics.length ? 'Tuntas' : 'Bimbingan') as 'Perlu Remedial' | 'Tuntas' | 'Bimbingan',
+  };
+}
