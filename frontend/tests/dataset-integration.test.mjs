@@ -26,3 +26,23 @@ test('dataset exposes only reviewed items, supports grade ranges and 4-option SM
     assert.deepEqual(await getRemoteDatasetSubjectsAsync('SMA',''),[]);
   } finally {globalThis.fetch=original;}
 });
+
+test('remedial fallback stays within the exact verified topic, subject and grade', async () => {
+  const {getRemoteTopicQuestionsAsync} = await import('../src/react/services/referenceQuestionBank.ts?remedial-topic');
+  const original=globalThis.fetch;
+  const base={id:'correct-topic', validation_status:'VERIFIED', subject:'Matematika', level:'SMP',grade:8,grades:[8,9],
+    chapter:'Bilangan Berpangkat dan Bentuk Akar',question:'2^3?',options:{A:'6',B:'8',C:'9',D:'12'},correct_answer:'B'};
+  try {
+    globalThis.fetch=async()=>Response.json({questions:[base,
+      {...base,id:'other-topic',chapter:'Persamaan dan Pertidaksamaan Linear Satu Variabel'},
+      {...base,id:'other-grade',grade:7,grades:[7]},
+      {...base,id:'other-level',level:'SMA',grade:10,grades:[10]},
+      {...base,id:'other-subject',subject:'Informatika'},
+      {...base,id:'unverified',validation_status:'STRUCTURE_VALID'}]});
+    const rows=await getRemoteTopicQuestionsAsync('SMP','Matematika','Kelas 8 SMP',' bilangan berpangkat  dan bentuk akar ');
+    assert.deepEqual(rows.map(r=>r.id),['correct-topic']);
+    assert.equal(rows[0].opsi.find(o=>o.isBenar).teks,'8');
+    assert.deepEqual(await getRemoteTopicQuestionsAsync('SMP','Matematika','Kelas 8 SMP','Bilangan Berpangkat'),[]);
+    assert.deepEqual(await getRemoteTopicQuestionsAsync('SMP','Matematika','','Bilangan Berpangkat dan Bentuk Akar'),[]);
+  } finally {globalThis.fetch=original;}
+});

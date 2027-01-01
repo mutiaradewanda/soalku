@@ -90,7 +90,7 @@ export const EvaluationPage: React.FC = () => {
   ).length;
 
   const handleLaunchRemedial = async (topik: TopikEvaluasi) => {
-    try { await startRemedialSession(topik.tingkat, topik.namaTopik); navigate("/latihan/quiz"); }
+    try { await startRemedialSession(topik.tingkat, topik.namaTopik, topik.mataPelajaran); navigate("/latihan/quiz"); }
     catch (error) { setRemedialError(error instanceof Error ? error.message : "Remedial belum tersedia."); }
   };
 

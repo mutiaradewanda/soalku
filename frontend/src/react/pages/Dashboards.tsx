@@ -786,7 +786,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
               <button
                 onClick={async () => {
                   try {
-                    await startRemedialSession(level, topikKelemahanAktif.namaTopik);
+                    await startRemedialSession(level, topikKelemahanAktif.namaTopik, topikKelemahanAktif.mataPelajaran);
                     navigate("/latihan/quiz");
                   } catch (error) { setUploadError(error instanceof Error ? error.message : "Remedial belum tersedia."); }
                 }}

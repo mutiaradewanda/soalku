@@ -1,4 +1,5 @@
 import type { TopikEvaluasi } from '../types/mentor';
+import type { SoalQuiz } from '../types/quiz';
 
 export function uniqueQuestions<T extends { id: number; pertanyaan: string; opsi: Array<{label: string}> }>(questions: T[]): T[] {
   const prompts = new Set<string>();
@@ -57,4 +58,28 @@ export function summarizeStudentTopics(rows: Parameters<typeof aggregateTopics>[
     topikKelemahan: weakest ? `${weakest.namaTopik} (${weakest.persentaseAkurasi}%)` : topics.length ? 'Tidak ada (Tuntas)' : 'Belum ada riwayat',
     statusRemedial: (weakest ? 'Perlu Remedial' : topics.length ? 'Tuntas' : 'Bimbingan') as 'Perlu Remedial' | 'Tuntas' | 'Bimbingan',
   };
+}
+
+type WeaknessAttempt = { soal: SoalQuiz; mapel: string; countSalah: number };
+
+/** First retry unresolved questions, then reinforce topics below the report's KKM. */
+export function prioritizeWeaknessQuestions(
+  questions: SoalQuiz[], level: SoalQuiz['tingkat'], mapel: string,
+  unresolved: WeaknessAttempt[], results: Parameters<typeof aggregateTopics>[0],
+): SoalQuiz[] {
+  const normalize = (value: string) => value.normalize('NFKC').trim().toLocaleLowerCase('id-ID').replace(/\s+/g, ' ');
+  const subject = normalize(mapel);
+  const mistakes = new Map<string, number>();
+  for (const row of unresolved) {
+    if (row.soal.tingkat !== level || normalize(row.mapel) !== subject) continue;
+    const prompt = normalize(row.soal.pertanyaan);
+    mistakes.set(prompt, Math.max(mistakes.get(prompt) ?? 0, row.countSalah));
+  }
+  const topics = new Map(aggregateTopics(results)
+    .filter(row => row.tingkat === level && normalize(row.mataPelajaran) === subject && row.persentaseAkurasi < 70)
+    .map(row => [normalize(row.namaTopik), 100 - row.persentaseAkurasi]));
+  const wrong = (q: SoalQuiz) => mistakes.get(normalize(q.pertanyaan)) ?? 0;
+  const topic = (q: SoalQuiz) => topics.get(normalize(q.topik)) ?? 0;
+  // Do not use the temporary session question IDs; they are reassigned every session.
+  return [...questions].sort((a, b) => wrong(b) - wrong(a) || topic(b) - topic(a));
 }

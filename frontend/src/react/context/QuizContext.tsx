@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useState, useEffect, useRef } from "react";
 import { ModeLatihan, SesiLatihan, SoalQuiz, JawabanUser } from "../types/quiz";
-import { uniqueQuestions } from "../services/learningIntegrity";
+import { prioritizeWeaknessQuestions, uniqueQuestions } from "../services/learningIntegrity";
 import { useAuth } from "./AuthContext";
-import { kirimHasilTertunda, notifyBimbinganChanged } from "../services/bimbinganApi";
-import { getRemoteMathQuestionsAsync } from "../services/referenceQuestionBank";
+import { bimbinganApi, kirimHasilTertunda, notifyBimbinganChanged } from "../services/bimbinganApi";
+import { getRemoteMathQuestionsAsync, getRemoteTopicQuestionsAsync } from "../services/referenceQuestionBank";
 import { useMateri } from "./MateriContext";
 import { workspaceApi } from "../services/workspaceApi";
 import { workspaceErrorMessage } from "../services/workspaceIntegrity";
@@ -27,7 +27,7 @@ interface QuizContextType {
     customMapel?: string,
     customSubjek?: string
   ) => Promise<SesiLatihan>;
-  startRemedialSession: (tingkat?: "SD" | "SMP" | "SMA", customTopik?: string) => Promise<SesiLatihan>;
+  startRemedialSession: (tingkat?: "SD" | "SMP" | "SMA", customTopik?: string, customMapel?: string) => Promise<SesiLatihan>;
   startGuruSession: (mode:ModeLatihan, jumlah:number, tingkat:SesiLatihan["tingkat"], mapel:string)=>Promise<SesiLatihan>;
   answerQuestion: (soalId: number, opsiIndex: number) => void;
   toggleRaguRagu: (soalId: number) => void;
@@ -103,12 +103,6 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const [storedSession, setCurrentSession] = useState<SesiLatihan | null>(null);
   const currentSession = siswaId && storedSession?.ownerId === siswaId ? storedSession : null;
-  const [weaknesses, setWeaknesses] = useState<{owner:string;rows:Awaited<ReturnType<typeof timedCbtApi.weaknesses>>} | null>(null);
-  const refreshWeaknesses = async (id:string) => {
-    const rows = await timedCbtApi.weaknesses();
-    if (studentRef.current === id) setWeaknesses({owner:id,rows});
-    return rows;
-  };
   const sessionRef = useRef(currentSession);
   sessionRef.current = currentSession;
   const studentRef = useRef(siswaId);
@@ -143,9 +137,6 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const resume = async () => {
       try {
         const remote = await timedCbtApi.active() ?? await timedCbtApi.latest();
-        void refreshWeaknesses(siswaId).catch(error=>{
-          if(active)setRestoreError(workspaceErrorMessage(error,"Riwayat kelemahan"));
-        });
         if (remote && active) {
           setCurrentSession(fromTimedServer(remote, siswaId));
           if (!remote.selesaiAt) {
@@ -208,7 +199,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
       if (pool.length === 0) {
         // Ambil soal Matematika langsung dari dataset remote (Google Drive / Supabase)
-        const remoteMath = await getRemoteMathQuestionsAsync(tingkat, targetCount, user && user.role !== "guru" ? user.grade : undefined);
+        const remoteMath = await getRemoteMathQuestionsAsync(tingkat, mode === "FOKUS_KELEMAHAN" ? 10000 : targetCount, user && user.role !== "guru" ? user.grade : undefined);
         if (remoteMath.length > 0) {
           pool = remoteMath.map((ref, idx) => {
             const opsiList = ref.opsi;
@@ -233,12 +224,14 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Jangan mengulang soal untuk mengisi kuota. Jumlah aktual dapat lebih sedikit.
     pool = uniqueQuestions(pool);
 
-    const history = weaknesses && weaknesses.owner===siswaId ? weaknesses.rows : [];
-    const normalized = (q:SoalQuiz) => q.pertanyaan.trim().toLowerCase().replace(/\s+/g," ");
-    const weight = (q:SoalQuiz) => history.find(h=>h.mapel.toLowerCase()===(detectedMapel??"").toLowerCase() && normalized(h.soal)===normalized(q))?.countSalah??0;
     if(mode==="ACAK") {
       for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]];}
-    } else if(mode==="FOKUS_KELEMAHAN") pool.sort((a,b)=>weight(b)-weight(a));
+    } else if(mode==="FOKUS_KELEMAHAN" && pool.length) {
+      // Fetch the authoritative history at start, not asynchronously during restore.
+      // A historical weak topic can remain below KKM after its last missed question is corrected.
+      const [unresolved, results] = await Promise.all([timedCbtApi.weaknesses(), bimbinganApi.riwayat()]);
+      pool = prioritizeWeaknessQuestions(pool, tingkat, detectedMapel ?? "", unresolved, results);
+    }
 
     if (pool.length === 0) {
       throw new Error("Belum ada soal untuk sesi ini. Muat modul yang berisi soal, lalu coba lagi.");
@@ -429,7 +422,6 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const finished=fromTimedServer(remote,owner.ownerId);
     setCurrentSession(finished);
     notifyBimbinganChanged();
-    void refreshWeaknesses(owner.ownerId).catch(error=>console.warn("Riwayat kelemahan belum dapat dimuat.",error));
     return finished;
   };
 
@@ -449,14 +441,36 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
   };
 
-  const startRemedialSession: QuizContextType["startRemedialSession"] = async (tingkat="SMP",customTopik) => {
-    if(!siswaId)throw new Error("Masuk sebagai siswa.");
-    const rows=await refreshWeaknesses(siswaId);
-    const topic=customTopik?.trim().toLowerCase();
-    const matches=rows.filter(r=>r.soal.tingkat===tingkat&&(!topic||r.soal.topik.toLowerCase().includes(topic)||topic.includes(r.soal.topik.toLowerCase())||r.mapel.toLowerCase()===topic));
-    if(!matches.length)throw new Error("Belum ada soal salah untuk topik ini di server.");
+  const startRemedialSession: QuizContextType["startRemedialSession"] = async (tingkat="SMP",customTopik,customMapel) => {
+    const token=getSessionIdentity();
+    if(!siswaId||!token)throw new Error("Masuk sebagai siswa.");
+    const rows=await timedCbtApi.weaknesses();
+    const assertOwner=()=>{if(studentRef.current!==siswaId||token!==getSessionIdentity())throw new Error("Akun telah berubah.");};
+    assertOwner();
+    const normalize=(value:string)=>value.normalize('NFKC').trim().toLocaleLowerCase('id-ID').replace(/\s+/g,' ');
+    const topic=normalize(customTopik??"");
+    const subject=normalize(customMapel??"");
+    const matches=rows.filter(r=>r.soal.tingkat===tingkat&&(!subject||normalize(r.mapel)===subject)&&(!topic||normalize(r.soal.topik)===topic||(!subject&&normalize(r.mapel)===topic)));
+    if(!matches.length) {
+      // Report accuracy is cumulative. If the last missed item has been corrected,
+      // reinforce the same topic with the student's current-grade verified dataset.
+      const kelas=user&&user.role!=="guru"?user.grade:"";
+      if(customMapel&&customTopik&&kelas) {
+        const refs=await getRemoteTopicQuestionsAsync(tingkat,customMapel,kelas,customTopik);
+        assertOwner();
+        if(refs.length) {
+          const questions:SoalQuiz[]=refs.map((q,i)=>({
+            id:i+1,tingkat,kelas,mapel:q.mataPelajaran,bagianMateriId:900,topik:q.topikUtama,
+            pertanyaan:q.pertanyaan,opsi:q.opsi.map(o=>({label:o.label,teks:o.teks})),
+            kunciJawabanIndex:q.opsi.findIndex(o=>o.isBenar),pembahasan:q.pembahasan,kesulitan:q.tingkatKesulitan,
+          }));
+          return startSession("FOKUS_KELEMAHAN",questions.length,tingkat,questions,customMapel,`Remedial ${customTopik}`);
+        }
+      }
+      throw new Error("Belum ada soal remedial atau soal dataset terverifikasi yang cocok untuk topik ini.");
+    }
     const mapel=matches[0].mapel;
-    const questions=matches.filter(r=>r.mapel===mapel).map((r,i)=>({...r.soal,id:i+1,mapel,insightKelemahan:"Target remedial: soal yang sebelumnya belum dikuasai."}));
+    const questions=matches.filter(r=>normalize(r.mapel)===normalize(mapel)).map((r,i)=>({...r.soal,id:i+1,mapel,insightKelemahan:"Target remedial: soal yang sebelumnya belum dikuasai."}));
     return startSession("FOKUS_KELEMAHAN",questions.length,tingkat,questions,mapel,`Remedial ${customTopik||mapel}`);
   };
 

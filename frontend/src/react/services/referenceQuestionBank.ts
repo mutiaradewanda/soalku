@@ -308,6 +308,16 @@ export async function getRemoteSubjectQuestionsAsync(
   return getRemoteSubjectQuestions(jenjang, subject, maxCount, kelas);
 }
 
+/** Use only the requested verified topic, without falling back to unrelated chapters. */
+export async function getRemoteTopicQuestionsAsync(
+  jenjang: "SD" | "SMP" | "SMA", subject: string, kelas: string, topik: string,
+): Promise<ReferenceQuestion[]> {
+  const normalize = (value: string) => value.normalize('NFKC').trim().toLocaleLowerCase('id-ID').replace(/\s+/g, ' ');
+  if (!topik.trim() || !kelas.trim()) return [];
+  const questions = await getRemoteSubjectQuestionsAsync(jenjang, subject, 10000, kelas);
+  return questions.filter(q => normalize(q.topikUtama) === normalize(topik));
+}
+
 export async function getRemoteDatasetSubjectsAsync(
   jenjang: "SD" | "SMP" | "SMA",
   kelas: string,

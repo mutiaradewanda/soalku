@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { uniqueQuestions, summarizeHistory, aggregateTopics } from '../src/react/services/learningIntegrity.ts';
+import { uniqueQuestions, summarizeHistory, aggregateTopics, prioritizeWeaknessQuestions } from '../src/react/services/learningIntegrity.ts';
 
 test('a short pool is never padded with duplicate prompts; labels are sequential', () => {
   const question = (id, pertanyaan) => ({ id, pertanyaan, opsi: [{ label:'A', teks:'1' }, { label:'E', teks:'2' }], kunciJawabanIndex:1 });
@@ -46,4 +46,27 @@ test('no completed topics is guidance, and one weak topic is not erased by a hig
   assert.equal(summarizeStudentTopics(high).statusRemedial,'Perlu Remedial');
   assert.equal(summarizeStudentTopics(high).topikKelemahan,'Sulit (0%)');
   assert.equal(summarizeStudentTopics([{...high[0],rincianTopik:undefined}]).statusRemedial,'Tuntas');
+});
+
+test('dataset focus reinforces a topic below KKM even after its last wrong answer was corrected', () => {
+  const q = (id, topik) => ({id, tingkat:'SMP', topik, pertanyaan:`Soal ${id}`});
+  const pool = [q(1,'Persamaan Linear'), q(2,'Persamaan Linear'), q(3,'Bilangan Berpangkat'), q(4,'Bilangan Berpangkat')];
+  const results = [{idSesi:'s1', tingkat:'SMP', mapel:'Matematika', topik:'Campuran', totalSoal:19, totalBenar:18,
+    rincianTopik:[{topik:'Persamaan Linear',totalSoal:16,totalBenar:16},{topik:'Bilangan Berpangkat',totalSoal:3,totalBenar:2}]}];
+  assert.deepEqual(prioritizeWeaknessQuestions(pool,'SMP','Matematika',[],results).map(q=>q.id),[3,4,1,2]);
+  assert.deepEqual(pool.map(q=>q.id),[1,2,3,4]);
+});
+
+test('focus retries unresolved prompts first and does not mix subjects or levels', () => {
+  const pool = [{id:1,tingkat:'SD',topik:'Bilangan',pertanyaan:'7 + 8?'},
+    {id:2,tingkat:'SD',topik:'Pecahan',pertanyaan:'1/2 + 1/4?'},
+    {id:3,tingkat:'SD',topik:'Pecahan',pertanyaan:'1/3 + 1/6?'}];
+  const history = [{soal:{...pool[2],id:99,pertanyaan:' 1/3   + 1/6? '},mapel:' matematika ',countSalah:2},
+    {soal:{...pool[0],tingkat:'SMP'}, mapel:'Matematika',countSalah:10},
+    {soal:pool[0],mapel:'IPA',countSalah:10}];
+  const results = [{idSesi:'s1',tingkat:'SD',mapel:'Matematika',topik:'Pecahan',totalSoal:1,totalBenar:0},
+    {idSesi:'s2',tingkat:'SMP',mapel:'Matematika',topik:'Bilangan',totalSoal:1,totalBenar:0},
+    {idSesi:'s3',tingkat:'SD',mapel:'IPA',topik:'Bilangan',totalSoal:1,totalBenar:0}];
+  assert.deepEqual(prioritizeWeaknessQuestions(pool,'SD','Matematika',history,results).map(q=>q.id),[3,2,1]);
+  assert.deepEqual(prioritizeWeaknessQuestions(pool,'SD','Matematika',[],[]).map(q=>q.id),[1,2,3]);
 });
