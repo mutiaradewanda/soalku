@@ -483,10 +483,10 @@ function PrivateExamSession({identity}: {identity: string}) {
                     </div>
                   </label>
                   <div className="flex items-center gap-2 text-xs">
-                    <button type="button" className={btn} disabled={!agentPage||agentLoading||busy} onClick={()=>void loadApproved(agentPage-1)}>Sebelumnya</button>
-                    <span>Hal. {agentPage+1}</span>
-                    <button type="button" className={btn} disabled={approvedAgentDrafts.length<50||agentLoading||busy} onClick={()=>void loadApproved(agentPage+1)}>Berikutnya</button>
-                    <button type="button" className="underline" disabled={agentLoading||busy} onClick={()=>void loadApproved(agentPage)}>Muat ulang</button>
+                    <button type="button" className="bg-white border border-[#B8CFB3] hover:bg-[#FEFAF3] rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40 shadow-sm transition" disabled={!agentPage||agentLoading||busy} onClick={()=>void loadApproved(agentPage-1)}>Sebelumnya</button>
+                    <span className="font-semibold text-slate-600">Hal. {agentPage+1}</span>
+                    <button type="button" className="bg-white border border-[#B8CFB3] hover:bg-[#FEFAF3] rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40 shadow-sm transition" disabled={approvedAgentDrafts.length<50||agentLoading||busy} onClick={()=>void loadApproved(agentPage+1)}>Berikutnya</button>
+                    <button type="button" className="font-semibold text-[#60795e] underline" disabled={agentLoading||busy} onClick={()=>void loadApproved(agentPage)}>Muat ulang</button>
                   </div>
                   {agentListError && <p role="alert" className="text-xs text-rose-700">{agentListError}</p>}
                   {!agentLoading&&!agentListError&&!approvedAgentDrafts.length&&!chosenAgentDraft&&<p className="text-xs text-slate-600">Belum ada paket yang disetujui pada halaman ini.</p>}
@@ -563,7 +563,7 @@ function PrivateExamSession({identity}: {identity: string}) {
                 <h3 className="font-bold text-slate-900">Bank soal privat</h3>
                 <p className="text-xs text-slate-600">Simpan draf sebagai bank tanpa jadwal, atau pilih soal dari bank milik Anda. Jangan gunakan ulang kunci yang telah dirilis kepada peserta.</p>
                 {banks.map(b=><button key={b.id} type="button" className="block text-sm font-medium text-[#60795e] underline" disabled={busy||!!editingBank} onClick={()=>void openBank(b)}>{b.judul} · {b.tingkat} · {b.mapel} · {b.topik} ({b.jumlahSoal})</button>)}
-                <div className="flex gap-2"><button type="button" className={btn} disabled={!bankPage||busy} onClick={()=>void readBanks(bankPage-1)}>Sebelumnya</button><button type="button" className={btn} disabled={banks.length<50||busy} onClick={()=>void readBanks(bankPage+1)}>Berikutnya</button></div>
+                <div className="flex gap-2"><button type="button" className="bg-white border border-[#B8CFB3] hover:bg-[#FEFAF3] rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40 shadow-sm transition" disabled={!bankPage||busy} onClick={()=>void readBanks(bankPage-1)}>Sebelumnya</button><button type="button" className="bg-white border border-[#B8CFB3] hover:bg-[#FEFAF3] rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-40 shadow-sm transition" disabled={banks.length<50||busy} onClick={()=>void readBanks(bankPage+1)}>Berikutnya</button></div>
                 {editingBank&&<p role="status" className="text-sm font-bold text-[#60795e]">Mode edit bank. <button type="button" className="underline" disabled={busy} onClick={()=>setEditingBank(null)}>Batalkan mode edit</button></p>}
                 {selectedBank&&<div className="space-y-2"><div className="flex flex-wrap gap-2"><button type="button" className={btn} disabled={busy||!!editingBank} onClick={editBank}>Edit bank</button><button type="button" className="rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 px-3.5 py-2 text-rose-700 text-xs sm:text-sm font-bold transition" disabled={busy||!!editingBank} onClick={()=>void deleteBank()}>Hapus bank</button></div><button type="button" className={btn} onClick={()=>{if(changeManualLevel(selectedBank.tingkat)){setSubject(selectedBank.mapel);setTopic(selectedBank.topik);}}}>Gunakan topik bank {selectedBank.judul}</button>
                   {bankQuestions.map((q,i)=><div className="flex items-start justify-between gap-2 text-sm" key={i}><span>{q.pertanyaan}</span><button type="button" className={btn} disabled={questions.some(v=>v.prompt.trim().toLowerCase()===q.pertanyaan.trim().toLowerCase())} onClick={()=>addBankQuestion(q)}>Pilih</button></div>)}</div>}
@@ -571,7 +571,7 @@ function PrivateExamSession({identity}: {identity: string}) {
               <section className="rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3]/50 p-4 space-y-2.5">
                 <h3 className="font-bold text-slate-900">Buat draf soal dari materi</h3>
                 <p className="text-xs text-slate-600">PDF berbasis teks (maks. 30 halaman) atau DOCX, hingga 10 MB. PDF scan: aktifkan OCR (maks. 3 MB, 30 halaman). Hasil AI wajib diperiksa manual.</p>
-                <input type="file" accept=".pdf,.docx" className="block w-full text-xs text-slate-700" onChange={e=>{setFile(e.target.files?.[0]||null);setUseOcr(false);}}/>
+                <input type="file" accept=".pdf,.docx" className="block w-full text-xs text-slate-700 file:mr-3 file:rounded-xl file:border file:border-[#B8CFB3] file:bg-white file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-[#60795e] hover:file:bg-[#FEFAF3] file:shadow-sm file:cursor-pointer file:transition" onChange={e=>{setFile(e.target.files?.[0]||null);setUseOcr(false);}}/>
                 {file?.name.toLowerCase().endsWith(".pdf")&&<label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" className="accent-[#60795e] w-4 h-4" checked={useOcr} onChange={e=>setUseOcr(e.target.checked)}/> <span>Gunakan OCR AI untuk PDF scan / campuran</span></label>}
                 <label className="block text-xs sm:text-sm font-semibold text-slate-700 max-w-[180px]">Jumlah soal <input className={inputClass} type="number" min={1} max={20} value={count} onChange={e=>setCount(Number(e.target.value))}/></label>
                 <button type="button" className={btn} disabled={busy||!file||count<1||count>20} onClick={()=>void generateFromFile()}>Buat soal dengan AI</button>

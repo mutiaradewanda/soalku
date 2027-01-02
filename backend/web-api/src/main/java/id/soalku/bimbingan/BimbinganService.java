@@ -233,7 +233,7 @@ class BimbinganService {
         """;
     private static final String RELATION = """
         WITH relasi AS (
-            SELECT r.*, t.tipe, t.mapel, t.bab
+            SELECT r.*, t.tipe, t.mapel, t.bab, t.kode
             FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id
             WHERE t.guru_id=? AND NOT t.dicabut
         )
@@ -242,10 +242,10 @@ class BimbinganService {
     public List<Siswa> siswa(long guru, int page) {
         return jdbc.query(RELATION+"""
                 , daftar AS (
-                    SELECT DISTINCT ON (siswa_id) siswa_id, tingkat, kelas
+                    SELECT DISTINCT ON (siswa_id) siswa_id, tingkat, kelas, kode
                     FROM relasi ORDER BY siswa_id, created_at DESC, tiket_id LIMIT ? OFFSET ?
                 )
-                SELECT d.siswa_id, p.nama, d.tingkat, d.kelas, h.id_sesi, h.created_at,
+                SELECT d.siswa_id, p.nama, d.tingkat, d.kelas, d.kode, h.id_sesi, h.created_at,
                        h.tingkat AS tingkat_hasil, h.mapel, h.topik, h.mode, h.total_soal, h.total_benar, COALESCE(c.catatan, '') AS catatan,
                        h.daftar_soal, h.jawaban, h.terverifikasi, h.total_pelanggaran, h.auto_submit_pelanggaran, h.semua_topik, h.lingkup_topik
                 FROM daftar d JOIN pengguna p ON p.id=d.siswa_id
@@ -262,7 +262,7 @@ class BimbinganService {
                 Siswa siswa = daftar.get(id);
                 if (siswa == null) {
                     siswa = new Siswa(id, rs.getString("nama"), rs.getString("tingkat"),
-                            rs.getString("kelas"), rs.getString("catatan"), new ArrayList<>(),false);
+                            rs.getString("kelas"), rs.getString("catatan"), new ArrayList<>(), false, rs.getString("kode"));
                     daftar.put(id, siswa);
                 }
                 if (rs.getString("id_sesi") != null) {
@@ -271,7 +271,7 @@ class BimbinganService {
                 }
             }
             return daftar.values().stream().map(s->new Siswa(s.id(),s.nama(),s.tingkat(),s.kelas(),s.catatanGuru(),
-                    List.copyOf(s.riwayatPengerjaan().subList(0,Math.min(PAGE_SIZE,s.riwayatPengerjaan().size()))),s.riwayatPengerjaan().size()>PAGE_SIZE)).toList();
+                    List.copyOf(s.riwayatPengerjaan().subList(0,Math.min(PAGE_SIZE,s.riwayatPengerjaan().size()))),s.riwayatPengerjaan().size()>PAGE_SIZE,s.kodeUndanganTerhubung())).toList();
         }, guru, PAGE_SIZE, offset(page), guru,guru);
     }
     record TopicKey(String tingkat,String mapel,String topik) {}

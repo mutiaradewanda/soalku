@@ -153,7 +153,7 @@ export const PilihLatihanPage: React.FC = () => {
         {/* 1. Pilih Strategi Mode Latihan */}
         <div className="space-y-3">
           <label className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
-            1. Pilih Strategi Mode Latihan (Strategy Pattern)
+            1. Pilih Mode Latihan
           </label>
 
           <div className="grid sm:grid-cols-3 gap-4">
@@ -279,9 +279,9 @@ export const PilihLatihanPage: React.FC = () => {
                     {jumlah === 5
                       ? "Sesi Cepat"
                       : jumlah === 10
-                      ? "Standar SD"
+                      ? (tingkat === "SD" ? "Standar SD" : "Latihan Sedang")
                       : jumlah === 20
-                      ? "Standar SMP"
+                      ? (tingkat === "SMP" ? "Standar SMP" : "Lengkap")
                       : jumlah === 25 ? "Standar SMA" : "Komprehensif"}
                   </span>
                 </button>

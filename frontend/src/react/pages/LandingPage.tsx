@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { DragonMascot } from "../components/DragonMascot";
@@ -13,6 +13,8 @@ interface LandingPageProps {
 
 export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => {
   const { user, isAuthenticated, getDashboardRoute } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const roleParam = searchParams.get("role") as UserRole | null;
   const modeParam = searchParams.get("mode") as AuthMode | null;
@@ -423,7 +425,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ initialAuthMode }) => 
           isModal
           initialMode={authModalMode}
           initialRole={authModalRole}
-          onClose={() => setAuthModalOpen(false)}
+          onClose={() => {
+            setAuthModalOpen(false);
+            if (location.pathname !== "/") {
+              navigate("/", { replace: true });
+            }
+          }}
         />
       )}
     </div>

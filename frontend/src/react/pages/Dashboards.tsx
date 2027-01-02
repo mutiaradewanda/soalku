@@ -1127,7 +1127,7 @@ const SecondaryStudentDashboard: React.FC<{ level: "SMP" | "SMA" }> = ({ level }
 
         {/* Practice Modes */}
         <div>
-          <h2 className="text-lg font-bold text-white mb-3">Pilihan Mode Latihan Kilat</h2>
+          <h2 className="text-lg font-bold text-slate-900 mb-3">Pilihan Mode Latihan Kilat</h2>
           <div className="grid sm:grid-cols-3 gap-4">
             <div
               onClick={() => {
@@ -1468,11 +1468,11 @@ export const GuruDashboard: React.FC = () => {
         </div>
       )}
 
-      <div className="max-w-6xl mx-auto space-y-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {user && !user.profileComplete && <p role="status" className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">Profil guru belum lengkap di server. <Link to="/profil" className="font-bold underline">Lengkapi profil dan jenjang</Link> sebelum menerbitkan tiket.</p>}
         {/* Top Navbar */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-4 shadow-lg shadow-black/8">
-          <Link to="/profil" title="Buka Profil Akun" className="group flex min-w-0 max-w-full md:max-w-[400px] items-center gap-3 rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3] px-2.5 py-1.5 shadow-sm transition hover:border-[#84A282] hover:shadow-md">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 bg-white border border-[#B8CFB3] border-b-4 border-b-[#84A282]/50 rounded-2xl p-3.5 sm:p-4 shadow-lg shadow-black/8">
+          <Link to="/profil" title="Buka Profil Akun" className="group flex min-w-0 max-w-full xl:max-w-[380px] flex-1 items-center gap-3 rounded-2xl border border-[#B8CFB3] bg-[#FEFAF3] px-2.5 py-1.5 shadow-sm transition hover:border-[#84A282] hover:shadow-md">
             <div className="w-10 h-10 rounded-xl bg-white border border-[#B8CFB3] group-hover:border-[#84A282] overflow-hidden flex items-center justify-center shadow-sm shrink-0 transition">
               {user?.avatarDataUrl ? (
                 <img src={user.avatarDataUrl} alt="Foto Profil" className="w-full h-full object-cover" />
@@ -1504,16 +1504,16 @@ export const GuruDashboard: React.FC = () => {
             </div>
           </Link>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap xl:flex-nowrap items-center gap-1.5 shrink-0">
             {/* Toggle Switcher Mode: Wali Kelas vs Guru Mata Pelajaran */}
-            <div className="flex items-center bg-[#FEFAF3] p-1 rounded-xl border border-[#B8CFB3] shadow-inner">
+            <div className="flex items-center bg-[#FEFAF3] p-1 rounded-xl border border-[#B8CFB3] shadow-inner shrink-0">
               <button
                 type="button"
                 onClick={() => {
                   setRoleMode("WALI_KELAS");
                   showToast("Beralih ke Pandangan Wali Kelas (Semua Mapel)");
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${roleMode === "WALI_KELAS"
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition flex items-center gap-1 ${roleMode === "WALI_KELAS"
                   ? "bg-[#84A282] text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
                   }`}
@@ -1526,7 +1526,7 @@ export const GuruDashboard: React.FC = () => {
                   setRoleMode("GURU_MAPEL");
                   showToast(`Beralih ke Pandangan Guru ${(user as any)?.mapelAjar || "Matematika"}`);
                 }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 ${roleMode === "GURU_MAPEL"
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap transition flex items-center gap-1 ${roleMode === "GURU_MAPEL"
                   ? "bg-[#84A282] text-white shadow-sm"
                   : "text-slate-600 hover:text-slate-900"
                   }`}
@@ -1537,40 +1537,40 @@ export const GuruDashboard: React.FC = () => {
 
             <Link
               to="/mentor/review"
-              className="relative px-3.5 py-2 rounded-xl bg-[#F6E2E9] border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-[#739071] hover:bg-[#F6E2E9]/80 text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
+              className="relative px-3 py-2 rounded-xl bg-[#F6E2E9] border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-[#739071] hover:bg-[#F6E2E9]/80 text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
             >
               <span>Review Bank Soal</span>
             </Link>
 
             <Link
               to="/mentor/agent"
-              className="px-3.5 py-2 rounded-xl bg-[#60795e] border border-[#4e634d] border-b-2 border-b-[#3e503d] text-white hover:bg-[#4e634d] text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
+              className="px-3 py-2 rounded-xl bg-[#60795e] border border-[#4e634d] border-b-2 border-b-[#3e503d] text-white hover:bg-[#4e634d] text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
             >
-              <Sparkles className="w-3.5 h-3.5" />
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
               <span>Asisten Agen AI</span>
             </Link>
 
             <Link
               to="/ujian-privat"
-              className="px-3.5 py-2 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-[#60795e] hover:bg-[#F6E2E9]/50 text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
+              className="px-3 py-2 rounded-xl bg-[#FEFAF3] border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-[#60795e] hover:bg-[#F6E2E9]/50 text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-[#84A282]" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#84A282] shrink-0" />
               <span>Ujian Privat</span>
             </Link>
 
             <Link
               to="/evaluasi"
-              className="px-3.5 py-2 rounded-xl bg-[#B8CFB3]/40 border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-[#60795e] hover:bg-[#B8CFB3]/60 text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
+              className="px-3 py-2 rounded-xl bg-[#B8CFB3]/40 border border-[#B8CFB3] border-b-2 border-b-[#B8CFB3] text-[#60795e] hover:bg-[#B8CFB3]/60 text-xs font-bold whitespace-nowrap transition flex items-center gap-1.5 shadow-sm active:translate-y-0.5"
             >
-              <Target className="w-3.5 h-3.5 text-[#84A282]" />
+              <Target className="w-3.5 h-3.5 text-[#84A282] shrink-0" />
               <span className="hidden sm:inline">Rapor Evaluasi</span>
             </Link>
 
             <button
               onClick={logout}
-              className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 border-b-2 border-b-rose-300 rounded-xl text-xs font-semibold transition shadow-sm active:translate-y-0.5"
+              className="flex items-center gap-1.5 px-3 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 border border-rose-200 border-b-2 border-b-rose-300 rounded-xl text-xs font-semibold whitespace-nowrap transition shadow-sm active:translate-y-0.5"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-4 h-4 shrink-0" />
               <span className="hidden sm:inline">Keluar</span>
             </button>
           </div>
@@ -1621,10 +1621,10 @@ export const GuruDashboard: React.FC = () => {
           {/* LEFT COLUMN (7/12): Ringkasan Progres Seluruh Siswa Binaan */}
           <div className="lg:col-span-7 flex">
             <div className="w-full bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-6 shadow-sm space-y-4 flex flex-col">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#B8CFB3]/60 pb-3.5">
-                <div>
+              <div className="flex flex-col gap-3 border-b border-[#B8CFB3]/60 pb-3.5">
+                <div className="min-w-0">
                   <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <Users className="w-5 h-5 text-[#60795e]" />
+                    <Users className="w-5 h-5 text-[#60795e] shrink-0" />
                     <span>Ringkasan Progres Siswa Binaan</span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
@@ -1632,7 +1632,7 @@ export const GuruDashboard: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex gap-2 items-center text-xs whitespace-nowrap">
                     <button disabled={studentPage===0 || teacherStatus.students==='loading'} className="bg-white hover:bg-[#FEFAF3] border border-[#B8CFB3] text-slate-700 font-bold rounded-lg px-2.5 py-1.5 disabled:opacity-40 whitespace-nowrap transition" onClick={()=>setStudentPage(studentPage-1)}>Sebelumnya</button>
                     <span className="whitespace-nowrap font-semibold text-slate-600">Hal. {studentPage+1}</span>
@@ -1797,8 +1797,8 @@ export const GuruDashboard: React.FC = () => {
 
                         {/* Catatan Guru & Action Buttons */}
                         <div className="p-2.5 rounded-xl bg-white border border-[#B8CFB3] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-                          <p className="text-slate-700 italic text-[11px] line-clamp-1 flex-1">
-                            “{siswa.catatanGuru}”
+                          <p className={`italic text-[11px] line-clamp-1 flex-1 ${siswa.catatanGuru?.trim() ? "text-slate-700" : "text-slate-400"}`}>
+                            {siswa.catatanGuru?.trim() ? `“${siswa.catatanGuru.trim()}”` : "Belum ada catatan bimbingan."}
                           </p>
                           <div className="flex items-center gap-2 shrink-0">
                             <button

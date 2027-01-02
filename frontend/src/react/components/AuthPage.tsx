@@ -18,6 +18,7 @@ import {
   AlertCircle,
   X,
   CheckCircle2,
+  ChevronDown,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { AuthMode, UserRole } from "../types/auth";
@@ -486,6 +487,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
+                        aria-label={showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
                         className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -525,18 +527,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-700 mb-1">Kelas (4 - 6)</label>
-                          <select
-                            name="sdGrade"
-                            value={form.sdGrade}
-                            onChange={handleInputChange}
-                            className={`w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                          >
-                            {[4, 5, 6].map((k) => (
-                              <option key={k} value={`Kelas ${k} SD`}>
-                                Kelas {k} SD
-                              </option>
-                            ))}
-                          </select>
+                          <div className="relative">
+                            <select
+                              name="sdGrade"
+                              value={form.sdGrade}
+                              onChange={handleInputChange}
+                              className={`w-full appearance-none pl-3 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 cursor-pointer ${themeConfig.focusRing}`}
+                            >
+                              {[4, 5, 6].map((k) => (
+                                <option key={k} value={`Kelas ${k} SD`}>
+                                  Kelas {k} SD
+                                </option>
+                              ))}
+                            </select>
+                            <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          </div>
                         </div>
                       </div>
                       <div>
@@ -583,16 +588,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-700 mb-1">Kelas (7 - 9)</label>
-                          <select
-                            name="smpGrade"
-                            value={form.smpGrade}
-                            onChange={handleInputChange}
-                            className={`w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                          >
-                            <option value="Kelas 7 SMP">Kelas 7 SMP</option>
-                            <option value="Kelas 8 SMP">Kelas 8 SMP</option>
-                            <option value="Kelas 9 SMP">Kelas 9 SMP</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              name="smpGrade"
+                              value={form.smpGrade}
+                              onChange={handleInputChange}
+                              className={`w-full appearance-none pl-3 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 cursor-pointer ${themeConfig.focusRing}`}
+                            >
+                              <option value="Kelas 7 SMP">Kelas 7 SMP</option>
+                              <option value="Kelas 8 SMP">Kelas 8 SMP</option>
+                              <option value="Kelas 9 SMP">Kelas 9 SMP</option>
+                            </select>
+                            <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          </div>
                         </div>
                       </div>
                       <div>
@@ -641,16 +649,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-700 mb-1">Kelas</label>
-                          <select
-                            name="smaGrade"
-                            value={form.smaGrade}
-                            onChange={handleInputChange}
-                            className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                          >
-                            <option value="Kelas 10 SMA">Kelas 10 SMA</option>
-                            <option value="Kelas 11 SMA">Kelas 11 SMA</option>
-                            <option value="Kelas 12 SMA">Kelas 12 SMA</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              name="smaGrade"
+                              value={form.smaGrade}
+                              onChange={handleInputChange}
+                              className={`w-full appearance-none pl-3.5 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 cursor-pointer ${themeConfig.focusRing}`}
+                            >
+                              <option value="Kelas 10 SMA">Kelas 10 SMA</option>
+                              <option value="Kelas 11 SMA">Kelas 11 SMA</option>
+                              <option value="Kelas 12 SMA">Kelas 12 SMA</option>
+                            </select>
+                            <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          </div>
                         </div>
                       </div>
                       <div>
@@ -688,16 +699,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                       <div className="grid grid-cols-2 gap-3">
                         <div>
                           <label className="block text-xs font-medium text-slate-700 mb-1">Jenjang Guru</label>
-                          <select
-                            name="guruJenjang"
-                            value={form.guruJenjang}
-                            onChange={handleInputChange}
-                            className={`w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 ${themeConfig.focusRing}`}
-                          >
-                            <option value="SD">Guru SD (Sekolah Dasar)</option>
-                            <option value="SMP">Guru SMP (Sekolah Menengah Pertama)</option>
-                            <option value="SMA">Guru SMA (Sekolah Menengah Atas)</option>
-                          </select>
+                          <div className="relative">
+                            <select
+                              name="guruJenjang"
+                              value={form.guruJenjang}
+                              onChange={handleInputChange}
+                              className={`w-full appearance-none pl-3.5 pr-8 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 cursor-pointer ${themeConfig.focusRing}`}
+                            >
+                              <option value="SD">Guru SD (Sekolah Dasar)</option>
+                              <option value="SMP">Guru SMP (Sekolah Menengah Pertama)</option>
+                              <option value="SMA">Guru SMA (Sekolah Menengah Atas)</option>
+                            </select>
+                            <ChevronDown className="w-4 h-4 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          </div>
                         </div>
                         <div>
                           <label className="block text-xs font-medium text-slate-700 mb-1">Mata Pelajaran Diampu</label>
@@ -731,32 +745,35 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                           {form.isWaliKelas && (
                             <div className="pl-6 pt-1 flex items-center gap-2">
                               <span className="text-xs text-slate-500">Kelas Wali:</span>
-                              <select
-                                name="kelasWali"
-                                value={form.kelasWali}
-                                onChange={handleInputChange}
-                                className="px-2.5 py-1 bg-white border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#84A282]"
-                              >
-                                {form.guruJenjang === "SD" ? (
-                                  <>
-                                    <option value="Kelas 4">Kelas 4 SD</option>
-                                    <option value="Kelas 5">Kelas 5 SD</option>
-                                    <option value="Kelas 6">Kelas 6 SD</option>
-                                  </>
-                                ) : form.guruJenjang === "SMP" ? (
-                                  <>
-                                    <option value="Kelas 7">Kelas 7 SMP</option>
-                                    <option value="Kelas 8">Kelas 8 SMP</option>
-                                    <option value="Kelas 9">Kelas 9 SMP</option>
-                                  </>
-                                ) : (
-                                  <>
-                                    <option value="Kelas 10">Kelas 10 SMA</option>
-                                    <option value="Kelas 11">Kelas 11 SMA</option>
-                                    <option value="Kelas 12">Kelas 12 SMA</option>
-                                  </>
-                                )}
-                              </select>
+                              <div className="relative">
+                                <select
+                                  name="kelasWali"
+                                  value={form.kelasWali}
+                                  onChange={handleInputChange}
+                                  className="appearance-none pl-2.5 pr-7 py-1 bg-white border border-slate-200 rounded-lg text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-[#84A282] cursor-pointer"
+                                >
+                                  {form.guruJenjang === "SD" ? (
+                                    <>
+                                      <option value="Kelas 4">Kelas 4 SD</option>
+                                      <option value="Kelas 5">Kelas 5 SD</option>
+                                      <option value="Kelas 6">Kelas 6 SD</option>
+                                    </>
+                                  ) : form.guruJenjang === "SMP" ? (
+                                    <>
+                                      <option value="Kelas 7">Kelas 7 SMP</option>
+                                      <option value="Kelas 8">Kelas 8 SMP</option>
+                                      <option value="Kelas 9">Kelas 9 SMP</option>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <option value="Kelas 10">Kelas 10 SMA</option>
+                                      <option value="Kelas 11">Kelas 11 SMA</option>
+                                      <option value="Kelas 12">Kelas 12 SMA</option>
+                                    </>
+                                  )}
+                                </select>
+                                <ChevronDown className="w-3.5 h-3.5 text-slate-500 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              </div>
                             </div>
                           )}
 

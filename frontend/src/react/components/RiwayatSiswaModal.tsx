@@ -166,7 +166,7 @@ export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">
                 Fokus Kelemahan
               </span>
-              <p className="text-xs font-bold text-slate-800 line-clamp-1 pt-1">
+              <p className="text-xs font-bold text-slate-800 line-clamp-2 leading-tight pt-1" title={siswa.topikKelemahan}>
                 {siswa.topikKelemahan}
               </p>
               <span className="text-[10px] text-slate-500">Perlu Penguatan</span>
@@ -232,11 +232,11 @@ export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
                           </span>
                           {riwayat.terverifikasi !== undefined && <span className="text-[10px] text-slate-600" title="Verifikasi sumber soal, bukan jaminan ujian tertutup">{riwayat.terverifikasi ? "Bank soal terkontrol" : "Latihan mandiri / historis"}</span>}
                           {riwayat.isAutoSubmitPelanggaran ? (
-                            <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-[10px] font-bold text-rose-700">
+                            <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-[10px] font-bold text-rose-700 whitespace-nowrap">
                               Auto-submit ({riwayat.totalPelanggaran ?? 3}/3 pelanggaran)
                             </span>
                           ) : (riwayat.totalPelanggaran ?? 0) > 0 ? (
-                            <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-800">
+                            <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-800 whitespace-nowrap">
                               Pelanggaran: {riwayat.totalPelanggaran}/3
                             </span>
                           ) : null}

@@ -38,7 +38,13 @@ final class BimbinganDtos {
         }
     }
 
-    record Siswa(String id, String nama, String tingkat, String kelas, String catatanGuru, List<Hasil> riwayatPengerjaan, boolean riwayatTerbatas) {}
+    record Siswa(String id, String nama, String tingkat, String kelas, String catatanGuru,
+                 List<Hasil> riwayatPengerjaan, boolean riwayatTerbatas, String kodeUndanganTerhubung) {
+        Siswa(String id, String nama, String tingkat, String kelas, String catatanGuru,
+              List<Hasil> riwayatPengerjaan, boolean riwayatTerbatas) {
+            this(id, nama, tingkat, kelas, catatanGuru, riwayatPengerjaan, riwayatTerbatas, null);
+        }
+    }
 
     record SimpanCatatan(@NotNull @Size(max = 4000) String catatan) {}
     record Catatan(String guruId, String namaGuru, String catatan, Instant diperbaruiAt) {}

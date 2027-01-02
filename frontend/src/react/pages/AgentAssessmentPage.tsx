@@ -469,7 +469,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
                     <span>Izinkan Gemini menerima PDF asli secara utuh untuk OCR hanya jika teks lokal tidak tersedia (maks. 3 MB, 30 halaman). Tanpa izin ini, PDF scan tidak dikirim.</span>
                   </label>
                 )}
-                <button type="submit" disabled={busy || !selectedSourceId || runs.some(r => isAgentRunActive(r.state)) || !!(activeView && isAgentRunActive(activeView.run.state))} className={btnPrimary}>
+                <button type="submit" disabled={busy || !selectedSourceId || !subject.trim() || !topic.trim() || !consent || runs.some(r => isAgentRunActive(r.state)) || !!(activeView && isAgentRunActive(activeView.run.state))} className={btnPrimary}>
                   <Play className="w-4 h-4" />
                   <span>{busy ? "Memulai Agen..." : "Mulai Susun Draf"}</span>
                 </button>

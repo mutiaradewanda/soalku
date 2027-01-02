@@ -200,8 +200,8 @@ export const EvaluationPage: React.FC = () => {
 
         {/* Bento Grid 8:4 — Penguasaan Materi (Kiri) + Catatan Guru & Fokus Remedial (Kanan) */}
         <div className="grid lg:grid-cols-12 gap-6 items-start">
-          {/* Kolom Kiri (8/12): List Tingkat Penguasaan Per Tag Topik (Filter Terintegrasi) */}
-          <div className="lg:col-span-8 bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-6 shadow-sm space-y-5">
+          {/* Kolom Kiri (8/12 untuk siswa, penuh untuk guru): List Tingkat Penguasaan Per Tag Topik */}
+          <div className={`${isTeacher ? "lg:col-span-12" : "lg:col-span-8"} bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl p-6 shadow-sm space-y-5`}>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#B8CFB3]/60 pb-4">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
