@@ -32,7 +32,7 @@ type Exam = {
 type BankSummary = {id:string; tingkat:string; mapel:string; topik:string; judul:string; jumlahSoal:number};
 type BankQuestion = {pertanyaan:string; opsi:{label:string;teks:string}[];kunciJawabanIndex:number;pembahasan?:string};
 type Participant = {id:string;nama:string;kelas:string};
-type Score = {id:string;nama:string;totalSoal:number|null;totalBenar:number|null;selesaiAt:string|null;status?:"SELESAI"|"BELUM_MULAI"|"MENGERJAKAN"|"TIDAK_HADIR"|"MENUNGGU_PENILAIAN"};
+type Score = {id:string;nama:string;totalSoal:number|null;totalBenar:number|null;selesaiAt:string|null;status?:"SELESAI"|"BELUM_MULAI"|"MENGERJAKAN"|"TIDAK_HADIR"|"MENUNGGU_PENILAIAN";totalPelanggaran?:number;isAutoSubmitPelanggaran?:boolean};
 const scoreStatus=(s:Score)=>({SELESAI:"Selesai",BELUM_MULAI:"Belum mulai",MENGERJAKAN:"Mengerjakan",TIDAK_HADIR:"Tidak hadir",MENUNGGU_PENILAIAN:"Menunggu penilaian"}[s.status??(s.selesaiAt?"SELESAI":"MENGERJAKAN")]);
 
 const doodleStyle: React.CSSProperties = {
@@ -289,7 +289,13 @@ function PrivateExamSession({identity}: {identity: string}) {
     window.print();
   };
 
-  const scoreTable=()=> <table className="w-full text-sm"><thead><tr><th>Nama</th><th>Benar / total</th><th>Nilai</th><th>Status</th></tr></thead><tbody>{scores.map(s=><tr key={s.id}><td>{s.nama}</td><td>{s.totalSoal!==null?s.totalBenar+" / "+s.totalSoal:"—"}</td><td>{s.totalSoal&&s.totalBenar!==null?Math.round(s.totalBenar/s.totalSoal*100):"—"}</td><td>{scoreStatus(s)}</td></tr>)}</tbody></table>;
+  const scoreViolation=(s:Score)=>{
+    const count=s.totalPelanggaran??0;
+    if(s.isAutoSubmitPelanggaran)return `${count||3}/3 (Auto-submit)`;
+    if(count>0)return `${count}/3`;
+    return s.status==="SELESAI"||s.status==="MENGERJAKAN"||s.status==="MENUNGGU_PENILAIAN"?"0/3":"—";
+  };
+  const scoreTable=()=> <table className="w-full text-sm"><thead><tr><th>Nama</th><th>Benar / total</th><th>Nilai</th><th>Status</th><th>Pelanggaran</th></tr></thead><tbody>{scores.map(s=><tr key={s.id}><td>{s.nama}</td><td>{s.totalSoal!==null?s.totalBenar+" / "+s.totalSoal:"—"}</td><td>{s.totalSoal&&s.totalBenar!==null?Math.round(s.totalBenar/s.totalSoal*100):"—"}</td><td>{scoreStatus(s)}</td><td className={s.isAutoSubmitPelanggaran?"font-semibold text-rose-700":(s.totalPelanggaran??0)>0?"font-semibold text-amber-700":""}>{scoreViolation(s)}</td></tr>)}</tbody></table>;
 
   const read = async (p: number) => {
     if(!current())return;

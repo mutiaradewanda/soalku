@@ -302,7 +302,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
         className="relative z-10 w-full max-w-[940px] bg-white rounded-[28px] shadow-2xl overflow-hidden border border-[#B8CFB3]/50 flex flex-col md:flex-row md:min-h-[600px] transition-all my-auto"
       >
         {/* PANEL KIRI: Ilustrasi Bertema SoalKu (Deep Forest Sage) */}
-        <div className="md:w-[44%] bg-[#243E29] text-white relative overflow-hidden flex flex-col justify-between p-7 sm:p-8">
+        <div className="md:w-[44%] bg-[#243E29] text-white relative overflow-hidden flex flex-col justify-between gap-6 p-7 sm:p-8 pb-8 sm:pb-9">
           <img
             src="/auth-illustration.jpg"
             alt="Ilustrasi Meja Belajar Editorial SoalKu"
@@ -336,7 +336,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
           </div>
 
           {/* Floating Feature Pills (Desktop) */}
-          <div className="relative z-10 hidden md:flex flex-col gap-3 mt-8">
+          <div className="relative z-10 hidden md:flex flex-col gap-3 mt-4 pb-1">
             <div className="self-start flex items-center gap-2.5 bg-white/95 backdrop-blur-sm text-slate-800 px-3.5 py-2.5 rounded-2xl shadow-lg border border-white/60">
               <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
                 <Zap className="w-4 h-4" />

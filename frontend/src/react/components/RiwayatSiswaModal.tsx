@@ -231,6 +231,15 @@ export const RiwayatSiswaModal: React.FC<RiwayatSiswaModalProps> = ({
                             Mode: {riwayat.mode}
                           </span>
                           {riwayat.terverifikasi !== undefined && <span className="text-[10px] text-slate-600" title="Verifikasi sumber soal, bukan jaminan ujian tertutup">{riwayat.terverifikasi ? "Bank soal terkontrol" : "Latihan mandiri / historis"}</span>}
+                          {riwayat.isAutoSubmitPelanggaran ? (
+                            <span className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-[10px] font-bold text-rose-700">
+                              Auto-submit ({riwayat.totalPelanggaran ?? 3}/3 pelanggaran)
+                            </span>
+                          ) : (riwayat.totalPelanggaran ?? 0) > 0 ? (
+                            <span className="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-800">
+                              Pelanggaran: {riwayat.totalPelanggaran}/3
+                            </span>
+                          ) : null}
                         </div>
                         <p className="text-[11px] text-slate-600 font-medium">
                           Topik: <span className="font-semibold text-slate-800">{cleanTopicDisplay(riwayat.topik)}</span>

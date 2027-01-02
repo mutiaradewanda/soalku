@@ -356,6 +356,8 @@ class TimedCbtIT {
         String scorePath=teacherPath+"/"+exam+"/nilai";
         JsonNode scores=body(http.perform(get(scorePath).header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());
         assertEquals(1,scores.size());assertEquals(0,scores.get(0).path("totalBenar").asInt(-1));
+        assertEquals(0,scores.get(0).path("totalPelanggaran").asInt(-1));
+        assertFalse(scores.get(0).path("isAutoSubmitPelanggaran").asBoolean(true));
         http.perform(get(scorePath).header("Authorization","Bearer "+mentor)).andExpect(status().isNotFound());
         http.perform(get(scorePath).header("Authorization","Bearer "+student)).andExpect(status().isForbidden());
         JsonNode workbook=body(http.perform(get(scorePath+"/excel").header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());

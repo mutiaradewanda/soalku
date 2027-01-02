@@ -30,7 +30,13 @@ final class BimbinganDtos {
     record RincianTopik(String topik, int totalSoal, int totalBenar) {}
 
     record Hasil(String idSesi, Instant tanggal, String tingkat, String mapel, String topik, String mode,
-                 int totalSoal, int totalBenar, int skor, List<RincianTopik> rincianTopik, boolean terverifikasi) {}
+                 int totalSoal, int totalBenar, int skor, List<RincianTopik> rincianTopik, boolean terverifikasi,
+                 int totalPelanggaran, boolean isAutoSubmitPelanggaran) {
+        Hasil(String idSesi, Instant tanggal, String tingkat, String mapel, String topik, String mode,
+              int totalSoal, int totalBenar, int skor, List<RincianTopik> rincianTopik, boolean terverifikasi) {
+            this(idSesi, tanggal, tingkat, mapel, topik, mode, totalSoal, totalBenar, skor, rincianTopik, terverifikasi, 0, false);
+        }
+    }
 
     record Siswa(String id, String nama, String tingkat, String kelas, String catatanGuru, List<Hasil> riwayatPengerjaan, boolean riwayatTerbatas) {}
 

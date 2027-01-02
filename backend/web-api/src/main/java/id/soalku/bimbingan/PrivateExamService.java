@@ -41,7 +41,9 @@ class PrivateExamService {
     record BankSummary(UUID id,String tingkat,String mapel,String topik,String judul,int jumlahSoal) {}
     record Bank(BankSummary info,List<Question> soal) {}
     record Participant(String id,String nama,String kelas) {}
-    record Score(String id,String nama,Integer totalSoal,Integer totalBenar,Instant selesaiAt,String status) {}
+    record Score(String id,String nama,Integer totalSoal,Integer totalBenar,Instant selesaiAt,String status,int totalPelanggaran,boolean isAutoSubmitPelanggaran) {
+        Score(String id,String nama,Integer totalSoal,Integer totalBenar,Instant selesaiAt,String status){this(id,nama,totalSoal,totalBenar,selesaiAt,status,0,false);}
+    }
     record Exam(UUID id,String judul,String tingkat,String mapel,String topik,Instant mulaiAt,Instant tutupAt,
                 int durasiMenit,int jumlahSoal,boolean kunciDirilis,UUID sesiId,boolean selesai,long jumlahPeserta,long jumlahSelesai,String jenis) {}
     static final String ELIGIBLE="""
@@ -205,6 +207,8 @@ class PrivateExamService {
         owned(guru,exam);
         return jdbc.query("""
             SELECT p.id,p.nama,s.selesai_at,h.total_soal,h.total_benar,
+                COALESCE(s.total_pelanggaran,0) AS total_pelanggaran,
+                COALESCE(s.auto_submit_pelanggaran,FALSE) AS auto_submit_pelanggaran,
                 CASE WHEN s.selesai_at IS NOT NULL THEN 'SELESAI'
                      WHEN s.id IS NOT NULL AND s.berakhir_at<=? THEN 'MENUNGGU_PENILAIAN'
                      WHEN s.id IS NOT NULL THEN 'MENGERJAKAN'
@@ -215,7 +219,7 @@ class PrivateExamService {
             LEFT JOIN sesi_cbt_berwaktu s ON s.ujian_privat_id=e.id AND s.siswa_id=p.id
             LEFT JOIN hasil_cbt_browser h ON h.siswa_id=p.id AND h.id_sesi=s.id::text AND s.selesai_at IS NOT NULL
             WHERE e.id=? AND e.guru_id=? ORDER BY p.nama,p.id LIMIT 50 OFFSET ?
-            """,(r,n)->new Score(r.getString("id"),r.getString("nama"),r.getObject("total_soal",Integer.class),r.getObject("total_benar",Integer.class),r.getTimestamp("selesai_at")==null?null:r.getTimestamp("selesai_at").toInstant(),r.getString("status")),Timestamp.from(clock.instant()),Timestamp.from(clock.instant()),exam,guru,offset(page));
+            """,(r,n)->new Score(r.getString("id"),r.getString("nama"),r.getObject("total_soal",Integer.class),r.getObject("total_benar",Integer.class),r.getTimestamp("selesai_at")==null?null:r.getTimestamp("selesai_at").toInstant(),r.getString("status"),r.getInt("total_pelanggaran"),r.getBoolean("auto_submit_pelanggaran")),Timestamp.from(clock.instant()),Timestamp.from(clock.instant()),exam,guru,offset(page));
     }
     record Export(String nama,String base64) {}
     Export excel(long guru,UUID exam){
@@ -223,7 +227,7 @@ class PrivateExamService {
         try(var workbook=new org.apache.poi.xssf.usermodel.XSSFWorkbook();var output=new java.io.ByteArrayOutputStream()){
             var sheet=workbook.createSheet("Nilai");
             var header=sheet.createRow(0);
-            String[] titles={"Nama","Benar","Jumlah soal","Nilai","Status"};
+            String[] titles={"Nama","Benar","Jumlah soal","Nilai","Status","Pelanggaran"};
             for(int i=0;i<titles.length;i++)header.createCell(i).setCellValue(titles[i]);
             int index=1;
             for(int page=0;page<41;page++){
@@ -238,10 +242,11 @@ class PrivateExamService {
                         if(s.totalBenar()!=null)row.createCell(3).setCellValue(Math.round(100.0*s.totalBenar()/s.totalSoal()));
                     }
                     row.createCell(4).setCellValue(s.status().replace('_',' '));
+                    row.createCell(5).setCellValue(s.totalPelanggaran()+"/3"+(s.isAutoSubmitPelanggaran()?" (Auto-submit)":""));
                 }
                 if(batch.size()<50)break;
             }
-            sheet.setColumnWidth(0,40*256);for(int i=1;i<5;i++)sheet.setColumnWidth(i,20*256);
+            sheet.setColumnWidth(0,40*256);for(int i=1;i<6;i++)sheet.setColumnWidth(i,20*256);
             workbook.write(output);
             return new Export("nilai-"+exam+".xlsx",java.util.Base64.getEncoder().encodeToString(output.toByteArray()));
         }catch(java.io.IOException e){throw new IllegalStateException("Gagal membuat laporan Excel",e);}

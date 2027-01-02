@@ -1632,25 +1632,31 @@ export const GuruDashboard: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="flex gap-2 items-center text-xs"><button disabled={studentPage===0 || teacherStatus.students==='loading'} className="border rounded-lg px-2 py-1 disabled:opacity-40" onClick={()=>setStudentPage(studentPage-1)}>Sebelumnya</button><span>Hal. {studentPage+1}</span><button disabled={!hasMoreStudents || teacherStatus.students!=='ready'} className="border rounded-lg px-2 py-1 disabled:opacity-40" onClick={()=>setStudentPage(studentPage+1)}>Berikutnya</button></div>
-                {/* Dropdown Kategori Mata Pelajaran Siswa - hanya tampil di Mode Wali Kelas */}
-                {roleMode === "WALI_KELAS" && (
-                  <div className="relative w-full sm:w-auto sm:min-w-[210px]">
-                    <select
-                      value={filterMapelSiswa}
-                      onChange={(e) => setFilterMapelSiswa(e.target.value)}
-                      className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
-                    >
-                      <option value="SEMUA">Semua Mata Pelajaran ({teacherStatus.students === 'ready' ? `${activeStudents.length} Siswa` : '—'})</option>
-                      {availableSiswaMapel.map((mapel) => (
-                        <option key={mapel} value={mapel}>
-                          {mapel}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <div className="flex gap-2 items-center text-xs whitespace-nowrap">
+                    <button disabled={studentPage===0 || teacherStatus.students==='loading'} className="border rounded-lg px-2 py-1 disabled:opacity-40 whitespace-nowrap" onClick={()=>setStudentPage(studentPage-1)}>Sebelumnya</button>
+                    <span className="whitespace-nowrap">Hal. {studentPage+1}</span>
+                    <button disabled={!hasMoreStudents || teacherStatus.students!=='ready'} className="border rounded-lg px-2 py-1 disabled:opacity-40 whitespace-nowrap" onClick={()=>setStudentPage(studentPage+1)}>Berikutnya</button>
                   </div>
-                )}
+                  {/* Dropdown Kategori Mata Pelajaran Siswa - hanya tampil di Mode Wali Kelas */}
+                  {roleMode === "WALI_KELAS" && (
+                    <div className="relative w-full sm:w-auto sm:min-w-[245px]">
+                      <select
+                        value={filterMapelSiswa}
+                        onChange={(e) => setFilterMapelSiswa(e.target.value)}
+                        className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
+                      >
+                        <option value="SEMUA">Semua Mata Pelajaran ({teacherStatus.students === 'ready' ? `${activeStudents.length} Siswa` : '—'})</option>
+                        {availableSiswaMapel.map((mapel) => (
+                          <option key={mapel} value={mapel}>
+                            {mapel}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Students List */}
@@ -1711,6 +1717,8 @@ export const GuruDashboard: React.FC = () => {
                     const isRemedial = siswa.statusRemedial === "Perlu Remedial";
                     const isBimbingan = siswa.statusRemedial === "Bimbingan";
                     const isTuntas = siswa.statusRemedial === "Tuntas";
+                    const violationSessions = (siswa.riwayatPengerjaan ?? []).filter(r => (r.totalPelanggaran ?? 0) > 0 || r.isAutoSubmitPelanggaran);
+                    const autoSubmits = violationSessions.filter(r => r.isAutoSubmitPelanggaran).length;
 
                     return (
                       <div
@@ -1734,8 +1742,13 @@ export const GuruDashboard: React.FC = () => {
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[11px] text-slate-500">
-                                {siswa.kelas} • {siswa.totalLatihan} Sesi Latihan{ siswa.riwayatTerbatas ? " (cuplikan 50 terbaru)" : " Selesai" }
+                              <p className="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                <span>{siswa.kelas} • {siswa.totalLatihan} Sesi Latihan{ siswa.riwayatTerbatas ? " (cuplikan 50 terbaru)" : " Selesai" }</span>
+                                {violationSessions.length > 0 && (
+                                  <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${autoSubmits > 0 ? "bg-rose-50 text-rose-700 border-rose-200" : "bg-amber-50 text-amber-800 border-amber-200"}`}>
+                                    {autoSubmits > 0 ? `${autoSubmits} auto-submit CBT` : `${violationSessions.length} sesi berpelanggaran`}
+                                  </span>
+                                )}
                               </p>
                             </div>
                           </div>

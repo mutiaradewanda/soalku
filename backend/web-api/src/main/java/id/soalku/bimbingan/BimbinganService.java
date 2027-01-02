@@ -140,7 +140,10 @@ class BimbinganService {
         return jdbc.query("""
                 SELECT h.id_sesi, h.created_at, h.tingkat AS tingkat_hasil, h.mapel, h.topik, h.mode, h.total_soal, h.total_benar,
                         s.daftar_soal::text AS daftar_soal, s.jawaban::text AS jawaban,
-                        COALESCE(s.sumber_tepercaya,FALSE) AS terverifikasi, TRUE AS semua_topik, NULL::text[] AS lingkup_topik
+                        COALESCE(s.sumber_tepercaya,FALSE) AS terverifikasi,
+                        COALESCE(s.total_pelanggaran,0) AS total_pelanggaran,
+                        COALESCE(s.auto_submit_pelanggaran,FALSE) AS auto_submit_pelanggaran,
+                        TRUE AS semua_topik, NULL::text[] AS lingkup_topik
                 FROM hasil_cbt_browser h LEFT JOIN sesi_cbt_berwaktu s ON s.siswa_id=h.siswa_id AND s.id::text=h.id_sesi AND s.selesai_at IS NOT NULL
                 WHERE h.siswa_id=? AND (s.ujian_privat_id IS NULL OR EXISTS(SELECT 1 FROM ujian_privat e WHERE e.id=s.ujian_privat_id AND e.dirilis_at IS NOT NULL)) ORDER BY h.created_at DESC, h.id_sesi LIMIT ? OFFSET ?
                 """, (rs, row) -> hasilRow(rs), siswa, PAGE_SIZE, offset(page));
@@ -195,7 +198,8 @@ class BimbinganService {
         int benar=details.stream().mapToInt(RincianTopik::totalBenar).sum();
         String topic=details.size()==1?details.getFirst().topik():"Beberapa topik";
         return new Hasil(rs.getString("id_sesi"),rs.getTimestamp("created_at").toInstant(),rs.getString("tingkat_hasil"),
-                rs.getString("mapel"),topic,rs.getString("mode"),total,benar,(int)Math.round(100.0*benar/total),details,rs.getBoolean("terverifikasi"));
+                rs.getString("mapel"),topic,rs.getString("mode"),total,benar,(int)Math.round(100.0*benar/total),details,
+                rs.getBoolean("terverifikasi"),rs.getInt("total_pelanggaran"),rs.getBoolean("auto_submit_pelanggaran"));
     }
 
     static List<RincianTopik> topicDetails(com.fasterxml.jackson.databind.JsonNode questions,com.fasterxml.jackson.databind.JsonNode answers) {
@@ -212,7 +216,10 @@ class BimbinganService {
 
     private static final String SCOPED_HISTORY = """
         SELECT h.*, s.daftar_soal::text AS daftar_soal, s.jawaban::text AS jawaban,
-            COALESCE(s.sumber_tepercaya,FALSE) AS terverifikasi, scope.semua_topik, scope.lingkup_topik
+            COALESCE(s.sumber_tepercaya,FALSE) AS terverifikasi,
+            COALESCE(s.total_pelanggaran,0) AS total_pelanggaran,
+            COALESCE(s.auto_submit_pelanggaran,FALSE) AS auto_submit_pelanggaran,
+            scope.semua_topik, scope.lingkup_topik
         FROM hasil_cbt_browser h LEFT JOIN sesi_cbt_berwaktu s ON s.siswa_id=h.siswa_id AND s.id::text=h.id_sesi AND s.selesai_at IS NOT NULL
         JOIN LATERAL (
            SELECT bool_or(r.bab IS NULL) AS semua_topik,
@@ -240,7 +247,7 @@ class BimbinganService {
                 )
                 SELECT d.siswa_id, p.nama, d.tingkat, d.kelas, h.id_sesi, h.created_at,
                        h.tingkat AS tingkat_hasil, h.mapel, h.topik, h.mode, h.total_soal, h.total_benar, COALESCE(c.catatan, '') AS catatan,
-                       h.daftar_soal, h.jawaban, h.terverifikasi, h.semua_topik, h.lingkup_topik
+                       h.daftar_soal, h.jawaban, h.terverifikasi, h.total_pelanggaran, h.auto_submit_pelanggaran, h.semua_topik, h.lingkup_topik
                 FROM daftar d JOIN pengguna p ON p.id=d.siswa_id
                 LEFT JOIN catatan_bimbingan c ON c.siswa_id=d.siswa_id AND c.guru_id=?
                 LEFT JOIN LATERAL (

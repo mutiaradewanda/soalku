@@ -3,7 +3,7 @@ import { KodeUndangan, RiwayatPengerjaanSiswa, SiswaBinaan } from "../types/ment
 import { summarizeStudentTopics, uniqueResults, type TeacherTopicTotal } from "./learningIntegrity";
 import { SesiLatihan } from "../types/quiz";
 
-export type Hasil = { tingkat: SiswaBinaan["tingkat"] } & Pick<RiwayatPengerjaanSiswa, "idSesi" | "tanggal" | "mapel" | "topik" | "mode" | "totalSoal" | "totalBenar" | "skor" | "rincianTopik" | "terverifikasi">;
+export type Hasil = { tingkat: SiswaBinaan["tingkat"] } & Pick<RiwayatPengerjaanSiswa, "idSesi" | "tanggal" | "mapel" | "topik" | "mode" | "totalSoal" | "totalBenar" | "skor" | "rincianTopik" | "terverifikasi" | "totalPelanggaran" | "isAutoSubmitPelanggaran">;
 type Siswa = Pick<SiswaBinaan, "id" | "nama" | "kelas" | "tingkat"> & { riwayatPengerjaan: Hasil[]; catatanGuru?: string; riwayatTerbatas?: boolean };
 export type Catatan = { guruId: string; namaGuru: string; catatan: string; diperbaruiAt: string };
 export const BIMBINGAN_CHANGED = "soalku:bimbingan-changed";

@@ -41,4 +41,23 @@ class PrivateExamTest {
         assertEquals(1,TimedCbtController.visibleSession(released).daftarSoal().getFirst().kunciJawabanIndex());
         assertThrows(TimedCbtService.Failure.class,()->PrivateExamService.validateQuestions(BimbinganDtos.Tingkat.SMA,"Aljabar",List.of(q,q)));
     }
+
+    @Test void scoreExportIncludesPelanggaranAndAutoSubmitStatus(){
+        var jdbc=mock(JdbcTemplate.class);
+        var exam=UUID.randomUUID();
+        var now=Instant.now();
+        var dummyExam=new PrivateExamService.Exam(exam,"Ujian","SMA","Matematika","Aljabar",now,now,15,1,false,null,false,1,1,"UJIAN");
+        when(jdbc.query(anyString(),org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<PrivateExamService.Exam>>any(),
+                eq(1L),eq(exam))).thenReturn(List.of(dummyExam));
+        when(jdbc.query(anyString(),org.mockito.ArgumentMatchers.<org.springframework.jdbc.core.RowMapper<PrivateExamService.Score>>any(),
+                any(),any(),eq(exam),eq(1L),eq(0L)))
+                .thenReturn(List.of(new PrivateExamService.Score("7","Budi",10,8,now,"SELESAI",3,true)));
+        var service=new PrivateExamService(jdbc,new ObjectMapper(),Clock.systemUTC(),null);
+        var exported=service.excel(1L,exam);
+        try(var xlsx=new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(exported.base64())))){
+            var sheet=xlsx.getSheetAt(0);
+            assertEquals("Pelanggaran",sheet.getRow(0).getCell(5).getStringCellValue());
+            assertEquals("3/3 (Auto-submit)",sheet.getRow(1).getCell(5).getStringCellValue());
+        }catch(java.io.IOException e){throw new AssertionError(e);}
+    }
 }

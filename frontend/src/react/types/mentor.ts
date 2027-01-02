@@ -38,6 +38,8 @@ export interface RiwayatPengerjaanSiswa {
   totalSalah: number;
   rincianTopik?: {topik:string;totalSoal:number;totalBenar:number}[];
   terverifikasi?: boolean;
+  totalPelanggaran?: number;
+  isAutoSubmitPelanggaran?: boolean;
   akurasi: number;
   status: "Lulus" | "Remedial" | "Cukup";
 }

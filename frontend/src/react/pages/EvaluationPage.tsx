@@ -214,17 +214,20 @@ export const EvaluationPage: React.FC = () => {
               </div>
 
               <div className="flex flex-col gap-2 w-full sm:w-auto shrink-0">
-                {isTeacher&&<select
+                {isTeacher&&<div className="relative w-full sm:min-w-[200px]">
+                <select
                   aria-label="Filter jenjang"
                   value={filterTingkat}
                   onChange={(e)=>{setFilterTingkat(e.target.value as typeof filterTingkat);setFilterMapel("SEMUA");}}
-                  className="w-full bg-[#FEFAF3] border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl px-3 py-2 shadow-sm"
+                  className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
                 >
                   <option value="SEMUA">Semua Jenjang</option>
                   <option value="SD">SD</option>
                   <option value="SMP">SMP</option>
                   <option value="SMA">SMA</option>
-                </select>}
+                </select>
+                <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>}
                 <div className="relative w-full sm:min-w-[200px]">
                 <select
                   aria-label="Filter mata pelajaran"

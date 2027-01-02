@@ -17,7 +17,6 @@ import {
   ShieldAlert,
   Maximize,
   Minimize,
-  Lock,
   AlertOctagon,
 } from "lucide-react";
 import { useQuiz } from "../context/QuizContext";
@@ -49,7 +48,6 @@ export const QuizPage: React.FC = () => {
   const [canUseFullscreen, setCanUseFullscreen] = useState(() =>
     document.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === "function"
   );
-  const [showFullscreenWarning, setShowFullscreenWarning] = useState<boolean>(false);
   const [violationError,setViolationError]=useState(false);
   const [violationRevision,setViolationRevision]=useState(0);
   const attempt=currentSession?.ownerId&&currentSession.syncId?{ownerId:currentSession.ownerId,syncId:currentSession.syncId}:undefined;
@@ -178,7 +176,6 @@ export const QuizPage: React.FC = () => {
         else if (docEl.webkitRequestFullscreen) await docEl.webkitRequestFullscreen();
       }
       setIsFullscreen(Boolean(document.fullscreenElement));
-      setShowFullscreenWarning(false);
     } catch (err) {
       console.warn("Fullscreen request requires user gesture or was blocked:", err);
     }
@@ -237,7 +234,6 @@ export const QuizPage: React.FC = () => {
       violationMonitor.current.ownerId === ownerId && violationMonitor.current.syncId === syncId;
     return observeQuizFocus(window, document, reason => violationMonitor.current.record(reason), inFullscreen => {
       setIsFullscreen(inFullscreen);
-      if (inFullscreen) setShowFullscreenWarning(false);
     }, Date.now, active);
   }, [isTimed, running, currentSession?.syncId, currentSession?.ownerId]);
 
@@ -303,7 +299,6 @@ export const QuizPage: React.FC = () => {
         !currentSession ||
         currentSession.status === "SELESAI" ||
         showConfirmModal ||
-        showFullscreenWarning ||
         showViolationModal ||
         isAutoSubmitting ||
         e.ctrlKey ||
@@ -330,7 +325,7 @@ export const QuizPage: React.FC = () => {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentIndex, currentSession, answerQuestion, showConfirmModal, showFullscreenWarning, showViolationModal, isAutoSubmitting, goToQuestion]);
+  }, [currentIndex, currentSession, answerQuestion, showConfirmModal, showViolationModal, isAutoSubmitting, goToQuestion]);
 
   if (!currentSession) return isRestoringSession ? <p role="status">Memuat sesi CBT…</p> : null;
 
@@ -609,33 +604,7 @@ export const QuizPage: React.FC = () => {
         </div>
       </main>
 
-      {/* 3. MODAL: Fullscreen Warning Lock Overlay (Metode 1) */}
-      {canUseFullscreen && showFullscreenWarning && !isAutoSubmitting && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="max-w-md w-full bg-white border border-[#B8CFB3] rounded-3xl p-6 sm:p-8 shadow-2xl text-center space-y-5">
-            <div className="w-16 h-16 mx-auto rounded-3xl bg-[#B8CFB3]/30 border border-[#B8CFB3] flex items-center justify-center text-[#60795e]">
-              <Lock className="w-8 h-8" />
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-xl font-black text-slate-900">Mode Layar Penuh Dinonaktifkan</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">
-                Demi menjaga integritas ujian, Anda wajib berada dalam mode layar penuh. Seluruh kontrol ujian dijeda sementara hingga mode layar penuh diaktifkan kembali.
-              </p>
-            </div>
-
-            <button
-              onClick={requestFullscreenMode}
-              className="w-full py-3.5 px-4 rounded-2xl bg-[#84A282] hover:bg-[#739071] text-white font-bold text-xs shadow-md transition flex items-center justify-center gap-2"
-            >
-              <Maximize className="w-4 h-4" />
-              <span>Kembali ke Mode Layar Penuh</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* 4. MODAL: Violation Warning Popup (Metode 2) */}
+      {/* 3. MODAL: Violation Warning Popup (Metode 2) */}
       {showViolationModal && !isAutoSubmitting && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm animate-in fade-in duration-150">
           <div className="max-w-md w-full bg-white border border-rose-300 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-4">
