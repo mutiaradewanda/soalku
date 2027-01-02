@@ -91,6 +91,17 @@ export function teacherReportTopics(rows:TeacherTopicTotal[]):TopikEvaluasi[] {
   return aggregateTopics(rows.map((row,i)=>({...row,idSesi:String(i)})));
 }
 
+const curriculumSubjects: Record<TopikEvaluasi['tingkat'], readonly string[]> = {
+  SD: ['IPAS', 'Matematika', 'Bahasa Indonesia', 'Bahasa Inggris', 'Pendidikan Pancasila'],
+  SMP: ['IPA Terpadu', 'Matematika', 'Bahasa Inggris', 'Bahasa Indonesia', 'IPS Terpadu', 'Informatika'],
+  SMA: ['Matematika', 'Fisika', 'Kimia', 'Biologi', 'Ekonomi', 'Geografi', 'Sosiologi', 'Sejarah', 'Bahasa Indonesia', 'Bahasa Inggris', 'Informatika', 'PAI'],
+};
+
+export function evaluationSubjectOptions(level: TopikEvaluasi['tingkat'] | 'SEMUA', topics: readonly Pick<TopikEvaluasi, 'tingkat' | 'mataPelajaran'>[] = []): string[] {
+  const standard = level === 'SEMUA' ? Object.values(curriculumSubjects).flat() : curriculumSubjects[level];
+  return [...new Set([...standard, ...topics.filter(t => level === 'SEMUA' || t.tingkat === level).map(t => t.mataPelajaran).filter(Boolean)])];
+}
+
 export function examReadiness(topics:TopikEvaluasi[]):string {
   const attempted=topics.filter(t=>t.totalDikerjakan>0);
   if(!attempted.length)return "Belum ada data";

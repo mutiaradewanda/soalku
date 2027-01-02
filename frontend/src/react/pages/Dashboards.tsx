@@ -5,7 +5,7 @@ import { useMateri } from "../context/MateriContext";
 import { useQuiz } from "../context/QuizContext";
 import { newRequestId } from "../services/sessionId";
 import { studentsForLevel } from "../services/workspaceIntegrity";
-import { summarizeStudentTopics } from "../services/learningIntegrity";
+import { summarizeStudentTopics, evaluationSubjectOptions } from "../services/learningIntegrity";
 import { Materi } from "../types/materi";
 import { isPendingDocument } from "../services/materialProcessing";
 import { SoalQuiz } from "../types/quiz";
@@ -1344,41 +1344,7 @@ export const GuruDashboard: React.FC = () => {
   const [filterMapelSiswa, setFilterMapelSiswa] = useState<string>("SEMUA");
 
   // Standar kurikulum per jenjang
-  const standardMapelList = useMemo(() => {
-    if (guruJenjang === "SD") {
-      return [
-        "IPAS",
-        "Matematika",
-        "Bahasa Indonesia",
-        "Bahasa Inggris",
-        "Pendidikan Pancasila",
-      ];
-    }
-    if (guruJenjang === "SMA") {
-      return [
-        "Matematika",
-        "Fisika",
-        "Kimia",
-        "Biologi",
-        "Ekonomi",
-        "Geografi",
-        "Sosiologi",
-        "Sejarah",
-        "Bahasa Indonesia",
-        "Bahasa Inggris",
-        "Informatika",
-        "PAI",
-      ];
-    }
-    return [
-      "IPA Terpadu",
-      "Matematika",
-      "Bahasa Inggris",
-      "Bahasa Indonesia",
-      "IPS Terpadu",
-      "Informatika",
-    ];
-  }, [guruJenjang]);
+  const standardMapelList = useMemo(() => evaluationSubjectOptions(guruJenjang), [guruJenjang]);
 
   // Kumpulkan semua mapel untuk siswa binaan (jika Guru Mapel, hanya mapel yang diampu)
   const availableSiswaMapel = useMemo(() => {

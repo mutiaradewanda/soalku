@@ -80,3 +80,17 @@ test('exam readiness reflects data availability and the weakest topic, not a sta
   assert.equal(examReadiness(topics),'Perlu remedial');
   assert.equal(examReadiness(teacherReportTopics([{tingkat:'SMP',mapel:'IPA',topik:'Energi',totalSoal:10,totalBenar:7}])),'Tuntas KKM');
 });
+
+test('report subject filters follow each curriculum even with no history and preserve additional subjects', async () => {
+  const { evaluationSubjectOptions } = await import('../src/react/services/learningIntegrity.ts');
+  const topics=[{tingkat:'SD',mataPelajaran:'Muatan Lokal'},{tingkat:'SMA',mataPelajaran:'Seni Budaya'},{tingkat:'SMA',mataPelajaran:'Matematika'}];
+  assert.ok(evaluationSubjectOptions('SD').includes('IPAS'));
+  assert.ok(evaluationSubjectOptions('SMP').includes('IPA Terpadu'));
+  const sma=evaluationSubjectOptions('SMA',topics);
+  assert.ok(['Fisika','Kimia','Biologi','Ekonomi','Geografi','Sosiologi','Sejarah','PAI','Seni Budaya'].every(s=>sma.includes(s)));
+  assert.ok(!sma.includes('IPA Terpadu') && !sma.includes('Muatan Lokal'));
+  assert.equal(sma.filter(s=>s==='Matematika').length,1);
+  const all=evaluationSubjectOptions('SEMUA',topics);
+  assert.ok(['IPAS','IPA Terpadu','Fisika','Muatan Lokal','Seni Budaya'].every(s=>all.includes(s)));
+  assert.equal(all.length,new Set(all).size);
+});

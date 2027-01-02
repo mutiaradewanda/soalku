@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { bimbinganApi, BIMBINGAN_CHANGED } from "../services/bimbinganApi";
-import { examReadiness, teacherReportTopics } from "../services/learningIntegrity";
+import { examReadiness, teacherReportTopics, evaluationSubjectOptions } from "../services/learningIntegrity";
 import { Link, useNavigate } from "react-router-dom";
 import {
   BarChart3,
@@ -87,14 +87,7 @@ export const EvaluationPage: React.FC = () => {
         (currentStudent.kodeUndanganList && currentStudent.kodeUndanganList.length > 0))
   );
 
-  const defaultStandardMapel =
-    filterTingkat === "SD"
-      ? ["IPAS", "Matematika", "Bahasa Indonesia", "Bahasa Inggris", "Pendidikan Pancasila"]
-      : ["IPA Terpadu", "Matematika", "Bahasa Inggris", "Bahasa Indonesia", "IPS Terpadu", "Informatika"];
-
-  const mapelOptions = Array.from(
-    new Set([...defaultStandardMapel, ...topikEvaluasiList.filter(t=>filterTingkat==="SEMUA"||t.tingkat===filterTingkat).map((t) => t.mataPelajaran).filter(Boolean)])
-  );
+  const mapelOptions = evaluationSubjectOptions(filterTingkat, topikEvaluasiList);
 
   const filteredTopik = topikEvaluasiList
     .filter((t) => {
