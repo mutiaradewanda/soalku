@@ -180,7 +180,7 @@ export function ProfilePage() {
                   {legacyAvatar && (
                     <button type="button" disabled={avatarSaving || saving}
                       onClick={() => void persistAvatar(async () => legacyAvatar, true)}
-                      className="rounded-xl border border-[#B8CFB3] bg-white px-3 py-1.5 text-xs font-bold text-[#60795e]">
+                      className="rounded-xl border border-[#B8CFB3] bg-white hover:bg-[#FEFAF3] px-3 py-1.5 text-xs font-bold text-[#60795e] shadow-sm transition disabled:opacity-50">
                       Simpan foto lama ke akun
                     </button>
                   )}
@@ -289,7 +289,7 @@ export function ProfilePage() {
             <h2 className="text-xl font-bold text-slate-900">Email pemulihan</h2>
             <p role="status" className="text-sm text-slate-600">{emailVerificationStatusText(emailStatus,emailStatusFailed)}</p>
             {emailStatus?.enabled&&!emailStatus.verified&&<>
-              <button type="button" disabled={verifying} className="rounded-xl border border-[#B8CFB3] px-4 py-2 text-sm font-bold" onClick={async()=>{
+              <button type="button" disabled={verifying} className="rounded-xl border border-[#B8CFB3] bg-white hover:bg-[#FEFAF3] text-[#60795e] px-4 py-2 text-sm font-bold shadow-sm transition disabled:opacity-50" onClick={async()=>{
                 setVerifying(true);setVerificationMessage("");
                 try{await authApi.requestEmailVerification();setVerificationMessage("Jika alamat email dapat menerima pesan, kode dikirim dan berlaku 15 menit.");}
                 catch(e){setVerificationMessage(workspaceErrorMessage(e,"Verifikasi email"));}
@@ -301,11 +301,11 @@ export function ProfilePage() {
                 catch(e){setVerificationMessage(workspaceErrorMessage(e,"Verifikasi email"));}
                 finally{setVerifying(false);}
               }}>
-                <label className="text-sm font-semibold">Kode verifikasi<input className={inputCls} value={verificationCode} onChange={e=>setVerificationCode(e.target.value)} autoComplete="one-time-code" maxLength={128} required/></label>
-                <button disabled={verifying||!verificationCode.trim()} className="rounded-xl bg-[#60795e] text-white px-4 py-2 text-sm font-bold">Verifikasi</button>
+                <label className="text-xs sm:text-sm font-semibold text-slate-700">Kode verifikasi<input className={inputCls} value={verificationCode} onChange={e=>setVerificationCode(e.target.value)} autoComplete="one-time-code" maxLength={128} required/></label>
+                <button disabled={verifying||!verificationCode.trim()} className="rounded-xl bg-[#60795e] hover:bg-[#4e634d] text-white px-4 py-2 text-sm font-bold shadow-sm transition disabled:opacity-50">Verifikasi</button>
               </form>
             </>}
-            {verificationMessage&&<p role="status" className="text-sm">{verificationMessage}</p>}
+            {verificationMessage&&<p role="status" className="text-xs sm:text-sm font-medium text-[#60795e] bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl px-3.5 py-2.5">{verificationMessage}</p>}
           </section>
           <form
             className="rounded-3xl bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] p-6 space-y-4 shadow-md"

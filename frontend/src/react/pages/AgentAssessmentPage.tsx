@@ -285,7 +285,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Link
               to="/dashboard/guru"
-              className="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-700 hover:text-[#60795e]"
+              className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 hover:text-[#60795e] bg-white border border-[#B8CFB3] px-3.5 py-2 rounded-xl shadow-sm transition"
             >
               <ArrowLeft className="w-4 h-4" />
               Kembali ke Dasbor Guru
@@ -366,10 +366,10 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
                   {sources.map((s) => (
                     <div
                       key={s.id}
-                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs ${
+                      className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs transition ${
                         selectedSourceId === s.id
                           ? "border-[#60795e] bg-[#FEFAF3]"
-                          : "border-slate-200 bg-white"
+                          : "border-[#B8CFB3]/60 bg-white hover:border-[#84A282]"
                       }`}
                     >
                       <button
@@ -520,7 +520,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
               )}
 
               {activeView.steps.length > 0 && (
-                <div className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-[#FEFAF3]">
+                <div className="divide-y divide-[#B8CFB3]/40 rounded-2xl border border-[#B8CFB3]/70 bg-[#FEFAF3]">
                   {activeView.steps.map((st) => (
                     <div key={`${st.attempt}-${st.ordinal}`} className="flex items-center justify-between px-3.5 py-2 text-xs">
                       <div className="flex items-center gap-2">
@@ -566,19 +566,19 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
               </div>
 
               {activeView.extraction && (
-                <details className="rounded-xl border border-slate-200 px-3 py-2 text-xs">
+                <details className="rounded-xl border border-[#B8CFB3]/70 px-3 py-2 text-xs">
                   <summary className="font-semibold cursor-pointer">Bukti ekstraksi {activeView.extraction.mode} · {activeView.extraction.sections.length} bagian</summary>
                   <p className="break-all text-slate-500 my-2">SHA-256 sumber: {activeView.extraction.sourceHash}</p>
-                  {activeView.extraction.sections.map(section=><details key={section.id} className="border-t py-2">
+                  {activeView.extraction.sections.map(section=><details key={section.id} className="border-t border-[#B8CFB3]/40 py-2">
                     <summary className="cursor-pointer">{section.id} · {section.label}</summary>
                     <p className="whitespace-pre-wrap max-h-60 overflow-auto mt-2">{section.text}</p>
                   </details>)}
                 </details>
               )}
               {!!activeView.versions?.length && (
-                <details className="rounded-xl border border-slate-200 px-3 py-2 text-xs">
+                <details className="rounded-xl border border-[#B8CFB3]/70 px-3 py-2 text-xs">
                   <summary className="font-semibold cursor-pointer">Riwayat versi ({activeView.versions.length})</summary>
-                  {activeView.versions.map(v=><div key={v.version} className="border-t py-2 space-y-1">
+                  {activeView.versions.map(v=><div key={v.version} className="border-t border-[#B8CFB3]/40 py-2 space-y-1">
                     <p>Versi {v.version} · {v.status} · {v.questionCount} soal · {v.issueCount} temuan {v.reviewDecision&&`· ${v.reviewDecision}`}</p>
                     <p className="break-all text-slate-500">{v.hash}</p>
                   </div>)}
@@ -674,7 +674,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
                           ))}
                         </ul>
                         {q.explanation && (
-                          <p className="text-xs text-slate-600 bg-white rounded-xl p-2.5 border border-slate-200">
+                          <p className="text-xs text-slate-600 bg-white rounded-xl p-2.5 border border-[#B8CFB3]/60">
                             <span className="font-bold">Pembahasan:</span> {q.explanation}
                           </p>
                         )}
@@ -713,7 +713,7 @@ function AgentAssessmentSession({ identity }: { identity: string }) {
                           type="button"
                           disabled={busy}
                           onClick={() => setEditingQuestions(null)}
-                          className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700"
+                          className="rounded-xl border border-[#B8CFB3] bg-white hover:bg-[#FEFAF3] px-4 py-2 text-xs font-bold text-slate-700 transition"
                         >
                           Batal Edit
                         </button>

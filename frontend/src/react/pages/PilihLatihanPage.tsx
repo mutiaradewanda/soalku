@@ -9,6 +9,7 @@ import {
   Sparkles,
   ArrowRight,
   ArrowLeft,
+  ChevronDown,
   School,
   BookOpen,
   Layers,
@@ -318,15 +319,18 @@ export const PilihLatihanPage: React.FC = () => {
               {datasetLoading ? <p className="text-xs text-slate-600">Memuat dataset…</p> :
                 datasetError ? <p role="alert" className="text-xs text-rose-700">{datasetError}</p> :
                 datasetSubjects.length ? <>
-                  <select id="dataset-mapel" value={datasetMapel} onChange={e=>setDatasetMapel(e.target.value)} className="w-full p-2 rounded-lg border border-[#B8CFB3] bg-white text-sm">
-                    {datasetSubjects.map(({subject,count})=><option key={subject} value={subject}>{subject} ({count} soal)</option>)}
-                  </select>
-                  <button type="button" disabled={starting || isRestoringSession || resumeTimed} onClick={handleStartDataset} className="w-full px-4 py-2.5 rounded-xl border border-[#84A282] text-[#60795e] font-bold text-sm disabled:opacity-50">Mulai dari dataset</button>
+                  <div className="relative">
+                    <select id="dataset-mapel" value={datasetMapel} onChange={e=>setDatasetMapel(e.target.value)} className="w-full appearance-none pl-3 pr-8 py-2 rounded-xl border border-[#B8CFB3] bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-[#84A282] cursor-pointer transition shadow-sm">
+                      {datasetSubjects.map(({subject,count})=><option key={subject} value={subject}>{subject} ({count} soal)</option>)}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                  <button type="button" disabled={starting || isRestoringSession || resumeTimed} onClick={handleStartDataset} className="w-full px-4 py-2.5 rounded-xl bg-white hover:bg-[#F6E2E9]/40 border border-[#84A282] text-[#60795e] font-bold text-sm transition disabled:opacity-50">Mulai dari dataset</button>
                 </> : <p className="text-xs text-slate-600">Belum ada soal terverifikasi untuk kelasmu.</p>}
             </div>
             {guruError && <p role="alert" className="text-xs text-rose-700">{guruError}</p>}
-            {guruSubjects.length>0 && <div className="flex flex-wrap items-center gap-2"><label className="text-sm font-semibold">Bank soal guru <select value={guruMapel} onChange={e=>setGuruMapel(e.target.value)} className="ml-2 p-2 rounded-lg border border-[#B8CFB3]">{guruSubjects.map(m=><option key={m}>{m}</option>)}</select></label>
-            <button type="button" disabled={starting||isRestoringSession||resumeTimed} className="px-4 py-2.5 rounded-xl border border-[#84A282] text-[#60795e] font-bold text-sm" onClick={async()=>{setStarting(true);setStartError(null);try{if(selectedMode==="BERWAKTU"&&!document.fullscreenElement)void document.documentElement.requestFullscreen?.().catch(()=>{});await startGuruSession(selectedMode,selectedJumlah,tingkat,guruMapel);navigate("/latihan/quiz");}catch(e){setStartError(e instanceof Error?e.message:"Soal guru belum tersedia.");}finally{setStarting(false);}}}>Mulai dari bank soal guru</button></div>}
+            {guruSubjects.length>0 && <div className="space-y-2 border-t border-[#B8CFB3] pt-3"><label htmlFor="guru-mapel" className="block text-sm font-semibold">Bank soal guru</label><div className="relative"><select id="guru-mapel" value={guruMapel} onChange={e=>setGuruMapel(e.target.value)} className="w-full appearance-none pl-3 pr-8 py-2 rounded-xl border border-[#B8CFB3] bg-white text-xs font-bold text-slate-800 focus:outline-none focus:border-[#84A282] cursor-pointer transition shadow-sm">{guruSubjects.map(m=><option key={m}>{m}</option>)}</select><ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" /></div>
+            <button type="button" disabled={starting||isRestoringSession||resumeTimed} className="w-full px-4 py-2.5 rounded-xl bg-white hover:bg-[#F6E2E9]/40 border border-[#84A282] text-[#60795e] font-bold text-sm transition disabled:opacity-50" onClick={async()=>{setStarting(true);setStartError(null);try{if(selectedMode==="BERWAKTU"&&!document.fullscreenElement)void document.documentElement.requestFullscreen?.().catch(()=>{});await startGuruSession(selectedMode,selectedJumlah,tingkat,guruMapel);navigate("/latihan/quiz");}catch(e){setStartError(e instanceof Error?e.message:"Soal guru belum tersedia.");}finally{setStarting(false);}}}>Mulai dari bank soal guru</button></div>}
             {restoreError && <p role="alert" className="text-sm font-medium text-rose-700">{restoreError}</p>}
             {startError && <p role="alert" className="text-sm font-medium text-rose-700">{startError}</p>}
             <button

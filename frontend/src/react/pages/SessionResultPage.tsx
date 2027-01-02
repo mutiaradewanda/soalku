@@ -84,7 +84,20 @@ export const SessionResultPage: React.FC = () => {
     );
   }
 
-  if(currentSession.ujianPrivatId&&!currentSession.kunciDirilis)return <main className="min-h-screen flex items-center justify-center bg-[#FEFAF3] p-6"><div className="bg-white border rounded-3xl max-w-md p-6 space-y-4"><h1 className="text-2xl font-bold">Ujian telah dikumpulkan</h1><p>Jawaban telah disimpan. Nilai dan kunci jawaban hanya tersedia setelah guru menutup dan merilis ujian.</p><Link to="/ujian-privat" className="text-[#60795e] font-semibold">Kembali ke daftar ujian</Link></div></main>;
+  if(currentSession.ujianPrivatId&&!currentSession.kunciDirilis)return (
+    <main className="min-h-screen flex items-center justify-center bg-transparent p-4 sm:p-6">
+      <div className="bg-white border border-[#B8CFB3] border-b-[3px] border-b-[#9BB699] rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-md text-center space-y-4">
+        <div className="w-14 h-14 mx-auto rounded-2xl bg-[#B8CFB3]/30 border border-[#B8CFB3] text-[#60795e] flex items-center justify-center">
+          <CheckCircle2 className="w-7 h-7" />
+        </div>
+        <h1 className="text-xl sm:text-2xl font-black text-slate-900">Ujian telah dikumpulkan</h1>
+        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">Jawaban telah disimpan. Nilai dan kunci jawaban hanya tersedia setelah guru menutup dan merilis ujian.</p>
+        <Link to="/ujian-privat" className="inline-flex items-center justify-center rounded-xl bg-[#84A282] hover:bg-[#739071] text-white px-5 py-2.5 text-xs sm:text-sm font-bold shadow-sm transition">
+          Kembali ke daftar ujian
+        </Link>
+      </div>
+    </main>
+  );
 
   const { totalBenar, totalSalah, totalRagu, totalDijawab, xpDidapat, daftarSoal, jawabanMap } =
     currentSession;

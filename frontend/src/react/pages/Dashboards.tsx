@@ -1634,9 +1634,9 @@ export const GuruDashboard: React.FC = () => {
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <div className="flex gap-2 items-center text-xs whitespace-nowrap">
-                    <button disabled={studentPage===0 || teacherStatus.students==='loading'} className="border rounded-lg px-2 py-1 disabled:opacity-40 whitespace-nowrap" onClick={()=>setStudentPage(studentPage-1)}>Sebelumnya</button>
-                    <span className="whitespace-nowrap">Hal. {studentPage+1}</span>
-                    <button disabled={!hasMoreStudents || teacherStatus.students!=='ready'} className="border rounded-lg px-2 py-1 disabled:opacity-40 whitespace-nowrap" onClick={()=>setStudentPage(studentPage+1)}>Berikutnya</button>
+                    <button disabled={studentPage===0 || teacherStatus.students==='loading'} className="bg-white hover:bg-[#FEFAF3] border border-[#B8CFB3] text-slate-700 font-bold rounded-lg px-2.5 py-1.5 disabled:opacity-40 whitespace-nowrap transition" onClick={()=>setStudentPage(studentPage-1)}>Sebelumnya</button>
+                    <span className="whitespace-nowrap font-semibold text-slate-600">Hal. {studentPage+1}</span>
+                    <button disabled={!hasMoreStudents || teacherStatus.students!=='ready'} className="bg-white hover:bg-[#FEFAF3] border border-[#B8CFB3] text-slate-700 font-bold rounded-lg px-2.5 py-1.5 disabled:opacity-40 whitespace-nowrap transition" onClick={()=>setStudentPage(studentPage+1)}>Berikutnya</button>
                   </div>
                   {/* Dropdown Kategori Mata Pelajaran Siswa - hanya tampil di Mode Wali Kelas */}
                   {roleMode === "WALI_KELAS" && (
@@ -1881,31 +1881,34 @@ export const GuruDashboard: React.FC = () => {
                 ) : (
                   <div className="flex items-center gap-2 text-[11px]">
                     <span className="text-slate-600 font-medium w-20 shrink-0">Kelas:</span>
-                    <select
-                      value={kelasTiketInput}
-                      onChange={(e) => setKelasTiketInput(e.target.value)}
-                      className="flex-1 bg-white border border-[#B8CFB3] text-xs font-bold rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#84A282]"
-                    >
-                      {guruJenjang === "SD" ? (
-                        <>
-                          <option value="Kelas 4">Kelas 4 SD</option>
-                          <option value="Kelas 5">Kelas 5 SD</option>
-                          <option value="Kelas 6">Kelas 6 SD</option>
-                        </>
-                      ) : guruJenjang === "SMP" ? (
-                        <>
-                          <option value="Kelas 7">Kelas 7 SMP</option>
-                          <option value="Kelas 8">Kelas 8 SMP</option>
-                          <option value="Kelas 9">Kelas 9 SMP</option>
-                        </>
-                      ) : (
-                        <>
-                          <option value="Kelas 10">Kelas 10 SMA</option>
-                          <option value="Kelas 11">Kelas 11 SMA</option>
-                          <option value="Kelas 12">Kelas 12 SMA</option>
-                        </>
-                      )}
-                    </select>
+                    <div className="relative flex-1">
+                      <select
+                        value={kelasTiketInput}
+                        onChange={(e) => setKelasTiketInput(e.target.value)}
+                        className="w-full appearance-none bg-white border border-[#B8CFB3] text-xs font-bold rounded-lg pl-2.5 pr-7 py-1.5 focus:outline-none focus:ring-1 focus:ring-[#84A282] cursor-pointer"
+                      >
+                        {guruJenjang === "SD" ? (
+                          <>
+                            <option value="Kelas 4">Kelas 4 SD</option>
+                            <option value="Kelas 5">Kelas 5 SD</option>
+                            <option value="Kelas 6">Kelas 6 SD</option>
+                          </>
+                        ) : guruJenjang === "SMP" ? (
+                          <>
+                            <option value="Kelas 7">Kelas 7 SMP</option>
+                            <option value="Kelas 8">Kelas 8 SMP</option>
+                            <option value="Kelas 9">Kelas 9 SMP</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="Kelas 10">Kelas 10 SMA</option>
+                            <option value="Kelas 11">Kelas 11 SMA</option>
+                            <option value="Kelas 12">Kelas 12 SMA</option>
+                          </>
+                        )}
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-[#739071] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
                   </div>
                 )}
                 <div className="pt-1 flex items-center gap-2 text-[11px]">

@@ -330,15 +330,18 @@ export const MentorReviewPage: React.FC = () => {
                   {lockedTeacherMapel}
                 </div>
               ) : (
-                <select
-                  value={genMapel}
-                  onChange={(e) => setGenMapel(e.target.value)}
-                  className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#84A282]"
-                >
-                  {mapelChoices.map((m) => (
-                    <option key={m} value={m}>{m}</option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={genMapel}
+                    onChange={(e) => setGenMapel(e.target.value)}
+                    className="w-full appearance-none bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl pl-3 pr-8 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#84A282] cursor-pointer transition"
+                  >
+                    {mapelChoices.map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               )}
             </div>
 
@@ -362,15 +365,18 @@ export const MentorReviewPage: React.FC = () => {
 
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Jumlah Soal</label>
-              <select
-                value={genJumlah}
-                onChange={(e) => setGenJumlah(Number(e.target.value))}
-                className="w-full bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl px-3 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#84A282]"
-              >
-                {[5, 10, 15, 20].map((n) => (
-                  <option key={n} value={n}>{n} Soal</option>
-                ))}
-              </select>
+              <div className="relative">
+                <select
+                  value={genJumlah}
+                  onChange={(e) => setGenJumlah(Number(e.target.value))}
+                  className="w-full appearance-none bg-[#FEFAF3] border border-[#B8CFB3] rounded-xl pl-3 pr-8 py-2 text-xs font-bold text-slate-800 focus:outline-none focus:border-[#84A282] cursor-pointer transition"
+                >
+                  {[5, 10, 15, 20].map((n) => (
+                    <option key={n} value={n}>{n} Soal</option>
+                  ))}
+                </select>
+                <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
             </div>
           </div>
 
