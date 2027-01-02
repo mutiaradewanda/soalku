@@ -25,6 +25,7 @@ import { useQuizPosition } from "../context/useQuizPosition";
 import { useAuth } from "../context/AuthContext";
 import { DigestiveDiagram } from "../components/DigestiveDiagram";
 import { rememberViolation, violationCount } from "../services/quizViolations";
+import { observeQuizFocus } from "../services/quizFocusGuard";
 import { getToken } from "../services/apiClient";
 
 const MAX_VIOLATIONS = 3;
@@ -58,9 +59,8 @@ export const QuizPage: React.FC = () => {
   const [latestViolationReason, setLatestViolationReason] = useState<string>("");
   const [isAutoSubmitting, setIsAutoSubmitting] = useState<boolean>(false);
 
-  const lastViolationTimeRef = useRef<number>(0);
   const lastAttempt=useRef<string>();
-  const wasInFullscreenRef = useRef(false);
+  const violationMonitor = useRef<{ownerId?: string; syncId?: string; active: boolean; record: (reason: string) => void}>({active:false,record:() => {}});
 
   const submitSession = async (violation = false, count = violationsCount) => {
     if (submitting.current) return;
@@ -71,7 +71,6 @@ export const QuizPage: React.FC = () => {
     setNeedsSignIn(false);
     try {
       await finishSession(violation, count);
-      wasInFullscreenRef.current = false;
       if (document.fullscreenElement) {
         await document.exitFullscreen().catch(() => {});
       }
@@ -117,7 +116,6 @@ export const QuizPage: React.FC = () => {
   useEffect(()=>{
     if(lastAttempt.current!==currentSession?.syncId){
       lastAttempt.current=currentSession?.syncId;
-      lastViolationTimeRef.current=0;
       autoFinishAttempted.current=false;
       setIsAutoSubmitting(false);
       setShowViolationModal(false);
@@ -158,7 +156,6 @@ export const QuizPage: React.FC = () => {
 
   useEffect(() => {
     if (currentSession?.status === "SELESAI" && !submitting.current) {
-      wasInFullscreenRef.current=false;
       if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});
       navigate("/latihan/hasil", { replace: true });
     }
@@ -205,18 +202,9 @@ export const QuizPage: React.FC = () => {
     };
   }, [canUseFullscreen, running, isTimed]);
 
-  // 1 & 2. Fullscreen Exit (ESC), Tab-Switch, & Blur Violation Detection
-  useEffect(() => {
-    if (!isTimed) return;
-    const recordViolation = (reason: string) => {
-      if (!currentSession || currentSession.status !== "BERLANGSUNG" || isAutoSubmitting || submitting.current) return;
-
-      const now = Date.now();
-      // Debounce 2 seconds so ESC + fullscreenchange or blur + visibilitychange don't trigger dual count
-      if (now - lastViolationTimeRef.current < 2000) return;
-      lastViolationTimeRef.current = now;
-
-      if(!attempt)return;
+  // Keep the callback current without reinstalling browser listeners on every timer tick.
+  const recordViolation = (reason: string) => {
+      if (!isTimed || !currentSession || currentSession.status !== "BERLANGSUNG" || isAutoSubmitting || submitting.current || !attempt) return;
       const previous=violationCount(attempt,currentSession.totalPelanggaran??0);
       if(previous>=MAX_VIOLATIONS)return;
       const next=rememberViolation(attempt,previous+1);
@@ -232,50 +220,23 @@ export const QuizPage: React.FC = () => {
         // Send before the browser suspends the page on a tab switch; retain the local outbox on failure.
         void syncViolations(next).catch(()=>{});
       }
-    };
+  };
+  violationMonitor.current = {
+    ownerId:currentSession?.ownerId, syncId:currentSession?.syncId,
+    active:running && isTimed && !isAutoSubmitting, record:recordViolation,
+  };
 
-    const handleFullscreenChange = () => {
-      const inFullscreen = !!document.fullscreenElement;
+  // Fullscreen exit, Escape, tab change, and browser-window focus loss.
+  useEffect(() => {
+    if (!isTimed || !running || !currentSession?.syncId || !currentSession.ownerId) return;
+    const {ownerId,syncId} = currentSession;
+    const active = () => violationMonitor.current.active && !submitting.current &&
+      violationMonitor.current.ownerId === ownerId && violationMonitor.current.syncId === syncId;
+    return observeQuizFocus(window, document, reason => violationMonitor.current.record(reason), inFullscreen => {
       setIsFullscreen(inFullscreen);
-      if (inFullscreen) {
-        wasInFullscreenRef.current = true;
-        setShowFullscreenWarning(false);
-      } else if (wasInFullscreenRef.current && currentSession && currentSession.status === "BERLANGSUNG" && !isAutoSubmitting && !submitting.current) {
-        recordViolation("Menekan tombol ESC atau keluar dari mode layar penuh saat ujian berlangsung.");
-      }
-    };
-
-    const handleEscapeKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && currentSession?.status === "BERLANGSUNG" && !isAutoSubmitting && !submitting.current) {
-        e.preventDefault();
-        recordViolation("Menekan tombol ESC atau keluar dari mode layar penuh saat ujian berlangsung.");
-      }
-    };
-
-    const handleVisibilityChange = () => {
-      if (document.hidden) {
-        recordViolation("Terdeteksi berpindah tab browser lain atau meminimalkan jendela ujian.");
-      }
-    };
-
-    const handleWindowBlur = () => {
-      if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) {
-        recordViolation("Terdeteksi kehilangan fokus jendela (membuka aplikasi lain atau Alt+Tab).");
-      }
-    };
-
-    document.addEventListener("fullscreenchange", handleFullscreenChange);
-    window.addEventListener("keydown", handleEscapeKey, true);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("blur", handleWindowBlur);
-
-    return () => {
-      document.removeEventListener("fullscreenchange", handleFullscreenChange);
-      window.removeEventListener("keydown", handleEscapeKey, true);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      window.removeEventListener("blur", handleWindowBlur);
-    };
-  }, [currentSession, isTimed, isAutoSubmitting, submitSession]);
+      if (inFullscreen) setShowFullscreenWarning(false);
+    }, Date.now, active);
+  }, [isTimed, running, currentSession?.syncId, currentSession?.ownerId]);
 
   // 3. Prevent Copy-Paste, Context Menu & DevTools Shortcuts (Anti Copy-Cheat)
   useEffect(() => {
@@ -319,17 +280,16 @@ export const QuizPage: React.FC = () => {
 
   // 4. Prevent Tab Close / Reload (beforeunload)
   useEffect(() => {
+    if (!running) return;
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (currentSession && currentSession.status === "BERLANGSUNG") {
-        e.preventDefault();
-        e.returnValue = "Ujian sedang berlangsung. Jawaban Anda mungkin hilang jika keluar.";
-        return e.returnValue;
-      }
+      e.preventDefault();
+      e.returnValue = "Ujian sedang berlangsung. Jawaban Anda mungkin hilang jika keluar.";
+      return e.returnValue;
     };
 
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [currentSession]);
+  }, [running]);
 
   // Keyboard Shortcuts: A, B, C, D to pick option, Enter to save & advance
   useEffect(() => {
