@@ -25,6 +25,8 @@ final class BimbinganDtos {
                  String guruEmail, String guruId, String targetTingkat, String tipeTiket,
                  String mapelTiket, String kelasTiket, String targetBab, int totalDipakai) {}
 
+    record EvaluasiTopik(String tingkat, String mapel, String topik, long totalSoal, long totalBenar) {}
+
     record RincianTopik(String topik, int totalSoal, int totalBenar) {}
 
     record Hasil(String idSesi, Instant tanggal, String tingkat, String mapel, String topik, String mode,

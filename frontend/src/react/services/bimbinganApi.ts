@@ -1,6 +1,6 @@
 import { ApiError, apiFetch, getSessionIdentity } from "./apiClient";
 import { KodeUndangan, RiwayatPengerjaanSiswa, SiswaBinaan } from "../types/mentor";
-import { summarizeStudentTopics, uniqueResults } from "./learningIntegrity";
+import { summarizeStudentTopics, uniqueResults, type TeacherTopicTotal } from "./learningIntegrity";
 import { SesiLatihan } from "../types/quiz";
 
 export type Hasil = { tingkat: SiswaBinaan["tingkat"] } & Pick<RiwayatPengerjaanSiswa, "idSesi" | "tanggal" | "mapel" | "topik" | "mode" | "totalSoal" | "totalBenar" | "skor" | "rincianTopik" | "terverifikasi">;
@@ -85,6 +85,7 @@ export async function kirimHasilTertunda(ownerId: string) {
 
 export const bimbinganApi = {
   undangan: () => semuaHalaman<KodeUndangan>("/api/mentor/bimbingan/undangan"),
+  evaluasi: () => apiFetch<TeacherTopicTotal[]>("/api/mentor/bimbingan/evaluasi"),
   siswa: (page=0) => apiFetch<Siswa[]>(`/api/mentor/bimbingan/siswa?page=${page}`),
   riwayatGuru: (id:string,page:number) => apiFetch<Hasil[]>(`/api/mentor/bimbingan/siswa/${encodeURIComponent(id)}/riwayat?page=${page}`),
   guru: () => semuaHalaman<KodeUndangan>("/api/siswa/bimbingan/guru"),

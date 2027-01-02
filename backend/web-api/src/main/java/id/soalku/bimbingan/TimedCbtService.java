@@ -173,6 +173,24 @@ class TimedCbtService {
                 .addKeyValue("student_id", student).log("Timed CBT draft saved");
     }
 
+    // Cumulative strikes are monotonic: retries and late requests cannot erase a recorded strike.
+    @Transactional(timeout = 5)
+    public Session violation(long student, UUID id, Violation request) {
+        users.lockForSessionStart(student);
+        Session session = find(student, id, true);
+        if (session.mode()!=BimbinganDtos.Mode.BERWAKTU) throw invalid("Pelanggaran hanya berlaku pada CBT berwaktu.");
+        if (session.selesaiAt()!=null) return session;
+        if (expired(session)) {
+            complete(student,session,new Finish(false,0));
+        } else if (request.totalPelanggaran()>=3) {
+            complete(student,session,new Finish(true,request.totalPelanggaran()));
+        } else if (request.totalPelanggaran()>session.totalPelanggaran()) {
+            jdbc.update("UPDATE sesi_cbt_berwaktu SET total_pelanggaran=? WHERE siswa_id=? AND id=?",
+                    request.totalPelanggaran(),student,id);
+        }
+        return find(student,id,false);
+    }
+
     @Transactional(timeout = 5)
     public Session finish(long student, UUID id, Finish request) {
         users.lockForSessionStart(student);
@@ -198,11 +216,13 @@ class TimedCbtService {
         if (topicLength > 255) topic = topic.substring(0, topic.offsetByCodePoints(0, 255));
         mentoring.hasilServer(student, id.toString(), new BimbinganDtos.SimpanHasil(session.tingkat(),
                 session.mode(), session.mapel(), topic, session.daftarSoal().size(), correct),finishedAt);
+        int strikes=session.mode()==BimbinganDtos.Mode.BERWAKTU
+                ? Math.max(session.totalPelanggaran(),expired?0:request.totalPelanggaran()) : 0;
         jdbc.update("""
                 UPDATE sesi_cbt_berwaktu SET selesai_at=?, total_pelanggaran=?, auto_submit_pelanggaran=?
                 WHERE siswa_id=? AND id=?
-                """, Timestamp.from(finishedAt), session.mode()==BimbinganDtos.Mode.BERWAKTU && !expired ? request.totalPelanggaran() : 0,
-                session.mode()==BimbinganDtos.Mode.BERWAKTU && !expired && request.isAutoSubmitPelanggaran(), student, id);
+                """, Timestamp.from(finishedAt), strikes,
+                session.mode()==BimbinganDtos.Mode.BERWAKTU && !expired && strikes>=3, student, id);
         log.atInfo().addKeyValue("event", "cbt.finished").addKeyValue("session_id", id)
                 .addKeyValue("student_id", student).log("Timed CBT session finished");
     }

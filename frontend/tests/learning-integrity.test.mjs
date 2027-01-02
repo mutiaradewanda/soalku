@@ -70,3 +70,13 @@ test('focus retries unresolved prompts first and does not mix subjects or levels
   assert.deepEqual(prioritizeWeaknessQuestions(pool,'SD','Matematika',history,results).map(q=>q.id),[3,2,1]);
   assert.deepEqual(prioritizeWeaknessQuestions(pool,'SD','Matematika',[],[]).map(q=>q.id),[1,2,3]);
 });
+
+test('exam readiness reflects data availability and the weakest topic, not a static exam label', async () => {
+  const { examReadiness, teacherReportTopics } = await import('../src/react/services/learningIntegrity.ts');
+  assert.equal(examReadiness([]),'Belum ada data');
+  const topics=teacherReportTopics([{tingkat:'SMA',mapel:'Matematika',topik:'Aljabar',totalSoal:202,totalBenar:101}]);
+  assert.equal(topics[0].totalDikerjakan,202);
+  assert.equal(topics[0].persentaseAkurasi,50);
+  assert.equal(examReadiness(topics),'Perlu remedial');
+  assert.equal(examReadiness(teacherReportTopics([{tingkat:'SMP',mapel:'IPA',topik:'Energi',totalSoal:10,totalBenar:7}])),'Tuntas KKM');
+});

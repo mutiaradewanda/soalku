@@ -25,12 +25,13 @@ class TimedCbtControllerTest {
             @Override public Optional<Session> active(long owner) { return Optional.of(session); }
             @Override public Session get(long owner,UUID id) { return session; }
             @Override public Session start(long owner,UUID id,Start request) { return session; }
+            @Override public Session violation(long owner,UUID id,Violation request) { return session; }
             @Override public Session finish(long owner,UUID id,Finish request) { return session; }
         });
     }
     @Test void activeTimedExamDoesNotDiscloseAnswerOrHints() {
         var test = controller(session(null));
-        for(var response:List.of(test.active(student),test.get(student,id),test.start(student,id,null))) {
+        for(var response:List.of(test.active(student),test.get(student,id),test.start(student,id,null),test.violation(student,id,new Violation(1)))) {
             var question=response.getBody().daftarSoal().getFirst();
             assertEquals(-1,question.kunciJawabanIndex());
             assertNull(question.pembahasan());

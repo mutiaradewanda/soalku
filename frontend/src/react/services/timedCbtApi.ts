@@ -30,6 +30,8 @@ export const timedCbtApi = {
   get: (id: string) => apiFetch<TimedCbt>(endpoint + "/" + id),
   start: (id: string, { tingkat, mapel, subjek, daftarSoal, mode }: SessionSource) =>
     put<TimedCbt>("/" + id, { tingkat, mapel:mapel.slice(0,150), subjek:subjek.slice(0,255), daftarSoal:daftarSoal.map(({kelas:_,mapel:__,...soal})=>soal), mode }),
+  violation: (id:string,totalPelanggaran:number) =>
+    apiFetch<TimedCbt>(endpoint + "/" + id + "/pelanggaran", { method:"PUT", body:JSON.stringify({totalPelanggaran}), keepalive:true }),
   finish: (id: string, isAutoSubmitPelanggaran: boolean, totalPelanggaran: number) =>
     put<TimedCbt>("/" + id + "/selesai", { isAutoSubmitPelanggaran, totalPelanggaran }),
 };

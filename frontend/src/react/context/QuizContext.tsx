@@ -9,6 +9,7 @@ import { workspaceApi } from "../services/workspaceApi";
 import { workspaceErrorMessage } from "../services/workspaceIntegrity";
 import { getSessionIdentity, apiFetch } from "../services/apiClient";
 import { newRequestId } from "../services/sessionId";
+import { clearViolations, violationCount, rememberViolation } from "../services/quizViolations";
 import { clearQuizPosition, quizPositionKey } from "../services/quizPosition";
 import { answersFromServer, clearDrafts, flushDrafts, pendingAnswers, queueDraft, timedCbtApi, type TimedCbt } from "../services/timedCbtApi";
 
@@ -18,6 +19,7 @@ interface QuizContextType {
   restoreError: string | null;
   draftError: string | null;
   syncDraft: () => Promise<void>;
+  syncViolations: (count:number)=>Promise<void>;
   startPrivateExam: (examId:string)=>Promise<SesiLatihan>;
   startTimedSession: (jumlahSoal: number, tingkat: SesiLatihan["tingkat"], source?: SesiLatihan) => Promise<SesiLatihan>;
   startSession: (
@@ -56,6 +58,7 @@ function fromTimedServer(data: TimedCbt, ownerId: string): SesiLatihan {
   const owner = { ownerId, syncId: id };
   if (data.selesaiAt) {
     clearDrafts(owner);
+    clearViolations(owner);
     clearQuizPosition(quizPositionKey(owner));
   }
   const jawabanMap = answersFromServer(daftarSoal, data.jawaban, data.selesaiAt ? {} : pendingAnswers(owner));
@@ -334,6 +337,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const session = sessionRef.current;
     if (!session || session.status === "SELESAI" || (session.mode === "BERWAKTU" && secondsLeft(session) === 0)) return;
     const owner = timedOwner(session);
+    if (owner && session.mode==="BERWAKTU" && violationCount(owner,session.totalPelanggaran??0)>=3) return;
     if (owner) {
       queueDraft(owner, soalId, { selectedOpsiIndex: opsiIndex });
       void syncDraft().catch(() => {});
@@ -371,6 +375,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const session = sessionRef.current;
     if (!session || session.status === "SELESAI" || (session.mode === "BERWAKTU" && secondsLeft(session) === 0)) return;
     const owner = timedOwner(session);
+    if (owner && session.mode==="BERWAKTU" && violationCount(owner,session.totalPelanggaran??0)>=3) return;
     const isRaguRagu = !session.jawabanMap[soalId]?.isRaguRagu;
     if (owner) {
       queueDraft(owner, soalId, { isRaguRagu });
@@ -413,6 +418,34 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
   }, []);
 
+  const violationRequests = useRef(new Map<string,Promise<void>>());
+  const syncViolations = useCallback(async (count:number) => {
+    const session=sessionRef.current;
+    const owner=timedOwner(session);
+    const token=getSessionIdentity();
+    if(!owner||session?.mode!=="BERWAKTU"||session.status!=="BERLANGSUNG")return;
+    if(!token)throw new Error("Masuk kembali untuk menyinkronkan pelanggaran.");
+    // A visibility event sends immediately; the restore/retry effect may join that request.
+    const key=JSON.stringify([token,owner.syncId,count]);
+    const existing=violationRequests.current.get(key);
+    if(existing)return existing;
+    const request=(async()=>{
+      const remote=await timedCbtApi.violation(owner.syncId,count);
+      if(token!==getSessionIdentity()||studentRef.current!==owner.ownerId||
+          sessionRef.current?.syncId!==owner.syncId||sessionRef.current.status!=="BERLANGSUNG")return;
+      if(remote.selesaiAt){
+        setCurrentSession(fromTimedServer(remote,owner.ownerId));
+        notifyBimbinganChanged();
+      }else{
+        rememberViolation(owner,remote.totalPelanggaran);
+        setCurrentSession(prev=>prev?.syncId===owner.syncId&&prev.ownerId===owner.ownerId&&prev.status==="BERLANGSUNG"
+          ? {...prev,totalPelanggaran:Math.max(prev.totalPelanggaran??0,remote.totalPelanggaran)}:prev);
+      }
+    })().finally(()=>violationRequests.current.delete(key));
+    violationRequests.current.set(key,request);
+    return request;
+  },[]);
+
   const finishSession: QuizContextType["finishSession"] = async (isViolationAutoSubmit=false,totalPelanggaran=0) => {
     const session=sessionRef.current;
     if(!session)throw new Error("Tidak ada sesi aktif.");
@@ -421,7 +454,8 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if(!owner||!token)throw new Error("Sesi belum tersimpan di server.");
     await syncDraft();
     if(token!==getSessionIdentity()||owner.ownerId!==studentRef.current)throw new Error("Akun telah berubah.");
-    const remote=await timedCbtApi.finish(owner.syncId,isViolationAutoSubmit,totalPelanggaran);
+    const count=session.mode==="BERWAKTU"?violationCount(owner,Math.max(session.totalPelanggaran??0,totalPelanggaran)):0;
+    const remote=await timedCbtApi.finish(owner.syncId,isViolationAutoSubmit||count>=3,count);
     if(owner.ownerId!==studentRef.current||token!==getSessionIdentity())throw new Error("Akun telah berubah.");
     const finished=fromTimedServer(remote,owner.ownerId);
     setCurrentSession(finished);
@@ -499,6 +533,7 @@ export const QuizProvider: React.FC<{ children: React.ReactNode }> = ({ children
         toggleRaguRagu,
         decrementTimer,
         finishSession,
+        syncViolations,
         restartSession,
         clearSession,
       }}

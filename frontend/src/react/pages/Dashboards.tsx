@@ -1445,10 +1445,12 @@ export const GuruDashboard: React.FC = () => {
       .filter(Boolean) as SiswaBinaan[];
   }, [activeStudents, filterMapelSiswa, roleMode, user]);
 
-  const avgAkurasi =
-    displayStudents.length > 0
-      ? (displayStudents.reduce((acc, s) => acc + (s.akurasiRataRata || 0), 0) / displayStudents.length).toFixed(1) + "%"
-      : "0%";
+  // The dashboard is a paginated preview; the complete report is on /evaluasi.
+  const previewResults=displayStudents.flatMap(s=>s.riwayatPengerjaan??[]);
+  const previewTotal=previewResults.reduce((sum,r)=>sum+r.totalSoal,0);
+  const avgAkurasi=previewTotal
+    ? (100*previewResults.reduce((sum,r)=>sum+r.totalBenar,0)/previewTotal).toFixed(1)+"%"
+    : "—";
 
   const pendingQuestions = soalList.filter(
     (s) =>
@@ -1636,7 +1638,7 @@ export const GuruDashboard: React.FC = () => {
                   </div>
                   <div className="p-2.5 sm:p-3 rounded-2xl bg-white/10 sm:bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[100px] sm:backdrop-blur-md drop-shadow-sm">
                     <span className="text-xl sm:text-2xl font-black text-emerald-200 block">{teacherStatus.students === 'ready' ? avgAkurasi : '—'}</span>
-                    <span className="text-[9px] sm:text-[9.5px] font-bold text-emerald-100 uppercase">Akurasi Kelas</span>
+                    <span className="text-[9px] sm:text-[9.5px] font-bold text-emerald-100 uppercase">Akurasi cuplikan</span>
                   </div>
                   <div className="p-2.5 sm:p-3 rounded-2xl bg-white/10 sm:bg-white/20 border border-white/30 text-center min-w-0 sm:min-w-[108px] sm:backdrop-blur-md drop-shadow-sm">
                     <span className="text-xl sm:text-2xl font-black text-amber-300 block">{teacherStatus.bank === 'ready' ? pendingCount : '—'}</span>
@@ -1767,7 +1769,7 @@ export const GuruDashboard: React.FC = () => {
                                 )}
                               </div>
                               <p className="text-[11px] text-slate-500">
-                                {siswa.kelas} • {siswa.totalLatihan} Sesi Latihan Selesai
+                                {siswa.kelas} • {siswa.totalLatihan} Sesi Latihan{ siswa.riwayatTerbatas ? " (cuplikan 50 terbaru)" : " Selesai" }
                               </p>
                             </div>
                           </div>

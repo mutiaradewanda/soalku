@@ -24,6 +24,7 @@ import { useQuiz } from "../context/QuizContext";
 import { useQuizPosition } from "../context/useQuizPosition";
 import { useAuth } from "../context/AuthContext";
 import { DigestiveDiagram } from "../components/DigestiveDiagram";
+import { rememberViolation, violationCount } from "../services/quizViolations";
 import { getToken } from "../services/apiClient";
 
 const MAX_VIOLATIONS = 3;
@@ -32,7 +33,7 @@ export const QuizPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { currentSession, answerQuestion, toggleRaguRagu, decrementTimer, finishSession,
-    isRestoringSession, draftError, syncDraft } = useQuiz();
+    isRestoringSession, draftError, syncDraft, syncViolations } = useQuiz();
 
   const { currentIndex, goToQuestion } = useQuizPosition(currentSession);
   const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false);
@@ -48,16 +49,20 @@ export const QuizPage: React.FC = () => {
     document.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === "function"
   );
   const [showFullscreenWarning, setShowFullscreenWarning] = useState<boolean>(false);
-  const [violationsCount, setViolationsCount] = useState<number>(0);
+  const [violationError,setViolationError]=useState(false);
+  const [violationRevision,setViolationRevision]=useState(0);
+  const attempt=currentSession?.ownerId&&currentSession.syncId?{ownerId:currentSession.ownerId,syncId:currentSession.syncId}:undefined;
+  const violationsCount=attempt&&currentSession?.mode==="BERWAKTU"&&currentSession.status==="BERLANGSUNG"
+    ? violationCount(attempt,currentSession.totalPelanggaran??0):currentSession?.totalPelanggaran??0;
   const [showViolationModal, setShowViolationModal] = useState<boolean>(false);
   const [latestViolationReason, setLatestViolationReason] = useState<string>("");
   const [isAutoSubmitting, setIsAutoSubmitting] = useState<boolean>(false);
 
   const lastViolationTimeRef = useRef<number>(0);
-  const violations = useRef(0);
+  const lastAttempt=useRef<string>();
   const wasInFullscreenRef = useRef(false);
 
-  const submitSession = async (violation = false, count = violations.current) => {
+  const submitSession = async (violation = false, count = violationsCount) => {
     if (submitting.current) return;
     submitting.current = true;
     setIsSubmitting(true);
@@ -109,18 +114,62 @@ export const QuizPage: React.FC = () => {
     return () => clearInterval(interval);
   }, [running, isTimed, decrementTimer]);
 
+  useEffect(()=>{
+    if(lastAttempt.current!==currentSession?.syncId){
+      lastAttempt.current=currentSession?.syncId;
+      lastViolationTimeRef.current=0;
+      autoFinishAttempted.current=false;
+      setIsAutoSubmitting(false);
+      setShowViolationModal(false);
+      setViolationError(false);
+    }
+  },[currentSession?.syncId]);
+
+  useEffect(()=>{
+    const update=()=>setViolationRevision(n=>n+1);
+    window.addEventListener("online",update);
+    window.addEventListener("storage",update);
+    return ()=>{window.removeEventListener("online",update);window.removeEventListener("storage",update);};
+  },[]);
+
+  useEffect(()=>{
+    if(!running||!isTimed||!attempt)return;
+    if(violationsCount>=MAX_VIOLATIONS){
+      if(!autoFinishAttempted.current){
+        autoFinishAttempted.current=true;
+        setShowViolationModal(false);
+        setIsAutoSubmitting(true);
+        void submitSession(true,violationsCount);
+      }
+    }else if(violationsCount>(currentSession.totalPelanggaran??0)){
+      let active=true;
+      void syncViolations(violationsCount).then(()=>{if(active)setViolationError(false);})
+        .catch(()=>{if(active)setViolationError(true);});
+      return ()=>{active=false;};
+    }else setViolationError(false);
+  },[running,isTimed,currentSession?.syncId,currentSession?.totalPelanggaran,violationsCount,violationRevision,syncViolations]);
+
   useEffect(() => {
-    if (running && isTimed && currentSession.waktuDetikSisa === 0 && !autoFinishAttempted.current && !isAutoSubmitting) {
+    if (running && isTimed && violationsCount<MAX_VIOLATIONS && currentSession.waktuDetikSisa === 0 && !autoFinishAttempted.current && !isAutoSubmitting) {
       autoFinishAttempted.current = true;
       void submitSession();
     }
   }, [running, isTimed, currentSession?.waktuDetikSisa, isAutoSubmitting, submitSession]);
 
   useEffect(() => {
-    if (currentSession?.status === "SELESAI" && !isAutoSubmitting) {
+    if (currentSession?.status === "SELESAI" && !submitting.current) {
+      wasInFullscreenRef.current=false;
+      if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});
       navigate("/latihan/hasil", { replace: true });
     }
-  }, [currentSession?.status, isAutoSubmitting, navigate]);
+  }, [currentSession?.status, isSubmitting, navigate]);
+
+  useEffect(()=>{
+    if(!isAutoSubmitting||!submissionError||needsSignIn||!running)return;
+    const retry=()=>{if(!submitting.current)void submitSession(true,violationsCount);};
+    window.addEventListener("online",retry);
+    return ()=>window.removeEventListener("online",retry);
+  },[isAutoSubmitting,submissionError,needsSignIn,running,violationsCount,submitSession]);
 
   // Request Fullscreen Function
   const requestFullscreenMode = async () => {
@@ -167,15 +216,21 @@ export const QuizPage: React.FC = () => {
       if (now - lastViolationTimeRef.current < 2000) return;
       lastViolationTimeRef.current = now;
 
-      const next = ++violations.current;
-      setViolationsCount(next);
+      if(!attempt)return;
+      const previous=violationCount(attempt,currentSession.totalPelanggaran??0);
+      if(previous>=MAX_VIOLATIONS)return;
+      const next=rememberViolation(attempt,previous+1);
+      setViolationRevision(n=>n+1);
       setLatestViolationReason(reason);
       if (next >= MAX_VIOLATIONS) {
         setShowViolationModal(false);
         setIsAutoSubmitting(true);
+        autoFinishAttempted.current=true;
         void submitSession(true, next);
       } else {
         setShowViolationModal(true);
+        // Send before the browser suspends the page on a tab switch; retain the local outbox on failure.
+        void syncViolations(next).catch(()=>{});
       }
     };
 
@@ -279,7 +334,7 @@ export const QuizPage: React.FC = () => {
   // Keyboard Shortcuts: A, B, C, D to pick option, Enter to save & advance
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!currentSession || currentSession.status === "SELESAI" || showFullscreenWarning || showViolationModal)
+      if (!currentSession || currentSession.status === "SELESAI" || showFullscreenWarning || showViolationModal || isAutoSubmitting)
         return;
 
       const currentSoal = currentSession.daftarSoal[currentIndex];
@@ -300,7 +355,7 @@ export const QuizPage: React.FC = () => {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentIndex, currentSession, answerQuestion, showFullscreenWarning, showViolationModal, goToQuestion]);
+  }, [currentIndex, currentSession, answerQuestion, showFullscreenWarning, showViolationModal, isAutoSubmitting, goToQuestion]);
 
   if (!currentSession) return isRestoringSession ? <p role="status">Memuat sesi CBT…</p> : null;
 
@@ -380,6 +435,7 @@ export const QuizPage: React.FC = () => {
       </header>
 
       {/* 2. Main CBT Exam Body */}
+      {violationError && <p role="alert" className="max-w-7xl mx-auto w-full px-4 pt-4 text-sm text-rose-700">Pelanggaran belum tersinkron ke server. <button type="button" className="underline" onClick={()=>setViolationRevision(n=>n+1)}>Coba lagi</button></p>}
       {(draftError || (submissionError && !isAutoSubmitting)) && (
         <div role="alert" className="max-w-7xl mx-auto w-full px-4 pt-4 text-sm font-medium text-rose-700">
           {submissionError ?? draftError}{" "}

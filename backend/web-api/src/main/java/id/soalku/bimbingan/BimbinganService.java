@@ -267,6 +267,33 @@ class BimbinganService {
                     List.copyOf(s.riwayatPengerjaan().subList(0,Math.min(PAGE_SIZE,s.riwayatPengerjaan().size()))),s.riwayatPengerjaan().size()>PAGE_SIZE)).toList();
         }, guru, PAGE_SIZE, offset(page), guru,guru);
     }
+    record TopicKey(String tingkat,String mapel,String topik) {}
+    static void accumulateTopics(java.util.Map<TopicKey,EvaluasiTopik> totals,Hasil result) {
+        if(result==null) return;
+        for(var detail:result.rincianTopik()) {
+            var key=new TopicKey(result.tingkat(),result.mapel().strip().toLowerCase(Locale.ROOT),
+                    detail.topik().strip().toLowerCase(Locale.ROOT));
+            totals.merge(key,new EvaluasiTopik(result.tingkat(),result.mapel(),detail.topik(),detail.totalSoal(),detail.totalBenar()),
+                    (a,b)->new EvaluasiTopik(a.tingkat(),a.mapel(),a.topik(),a.totalSoal()+b.totalSoal(),a.totalBenar()+b.totalBenar()));
+        }
+    }
+
+    // Same authorization and question-level scope as the roster, but no roster/history pagination.
+    @Transactional(readOnly = true, timeout = 30)
+    public List<EvaluasiTopik> evaluasi(long guru) {
+        return jdbc.query(connection -> {
+            var statement=connection.prepareStatement(RELATION+" SELECT a.*,a.tingkat AS tingkat_hasil FROM ("+SCOPED_HISTORY+") a");
+            statement.setLong(1,guru);
+            statement.setLong(2,guru);
+            statement.setFetchSize(200);
+            return statement;
+        }, rs -> {
+            var totals=new LinkedHashMap<TopicKey,EvaluasiTopik>();
+            while(rs.next()) accumulateTopics(totals,hasilRow(rs));
+            return List.copyOf(totals.values());
+        });
+    }
+
     public List<Hasil> riwayatGuru(long guru,long siswa,int page) {
         if(!Boolean.TRUE.equals(jdbc.queryForObject("SELECT EXISTS(SELECT 1 FROM relasi_bimbingan r JOIN tiket_bimbingan t ON t.id=r.tiket_id WHERE t.guru_id=? AND r.siswa_id=? AND NOT t.dicabut)",Boolean.class,guru,siswa)))throw notFound();
         return jdbc.query(RELATION+" SELECT a.*,a.tingkat AS tingkat_hasil FROM ("+SCOPED_HISTORY+" AND h.siswa_id=? ORDER BY h.created_at DESC,h.id_sesi LIMIT ? OFFSET ?) a ORDER BY a.created_at DESC,a.id_sesi",(rs,n)->hasilRow(rs),guru,guru,siswa,PAGE_SIZE,offset(page)).stream().filter(java.util.Objects::nonNull).toList();

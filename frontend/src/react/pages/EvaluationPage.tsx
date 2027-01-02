@@ -1,4 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { bimbinganApi, BIMBINGAN_CHANGED } from "../services/bimbinganApi";
+import { examReadiness, teacherReportTopics } from "../services/learningIntegrity";
 import { Link, useNavigate } from "react-router-dom";
 import {
   BarChart3,
@@ -28,7 +30,33 @@ import { BannerMiniBook3D, PaperClipPin } from "../components/DashboardDecoratio
 export const EvaluationPage: React.FC = () => {
   const navigate = useNavigate();
   const { user, getDashboardRoute } = useAuth();
-  const { topikEvaluasiList, getSiswaByNama, bimbinganError } = useMentor();
+  const { topikEvaluasiList:studentTopics, getSiswaByNama, bimbinganError, studentEvaluationLoading } = useMentor();
+  const [teacherReport,setTeacherReport]=useState<{owner:string;topics:TopikEvaluasi[];error?:string}>();
+  const [reportRevision,setReportRevision]=useState(0);
+  const isTeacher=user?.role==="guru";
+  const owner=user?.id;
+  useEffect(()=>{
+    if(!isTeacher||!owner)return;
+    let active=true;
+    let seq=0;
+    const refresh=()=>{
+      const request=++seq;
+      void bimbinganApi.evaluasi().then(rows=>{
+        if(active&&request===seq)setTeacherReport({owner,topics:teacherReportTopics(rows)});
+      }).catch(error=>{
+        if(active&&request===seq)setTeacherReport({owner,topics:[],error:error instanceof Error?error.message:"Rapor belum dapat dimuat."});
+      });
+    };
+    refresh();
+    window.addEventListener("focus",refresh);
+    window.addEventListener(BIMBINGAN_CHANGED,refresh);
+    return ()=>{active=false;window.removeEventListener("focus",refresh);window.removeEventListener(BIMBINGAN_CHANGED,refresh);};
+  },[owner,isTeacher,reportRevision]);
+  const report=teacherReport?.owner===owner?teacherReport:undefined;
+  const topikEvaluasiList=isTeacher?report?.topics??[]:studentTopics;
+  const reportError=isTeacher?report?.error:bimbinganError;
+  const reportLoading=isTeacher?!report:studentEvaluationLoading;
+  const unavailable=reportLoading||!!reportError;
   const [remedialError, setRemedialError] = useState<string | null>(null);
   const { startSession, startRemedialSession } = useQuiz();
 
@@ -39,16 +67,14 @@ export const EvaluationPage: React.FC = () => {
       ? "SMP"
       : user?.role === "sma"
       ? "SMA"
-      : (user as any)?.jenjang === "SD"
-      ? "SD"
-      : (user as any)?.jenjang === "SMP"
-      ? "SMP"
-      : (user as any)?.jenjang === "SMA"
-      ? "SMA"
       : "SEMUA";
 
   const [filterTingkat, setFilterTingkat] = useState<"SEMUA" | "SMP" | "SD" | "SMA">(defaultTingkat);
   const [filterMapel, setFilterMapel] = useState<string>("SEMUA");
+  useEffect(()=>{
+    setFilterTingkat(defaultTingkat);
+    setFilterMapel("SEMUA");
+  },[owner,defaultTingkat]);
 
   // Get current logged in student's notes only when connected to a teacher
   const currentStudent = user?.role !== "guru" && user?.name ? getSiswaByNama(user.name) : undefined;
@@ -67,7 +93,7 @@ export const EvaluationPage: React.FC = () => {
       : ["IPA Terpadu", "Matematika", "Bahasa Inggris", "Bahasa Indonesia", "IPS Terpadu", "Informatika"];
 
   const mapelOptions = Array.from(
-    new Set([...defaultStandardMapel, ...topikEvaluasiList.map((t) => t.mataPelajaran).filter(Boolean)])
+    new Set([...defaultStandardMapel, ...topikEvaluasiList.filter(t=>filterTingkat==="SEMUA"||t.tingkat===filterTingkat).map((t) => t.mataPelajaran).filter(Boolean)])
   );
 
   const filteredTopik = topikEvaluasiList
@@ -100,7 +126,8 @@ export const EvaluationPage: React.FC = () => {
       <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#B8CFB3]/30 rounded-full blur-3xl pointer-events-none"></div>
 
       <div className="max-w-6xl mx-auto space-y-6 relative z-10">
-        {(bimbinganError || remedialError) && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{bimbinganError || remedialError}</p>}
+        {(reportError || remedialError) && <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{reportError || remedialError} {isTeacher&&reportError&&<button type="button" className="underline" onClick={()=>{setTeacherReport(undefined);setReportRevision(r=>r+1);}}>Coba lagi</button>}</p>}
+        {reportLoading&&<p role="status" className="text-sm text-slate-600">Memuat rapor belajar…</p>}
         {/* Top Breadcrumb Header */}
         <div className="flex items-center justify-between">
           <button
@@ -156,23 +183,23 @@ export const EvaluationPage: React.FC = () => {
             {/* Quick Stat Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-2">
               <div className="p-3.5 rounded-2xl bg-white/10 sm:bg-white/15 border border-white/25 drop-shadow-sm flex flex-col justify-between">
-                <span className="text-xl sm:text-2xl font-black text-white leading-tight">{totalDikerjakan}</span>
+                <span className="text-xl sm:text-2xl font-black text-white leading-tight">{unavailable?"—":totalDikerjakan}</span>
                 <span className="text-[11px] text-[#FEFAF3]/90 font-medium mt-1">Total Soal Dikerjakan</span>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-white/10 sm:bg-white/15 border border-white/25 drop-shadow-sm flex flex-col justify-between">
-                <span className="text-xl sm:text-2xl font-black text-white leading-tight">{akurasiRataRata}%</span>
+                <span className="text-xl sm:text-2xl font-black text-white leading-tight">{unavailable||!totalDikerjakan?"—":`${akurasiRataRata}%`}</span>
                 <span className="text-[11px] text-[#FEFAF3]/90 font-medium mt-1">Akurasi Rata-rata</span>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-white/10 sm:bg-white/15 border border-white/25 drop-shadow-sm flex flex-col justify-between">
-                <span className="text-xl sm:text-2xl font-black text-[#F6E2E9] leading-tight whitespace-nowrap">{topikRemedialCount} Topik</span>
+                <span className="text-xl sm:text-2xl font-black text-[#F6E2E9] leading-tight whitespace-nowrap">{unavailable?"—":`${topikRemedialCount} Topik`}</span>
                 <span className="text-[11px] text-[#FEFAF3]/90 font-medium mt-1">Perlu Remedial Intensif</span>
               </div>
 
               <div className="p-3.5 rounded-2xl bg-white/10 sm:bg-white/15 border border-white/25 drop-shadow-sm flex flex-col justify-between">
-                <span className="text-xl sm:text-2xl font-black text-white leading-tight whitespace-nowrap">Level PAS</span>
-                <span className="text-[11px] text-[#FEFAF3]/90 font-medium mt-1">Status Kesiapan Ujian</span>
+                <span className="text-xl sm:text-2xl font-black text-white leading-tight">{unavailable?"—":examReadiness(filteredTopik)}</span>
+                <span className="text-[11px] text-[#FEFAF3]/90 font-medium mt-1">Capaian KKM Topik</span>
               </div>
             </div>
           </div>
@@ -189,12 +216,25 @@ export const EvaluationPage: React.FC = () => {
                   {user?.role === "guru" ? "Diurutkan dari Tertinggi" : "Diurutkan dari Terlemah"})
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Topik dengan persentase di bawah 60% ditandai merah dan direkomendasikan untuk remedial kilat
+                  Topik dengan akurasi di bawah KKM 70% direkomendasikan untuk remedial.
                 </p>
               </div>
 
-              <div className="relative w-full sm:w-auto sm:min-w-[200px] shrink-0">
+              <div className="flex flex-col gap-2 w-full sm:w-auto shrink-0">
+                {isTeacher&&<select
+                  aria-label="Filter jenjang"
+                  value={filterTingkat}
+                  onChange={(e)=>{setFilterTingkat(e.target.value as typeof filterTingkat);setFilterMapel("SEMUA");}}
+                  className="w-full bg-[#FEFAF3] border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl px-3 py-2 shadow-sm"
+                >
+                  <option value="SEMUA">Semua Jenjang</option>
+                  <option value="SD">SD</option>
+                  <option value="SMP">SMP</option>
+                  <option value="SMA">SMA</option>
+                </select>}
+                <div className="relative w-full sm:min-w-[200px]">
                 <select
+                  aria-label="Filter mata pelajaran"
                   value={filterMapel}
                   onChange={(e) => setFilterMapel(e.target.value)}
                   className="w-full bg-[#FEFAF3] hover:bg-[#F6E2E9]/40 border border-[#B8CFB3] text-slate-800 text-xs font-bold rounded-xl pl-3 pr-8 py-2 focus:outline-none focus:ring-2 focus:ring-[#84A282]/30 focus:border-[#84A282] transition appearance-none cursor-pointer shadow-sm"
@@ -207,11 +247,13 @@ export const EvaluationPage: React.FC = () => {
                   ))}
                 </select>
                 <ChevronDown className="w-4 h-4 text-[#739071] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
             </div>
 
           <div className="space-y-4">
-            {filteredTopik.map((topik, idx) => {
+            {!unavailable&&filteredTopik.length===0&&<p className="text-sm text-slate-500">Belum ada riwayat pada pilihan ini.</p>}
+            {!unavailable&&filteredTopik.map((topik, idx) => {
               const isTuntas = topik.statusPenguasaan.startsWith("Tuntas") || topik.persentaseAkurasi >= 70;
               const isRemedial = !isTuntas && (topik.statusPenguasaan === "Perlu Remedial" || topik.persentaseAkurasi < 70);
               const isPenguatan = !isTuntas && !isRemedial;
@@ -297,10 +339,10 @@ export const EvaluationPage: React.FC = () => {
                   <div className="p-3.5 rounded-xl bg-white border border-[#B8CFB3]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs shadow-sm">
                     <div className="space-y-1 flex-1">
                       <p className="text-slate-800 leading-relaxed text-[11.5px]">
-                        <b className="text-[#60795e]">Rekomendasi AI:</b> {topik.rekomendasiAksi}
+                        <b className="text-[#60795e]">Rekomendasi belajar:</b> {topik.rekomendasiAksi}
                       </p>
                       <p className="text-slate-700 font-semibold text-[11px]">
-                        <b className="text-[#60795e]">Tips Rumus:</b> {topik.tipsPenguatan}
+                        <b className="text-[#60795e]">Tips penguatan:</b> {topik.tipsPenguatan}
                       </p>
                     </div>
 
@@ -344,7 +386,7 @@ export const EvaluationPage: React.FC = () => {
               </div>
             )}
 
-            {user?.role !== "guru" && filteredTopik.length > 0 && (
+            {user?.role !== "guru" && !unavailable && filteredTopik.length > 0 && (
               <div className="rounded-3xl bg-gradient-to-br from-[#84A282] via-[#739071] to-[#60795e] p-5 text-white shadow-lg border-b-[3px] border-b-[#4e634d] space-y-4">
                 <div className="space-y-1.5">
                   <h3 className="text-base font-black leading-snug">
@@ -359,7 +401,7 @@ export const EvaluationPage: React.FC = () => {
                   onClick={() => handleLaunchRemedial(filteredTopik[0])}
                   className="w-full px-5 py-3 rounded-2xl bg-white text-[#60795e] hover:bg-[#FEFAF3] font-black text-xs flex items-center justify-center gap-2 shadow-md transition"
                 >
-                  <span>Mulai Remedial Sekarang</span>
+                  <span>{filteredTopik[0].persentaseAkurasi<70?"Mulai Remedial Sekarang":"Mulai Latihan Penguatan"}</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>

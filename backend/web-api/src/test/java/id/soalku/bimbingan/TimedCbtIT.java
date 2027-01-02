@@ -142,6 +142,25 @@ class TimedCbtIT {
         read("/aktif", student, 204);
     }
 
+    @Test void violationsSurviveReloadAndRetryAndThirdStrikeFinishesOnce() throws Exception {
+        UUID id=UUID.randomUUID();
+        write("/"+id,student,QUESTIONS,200);
+        String path="/"+id+"/pelanggaran";
+        write(path,otherStudent,"{\"totalPelanggaran\":1}",404);
+        write(path,student,"{\"totalPelanggaran\":4}",400);
+        write(path,student,"{\"totalPelanggaran\":1}",200);
+        assertEquals(1,body(read("/"+id,student,200)).path("totalPelanggaran").asInt());
+        write(path,student,"{\"totalPelanggaran\":2}",200);
+        assertEquals(2,body(write(path,student,"{\"totalPelanggaran\":1}",200)).path("totalPelanggaran").asInt());
+        write("/"+id+"/jawaban/11",student,"{\"selectedOpsiIndex\":0}",204);
+        var done=body(write(path,student,"{\"totalPelanggaran\":3}",200));
+        assertEquals(3,done.path("totalPelanggaran").asInt());
+        assertTrue(done.path("isAutoSubmitPelanggaran").asBoolean());
+        assertFalse(done.path("selesaiAt").isNull());
+        write(path,student,"{\"totalPelanggaran\":3}",200);
+        assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM hasil_cbt_browser WHERE siswa_id=? AND id_sesi=? AND total_benar=1",Integer.class,studentId,id.toString()));
+    }
+
     @Test
     void emptySessionAndUnauthorizedOrExpiredDraftAreRejected() throws Exception {
         UUID id = UUID.randomUUID();
@@ -296,6 +315,11 @@ class TimedCbtIT {
         assertEquals(1,own.size());assertEquals(2,own.get(0).path("totalSoal").asInt());assertEquals(2,own.get(0).path("rincianTopik").size());
         JsonNode scoped=body(http.perform(get("/api/mentor/bimbingan/siswa").header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());
         var report=scoped.at("/0/riwayatPengerjaan/0");assertEquals(1,report.path("totalSoal").asInt());assertEquals(0,report.path("totalBenar").asInt());assertEquals("Aljabar",report.path("topik").asText());
+        var aggregate=body(http.perform(get("/api/mentor/bimbingan/evaluasi").header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());
+        assertEquals(1,aggregate.size());assertEquals("Aljabar",aggregate.get(0).path("topik").asText());
+        assertEquals(1,aggregate.get(0).path("totalSoal").asLong());assertEquals(0,aggregate.get(0).path("totalBenar").asLong());
+        jdbc.update("UPDATE tiket_bimbingan SET dicabut=TRUE WHERE id=?",ticket);
+        assertEquals(0,body(http.perform(get("/api/mentor/bimbingan/evaluasi").header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn()).size());
     }
 
     @Test
@@ -467,6 +491,28 @@ class TimedCbtIT {
         assertEquals("page-0",second.get(0).path("idSesi").asText());
         http.perform(get(url).header("Authorization","Bearer "+mentor)).andExpect(status().isNotFound());
         http.perform(get(url).header("Authorization","Bearer "+student)).andExpect(status().isForbidden());
+    }
+
+    @Test void teacherEvaluationIncludesAllStudentsAndSessionsButNotUnlinkedHistory() throws Exception {
+        long teacherId=account(Role.MENTOR);
+        String teacher=jwt.issue(teacherId,Role.MENTOR).accessToken();
+        for(int i=0;i<51;i++){
+            long owner=i==0?studentId:account(Role.SISWA);
+            UUID ticket=UUID.randomUUID();
+            jdbc.update("INSERT INTO tiket_bimbingan(id,kode,guru_id,tingkat,tipe,mapel) VALUES (?,?,?,'SMA','GURU_MAPEL','Matematika')",ticket,"QA-"+ticket,teacherId);
+            jdbc.update("INSERT INTO relasi_bimbingan(tiket_id,siswa_id,tingkat,kelas) VALUES (?,?,'SMA','Kelas 10')",ticket,owner);
+            for(int j=0;j<(i==0?51:1);j++){
+                jdbc.update("INSERT INTO hasil_cbt_browser(siswa_id,id_sesi,tingkat,mode,mapel,topik,total_soal,total_benar,created_at) VALUES (?,?,'SMA','ACAK','Matematika','Penjumlahan',2,1,?)",owner,"aggregate-"+j,java.sql.Timestamp.from(start.plusSeconds(60+j)));
+            }
+        }
+        jdbc.update("INSERT INTO hasil_cbt_browser(siswa_id,id_sesi,tingkat,mode,mapel,topik,total_soal,total_benar,created_at) VALUES (?,'unlinked','SMA','ACAK','Matematika','Penjumlahan',100,100,?)",otherStudentId,java.sql.Timestamp.from(start.plusSeconds(60)));
+        String path="/api/mentor/bimbingan/evaluasi";
+        var report=body(http.perform(get(path).header("Authorization","Bearer "+teacher)).andExpect(status().isOk()).andReturn());
+        assertEquals(1,report.size());
+        assertEquals(202,report.get(0).path("totalSoal").asLong());
+        assertEquals(101,report.get(0).path("totalBenar").asLong());
+        assertEquals(0,body(http.perform(get(path).header("Authorization","Bearer "+mentor)).andExpect(status().isOk()).andReturn()).size());
+        http.perform(get(path).header("Authorization","Bearer "+student)).andExpect(status().isForbidden());
     }
 
     @Test void twoHourPrivateExamSurvivesMultipleAccessTokenExpiriesAndRestoresTheSameAttempt() throws Exception {

@@ -83,3 +83,16 @@ export function prioritizeWeaknessQuestions(
   // Do not use the temporary session question IDs; they are reassigned every session.
   return [...questions].sort((a, b) => wrong(b) - wrong(a) || topic(b) - topic(a));
 }
+
+export type TeacherTopicTotal = { tingkat:TopikEvaluasi["tingkat"]; mapel:string; topik:string; totalSoal:number; totalBenar:number };
+
+export function teacherReportTopics(rows:TeacherTopicTotal[]):TopikEvaluasi[] {
+  // Each server row is already aggregated across every authorized session.
+  return aggregateTopics(rows.map((row,i)=>({...row,idSesi:String(i)})));
+}
+
+export function examReadiness(topics:TopikEvaluasi[]):string {
+  const attempted=topics.filter(t=>t.totalDikerjakan>0);
+  if(!attempted.length)return "Belum ada data";
+  return attempted.some(t=>t.persentaseAkurasi<70)?"Perlu remedial":"Tuntas KKM";
+}

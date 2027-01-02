@@ -58,6 +58,12 @@ class TimedCbtController {
         sessions.draft(studentId(student), id, question, request);
     }
 
+    @PutMapping("/{id}/pelanggaran")
+    ResponseEntity<Session> violation(@AuthenticationPrincipal Jwt student, @PathVariable UUID id,
+                                      @Valid @RequestBody Violation request) {
+        return response(sessions.violation(studentId(student), id, request));
+    }
+
     @PutMapping("/{id}/selesai")
     ResponseEntity<Session> finish(@AuthenticationPrincipal Jwt student, @PathVariable UUID id,
                                    @Valid @RequestBody Finish request) {

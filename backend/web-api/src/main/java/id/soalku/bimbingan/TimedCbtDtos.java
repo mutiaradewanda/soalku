@@ -38,6 +38,8 @@ final class TimedCbtDtos {
 
     record Answer(Integer selectedOpsiIndex, boolean isRaguRagu) {}
 
+    record Violation(@Min(1) @Max(3) int totalPelanggaran) {}
+
     record Finish(boolean isAutoSubmitPelanggaran, @Min(0) @Max(3) int totalPelanggaran) {}
 
     record Weakness(Question soal, String mapel, int countSalah, Instant lastSalahAt) {}
