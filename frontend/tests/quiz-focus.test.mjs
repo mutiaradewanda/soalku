@@ -167,3 +167,27 @@ test('cleanup and an inactive or replaced attempt cannot record pending violatio
   assert.equal(page.escape(), false);
   assert.equal(page.warnings.length, 0);
 });
+
+test('three separated departures reach limit once and missing matchMedia never throws', () => {
+  const browser = Object.assign(new EventTarget(), {
+    setTimeout(fn, delay) { return setTimeout(fn, delay); },
+    clearTimeout(id) { clearTimeout(id); },
+  });
+  const doc = Object.assign(new EventTarget(), {hidden: false, fullscreenElement: null});
+  const warnings = [];
+  let time = 10_000;
+  const dispose = observeQuizFocus(browser, doc, r => warnings.push(r), () => {}, () => time);
+  browser.dispatchEvent(new Event('blur'));
+  doc.hidden = true;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  doc.hidden = false;
+  time += 2_100;
+  doc.hidden = true;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  doc.hidden = false;
+  time += 2_100;
+  doc.hidden = true;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  assert.equal(warnings.length, 3);
+  dispose();
+});

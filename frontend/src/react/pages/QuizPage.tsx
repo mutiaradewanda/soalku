@@ -45,7 +45,7 @@ export const QuizPage: React.FC = () => {
   const autoFinishAttempted = useRef(false);
 
   // Anti-Cheat & CBT Security States
-  const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+  const [isFullscreen, setIsFullscreen] = useState<boolean>(() => Boolean(document.fullscreenElement));
   const [canUseFullscreen, setCanUseFullscreen] = useState(() =>
     document.fullscreenEnabled === true && typeof document.documentElement.requestFullscreen === "function"
   );
@@ -176,9 +176,9 @@ export const QuizPage: React.FC = () => {
       if (!document.fullscreenElement) {
         if (docEl.requestFullscreen) await docEl.requestFullscreen();
         else if (docEl.webkitRequestFullscreen) await docEl.webkitRequestFullscreen();
-        setIsFullscreen(true);
-        setShowFullscreenWarning(false);
       }
+      setIsFullscreen(Boolean(document.fullscreenElement));
+      setShowFullscreenWarning(false);
     } catch (err) {
       console.warn("Fullscreen request requires user gesture or was blocked:", err);
     }
@@ -189,13 +189,16 @@ export const QuizPage: React.FC = () => {
     if (!canUseFullscreen || !running || !isTimed) return;
     void requestFullscreenMode();
 
-    const onFirstGesture = () => {
+    const onFirstGesture = (e: Event) => {
+      if (e instanceof KeyboardEvent && e.key === "Escape") return;
+      window.removeEventListener("pointerdown", onFirstGesture);
+      window.removeEventListener("keydown", onFirstGesture);
       if (!document.fullscreenElement && running) {
         void requestFullscreenMode();
       }
     };
-    window.addEventListener("pointerdown", onFirstGesture, { once: true, passive: true });
-    window.addEventListener("keydown", onFirstGesture, { once: true });
+    window.addEventListener("pointerdown", onFirstGesture, { passive: true });
+    window.addEventListener("keydown", onFirstGesture);
     return () => {
       window.removeEventListener("pointerdown", onFirstGesture);
       window.removeEventListener("keydown", onFirstGesture);
@@ -252,11 +255,13 @@ export const QuizPage: React.FC = () => {
     };
 
     const preventDevTools = (e: KeyboardEvent) => {
-      // F12, Ctrl+Shift+I, Ctrl+Shift+J, Ctrl+Shift+C, Ctrl+U
+      const key = e.key.toUpperCase();
+      // F12, Ctrl+Shift+I/J/C, Ctrl+U, and macOS Cmd+Opt+I/J/C/U
       if (
         e.key === "F12" ||
-        (e.ctrlKey && e.shiftKey && ["I", "J", "C"].includes(e.key.toUpperCase())) ||
-        (e.ctrlKey && e.key.toUpperCase() === "U")
+        (e.ctrlKey && e.shiftKey && ["I", "J", "C"].includes(key)) ||
+        (e.ctrlKey && key === "U") ||
+        (e.metaKey && e.altKey && ["I", "J", "C", "U"].includes(key))
       ) {
         e.preventDefault();
         return false;
@@ -294,7 +299,17 @@ export const QuizPage: React.FC = () => {
   // Keyboard Shortcuts: A, B, C, D to pick option, Enter to save & advance
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!currentSession || currentSession.status === "SELESAI" || showFullscreenWarning || showViolationModal || isAutoSubmitting)
+      if (
+        !currentSession ||
+        currentSession.status === "SELESAI" ||
+        showConfirmModal ||
+        showFullscreenWarning ||
+        showViolationModal ||
+        isAutoSubmitting ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey
+      )
         return;
 
       const currentSoal = currentSession.daftarSoal[currentIndex];
@@ -315,7 +330,7 @@ export const QuizPage: React.FC = () => {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentIndex, currentSession, answerQuestion, showFullscreenWarning, showViolationModal, isAutoSubmitting, goToQuestion]);
+  }, [currentIndex, currentSession, answerQuestion, showConfirmModal, showFullscreenWarning, showViolationModal, isAutoSubmitting, goToQuestion]);
 
   if (!currentSession) return isRestoringSession ? <p role="status">Memuat sesi CBT…</p> : null;
 

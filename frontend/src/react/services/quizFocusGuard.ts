@@ -9,6 +9,8 @@ const BLUR_REASON = "Terdeteksi kehilangan fokus jendela (membuka aplikasi lain 
 type FocusWindow = Pick<Window, "addEventListener" | "removeEventListener" | "setTimeout" | "clearTimeout" | "matchMedia">;
 type FocusDocument = Pick<Document, "addEventListener" | "removeEventListener" | "hidden" | "fullscreenElement">;
 
+const CAPTURE = { capture: true } as const;
+
 /** Observe one active timed attempt. Ignore document unload, not actual tab/app departures. */
 export function observeQuizFocus(
   browser: FocusWindow,
@@ -18,6 +20,7 @@ export function observeQuizFocus(
   now: () => number = Date.now,
   isActive: () => boolean = () => true,
 ): () => void {
+  let disposed = false;
   let lastViolationAt = -Infinity;
   let wasFullscreen = Boolean(document.fullscreenElement);
   let unloading = false;
@@ -33,7 +36,7 @@ export function observeQuizFocus(
   }
 
   function record(reason: string) {
-    if (unloading || pageHiddenByNavigation || !isActive()) return;
+    if (disposed || unloading || pageHiddenByNavigation || !isActive()) return;
     const time = now();
     // A single departure can emit blur + visibilitychange + fullscreenchange.
     if (time - lastViolationAt < DUPLICATE_EVENT_MS) return;
@@ -48,7 +51,7 @@ export function observeQuizFocus(
   }
 
   function deferFocusLoss(reason: string) {
-    if (unloading || pageHiddenByNavigation || pendingTimer !== undefined || !isActive()) return;
+    if (disposed || unloading || pageHiddenByNavigation || pendingTimer !== undefined || !isActive()) return;
     pendingReason = reason;
     // Browser chrome/reload dialogs may blur the document just before beforeunload.
     pendingTimer = browser.setTimeout(flushPending, FOCUS_SETTLE_MS);
@@ -66,6 +69,7 @@ export function observeQuizFocus(
   }
 
   function beforeUnload() {
+    if (disposed) return;
     unloading = true;
     clearPending();
     clearRecovery();
@@ -75,6 +79,7 @@ export function observeQuizFocus(
   }
 
   function pageHide() {
+    if (disposed) return;
     pageHiddenByNavigation = true;
     unloading = true;
     clearPending();
@@ -82,6 +87,7 @@ export function observeQuizFocus(
   }
 
   function pageShow() {
+    if (disposed) return;
     pageHiddenByNavigation = false;
     resumeDocument();
     wasFullscreen = Boolean(document.fullscreenElement);
@@ -89,12 +95,14 @@ export function observeQuizFocus(
   }
 
   function returnedToPage() {
+    if (disposed) return;
     // Count even short genuine blur/focus cycles rather than dropping a pending warning.
     if (!unloading && !pageHiddenByNavigation) flushPending();
     if (!document.hidden) resumeDocument();
   }
 
   function visibilityChange() {
+    if (disposed) return;
     if (document.hidden) {
       if (unloading || pageHiddenByNavigation) return;
       clearPending();
@@ -104,10 +112,12 @@ export function observeQuizFocus(
   }
 
   function blur() {
-    if (browser.matchMedia("(hover: hover) and (pointer: fine)").matches) deferFocusLoss(BLUR_REASON);
+    if (disposed) return;
+    if (browser.matchMedia?.("(hover: hover) and (pointer: fine)")?.matches) deferFocusLoss(BLUR_REASON);
   }
 
   function fullscreenChange() {
+    if (disposed) return;
     const active = Boolean(document.fullscreenElement);
     onFullscreen(active);
     if (!active && wasFullscreen) deferFocusLoss(FULLSCREEN_REASON);
@@ -115,31 +125,32 @@ export function observeQuizFocus(
   }
 
   function keyDown(event: KeyboardEvent) {
-    if (event.key !== "Escape" || unloading || pageHiddenByNavigation || !isActive()) return;
+    if (disposed || event.key !== "Escape" || unloading || pageHiddenByNavigation || !isActive()) return;
     event.preventDefault();
     clearPending();
     record(FULLSCREEN_REASON);
   }
 
   // Capture the lifecycle event before the separate leave-page confirmation handler.
-  browser.addEventListener("beforeunload", beforeUnload, true);
+  browser.addEventListener("beforeunload", beforeUnload, CAPTURE);
   browser.addEventListener("pagehide", pageHide);
   browser.addEventListener("pageshow", pageShow);
   browser.addEventListener("focus", returnedToPage);
   browser.addEventListener("blur", blur);
-  browser.addEventListener("keydown", keyDown, true);
+  browser.addEventListener("keydown", keyDown, CAPTURE);
   document.addEventListener("visibilitychange", visibilityChange);
   document.addEventListener("fullscreenchange", fullscreenChange);
 
   return () => {
+    disposed = true;
     clearPending();
     clearRecovery();
-    browser.removeEventListener("beforeunload", beforeUnload, true);
+    browser.removeEventListener("beforeunload", beforeUnload, CAPTURE);
     browser.removeEventListener("pagehide", pageHide);
     browser.removeEventListener("pageshow", pageShow);
     browser.removeEventListener("focus", returnedToPage);
     browser.removeEventListener("blur", blur);
-    browser.removeEventListener("keydown", keyDown, true);
+    browser.removeEventListener("keydown", keyDown, CAPTURE);
     document.removeEventListener("visibilitychange", visibilityChange);
     document.removeEventListener("fullscreenchange", fullscreenChange);
   };
